@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { OdontomariLogoSimbolo, OdontomariSlogan } from '@/components/OdontomariLogo'
+import { VERSAO_APP } from '@/lib/versao'
 
 export default function Layout() {
   const { user, isAdmin, isRecepcao, logout, isLoading } = useAuth()
@@ -195,6 +196,9 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span>Sair do sistema</span>
           </button>
+          <p className="text-[10px] text-slate-500 text-center mt-2 select-none">
+            Versão {VERSAO_APP}
+          </p>
         </div>
       </aside>
 
