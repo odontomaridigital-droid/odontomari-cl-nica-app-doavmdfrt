@@ -1426,6 +1426,72 @@ export const contasReceberService = {
     registrarLog('editou', 'financeiro', 'Cancelou conta a receber', id)
     return updated
   },
+
+  /**
+   * Registra o pagamento (dinheiro entrou) e a data efetiva.
+   * Diferente de marcarRecebido: aqui o foco é a data em que o paciente pagou,
+   * que é a data que o Receita Saúde exige e a que vale no imposto de renda.
+   */
+  async registrarPagamento(id: string, dataEfetiva: string): Promise<ContaReceber> {
+    const data = `${somenteData(dataEfetiva)} 00:00:00.000Z`
+    const updated = await pb.collection('contas_receber').update<ContaReceber>(id, {
+      status: 'recebido',
+      pago_em: data,
+      recebido_em: data,
+    })
+    registrarLog('editou', 'financeiro', 'Registrou pagamento', id)
+    return updated
+  },
+
+  /** Volta o pagamento para previsto (erro de digitação, estorno). */
+  async desfazerPagamento(id: string): Promise<ContaReceber> {
+    const updated = await pb.collection('contas_receber').update<ContaReceber>(id, {
+      status: 'previsto',
+      pago_em: null,
+      recebido_em: null,
+    })
+    registrarLog('editou', 'financeiro', 'Desfez pagamento', id)
+    return updated
+  },
+
+  /** Marca que o Receita Saúde daquele pagamento foi emitido. */
+  async marcarReciboEmitido(
+    id: string,
+    dados: { numero?: string; emitidoEm?: string; usuarioId?: string },
+  ): Promise<ContaReceber> {
+    const updated = await pb.collection('contas_receber').update<ContaReceber>(id, {
+      recibo_emitido: true,
+      recibo_emitido_em: dados.emitidoEm
+        ? `${somenteData(dados.emitidoEm)} 00:00:00.000Z`
+        : new Date().toISOString(),
+      recibo_numero: dados.numero || undefined,
+      recibo_marcado_por: dados.usuarioId || undefined,
+    })
+    registrarLog('editou', 'financeiro', 'Marcou Receita Saúde como emitido', id)
+    return updated
+  },
+
+  /** Desmarca a emissão do recibo (foi marcado por engano). */
+  async desmarcarRecibo(id: string): Promise<ContaReceber> {
+    const updated = await pb.collection('contas_receber').update<ContaReceber>(id, {
+      recibo_emitido: false,
+      recibo_emitido_em: null,
+      recibo_numero: null,
+      recibo_marcado_por: null,
+    })
+    registrarLog('editou', 'financeiro', 'Desmarcou Receita Saúde', id)
+    return updated
+  },
+
+  /** Pagamento que por natureza não gera recibo (cortesia, valor zero). */
+  async justificarSemRecibo(id: string, motivo: string): Promise<ContaReceber> {
+    const updated = await pb.collection('contas_receber').update<ContaReceber>(id, {
+      sem_recibo: true,
+      sem_recibo_motivo: motivo,
+    })
+    registrarLog('editou', 'financeiro', 'Justificou conta sem recibo', id)
+    return updated
+  },
 }
 
 // =================== CONFIGURAÇÕES ===================

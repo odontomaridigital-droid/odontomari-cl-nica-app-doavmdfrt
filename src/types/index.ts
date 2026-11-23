@@ -384,6 +384,18 @@ export interface ContaReceber {
   status: ContaReceberStatus
   recebido_em?: string
   observacoes?: string
+  // ---- Receita Saúde (migration 0028) ----
+  /** Data efetiva em que o dinheiro entrou */
+  pago_em?: string
+  /** O recibo eletrônico (Receita Saúde) deste pagamento já foi emitido? */
+  recibo_emitido?: boolean
+  recibo_emitido_em?: string
+  /** Identificador devolvido na emissão, para conferência */
+  recibo_numero?: string
+  recibo_marcado_por?: string
+  /** Pagamento sem recibo por natureza (cortesia, valor zero) */
+  sem_recibo?: boolean
+  sem_recibo_motivo?: string
   created?: string
   updated?: string
   expand?: {
