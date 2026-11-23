@@ -57,27 +57,25 @@ routerAdd(
       throw new NotFoundError('Usuário não encontrado.')
     }
 
-    // Trava de segurança: não deixa o admin se trancar fora da própria conta
-    // por engano, exigindo que ele use o próprio fluxo de recuperação.
-    if (alvo.id === auth.id) {
-      throw new BadRequestError(
-        'Para trocar a sua própria senha, use "Minha conta" no menu ou o "Esqueceu a senha" na tela de entrada.',
-      )
-    }
-
     // Admin não mexe na senha de outro admin: evita tomar a conta do dono.
+    // Esta trava vem ANTES da do "próprio usuário" de propósito: se o admin
+    // mandar o próprio id, a resposta tem de ser "não redefina a de outro
+    // admin" — e não a mensagem de troca da própria senha, que é outro caminho.
     if (String(alvo.get('role') || '') === 'admin') {
       throw new ForbiddenError(
-        'Não é possível redefinir a senha de outro administrador. Peça a ele para usar "Esqueceu a senha".',
+        'Não é possível redefinir a senha de um administrador. Peça a ele para usar "Esqueceu a senha" na tela de entrada, ou troque a sua em "Minha conta".',
       )
     }
 
     alvo.setPassword(senha)
     $app.save(alvo)
 
-    $app.logger().info('senha redefinida por admin', 'alvo', alvo.email, 'por', auth.email)
+    // `alvo.email` é um método Go: sem os parênteses, o e.json não consegue
+    // serializar e responde 200 com corpo vazio (o log mostra
+    // "cannot marshal from Go func() string").
+    $app.logger().info('senha redefinida por admin', 'alvo', alvo.email(), 'por', auth.email())
 
-    return e.json(200, { ok: true, email: alvo.email })
+    return e.json(200, { ok: true, email: alvo.email() })
   },
   $apis.requireAuth(),
 )

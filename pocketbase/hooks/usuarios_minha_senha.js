@@ -59,7 +59,7 @@ routerAdd(
     eu.setPassword(novaSenha)
     $app.save(eu)
 
-    $app.logger().info('senha trocada pelo próprio usuário', 'por', eu.email)
+    $app.logger().info('senha trocada pelo próprio usuário', 'por', eu.email())
 
     return e.json(200, { ok: true })
   },
