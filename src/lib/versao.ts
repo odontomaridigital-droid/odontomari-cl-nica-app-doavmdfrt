@@ -7,4 +7,4 @@
  *
  * Manter sincronizado com "version" no package.json.
  */
-export const VERSAO_APP = 'v0.0.132'
+export const VERSAO_APP = 'v0.0.135'
