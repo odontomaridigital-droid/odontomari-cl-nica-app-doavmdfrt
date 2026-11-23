@@ -576,7 +576,7 @@ export const OrcamentosPage: React.FC = () => {
                         Ver Detalhes
                       </Button>
 
-                      {pac?.telefone && (
+                      {!isLeitura && pac?.telefone && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1068,7 +1068,7 @@ export const OrcamentosPage: React.FC = () => {
               <Button type="button" variant="outline" onClick={() => setViewDialogOpen(false)}>
                 Fechar
               </Button>
-              {activeOrcamento.expand?.paciente?.telefone && (
+              {!isLeitura && activeOrcamento.expand?.paciente?.telefone && (
                 <Button
                   type="button"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"

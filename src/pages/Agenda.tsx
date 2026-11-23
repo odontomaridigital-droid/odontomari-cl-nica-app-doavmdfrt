@@ -647,7 +647,7 @@ export const AgendaPage: React.FC = () => {
 
           {selectedConsulta && (selectedPac?.telefone || selectedPac?.id) && (
             <div className="flex flex-wrap gap-2">
-              {selectedPac?.telefone && (
+              {!isLeitura && selectedPac?.telefone && (
                 <Button
                   variant="outline"
                   size="sm"
