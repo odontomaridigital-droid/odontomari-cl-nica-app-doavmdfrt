@@ -18,6 +18,7 @@ import { ConfiguracoesPage } from './pages/Configuracoes'
 import { LogsPage } from './pages/Logs'
 import { ImportacaoPage } from './pages/Importacao'
 import { EsterilizacaoPage } from './pages/Esterilizacao'
+import { RecibosPage } from './pages/Recibos'
 import { ResetPasswordPage } from './pages/ResetPassword'
 import NotFound from './pages/NotFound'
 
@@ -54,6 +55,7 @@ const App = () => (
             <Route path="/configuracoes" element={<ConfiguracoesPage />} />
             <Route path="/importacao" element={<ImportacaoPage />} />
             <Route path="/esterilizacao" element={<EsterilizacaoPage />} />
+            <Route path="/recibos" element={<RecibosPage />} />
             <Route path="/logs" element={<LogsPage />} />
           </Route>
           <Route path="/reset-password" element={<ResetPasswordPage />} />
