@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 import { ReceitaDocumento } from '@/components/receitas/ReceitaDocumento'
 import { ReceitaPosSalvarDialog } from '@/components/receitas/ReceitaPosSalvarDialog'
+import { DadosReceitaDialog } from '@/components/receitas/DadosReceitaDialog'
+import { pendenciasParaReceita } from '@/lib/dadosReceita'
 import {
   medicamentosService,
   receitasService,
@@ -35,7 +37,7 @@ import {
   configuracoesService,
   DEFAULT_CONFIGS,
 } from '@/services/clinica'
-import { Medicamento, Receita, ItemReceita, ClinicaConfig, ReceitaModelo } from '@/types'
+import { Medicamento, Receita, ItemReceita, ClinicaConfig, ReceitaModelo, Paciente } from '@/types'
 import {
   Select,
   SelectContent,
@@ -56,6 +58,8 @@ interface ReceitasTabProps {
   pacienteId: string
   pacienteNome: string
   pacienteTelefone?: string
+  /** Paciente completo: usado para checar o que a receita digital exige */
+  paciente?: Paciente
   autorId?: string
   onSaved: () => void
   onError: (title: string, message: string) => void
@@ -70,11 +74,33 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
   pacienteId,
   pacienteNome,
   pacienteTelefone,
+  paciente,
   autorId,
   onSaved,
   onError,
 }) => {
   const { toast } = useToast()
+
+  // ===== dados que a receita digital exige (CPF, nascimento, e-mail) =====
+  // A trava fica aqui, não no cadastro: a recepção não perde tempo no balcão.
+  const [dadosOpen, setDadosOpen] = useState(false)
+  const [pacienteAtual, setPacienteAtual] = useState<Paciente | undefined>(paciente)
+
+  useEffect(() => {
+    setPacienteAtual(paciente)
+  }, [paciente])
+
+  const faltaParaReceita = (
+    pacienteAtual
+      ? pendenciasParaReceita({
+          nome: pacienteAtual.nome,
+          telefone: pacienteAtual.telefone,
+          email: pacienteAtual.email,
+          data_nascimento: pacienteAtual.data_nascimento,
+          cpf: pacienteAtual.cpf,
+        })
+      : []
+  ).length
 
   // ===== catálogo + configurações (dados da clínica/dentista p/ assinatura) =====
   const [catalogo, setCatalogo] = useState<Medicamento[]>([])
@@ -123,6 +149,11 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
         'Acesso Restrito',
         'Apenas o dentista / administrador pode emitir receitas. A recepção tem acesso somente de leitura.',
       )
+      return
+    }
+    // antes de abrir a receita, garante o que a plataforma de prescrição exige
+    if (faltaParaReceita > 0) {
+      setDadosOpen(true)
       return
     }
     setData(getTodayDateString())
@@ -826,6 +857,23 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Completa o que falta para a receita digital, sem sair da tela */}
+      <DadosReceitaDialog
+        open={dadosOpen}
+        paciente={pacienteAtual || null}
+        onOpenChange={setDadosOpen}
+        onPronto={(atualizado) => {
+          setPacienteAtual(atualizado)
+          // já com os dados completos, segue direto para a receita
+          setData(getTodayDateString())
+          setItens([])
+          setOrientacoes('')
+          setBusca('')
+          setEditandoId(null)
+          setDialogOpen(true)
+        }}
+      />
     </div>
   )
 }

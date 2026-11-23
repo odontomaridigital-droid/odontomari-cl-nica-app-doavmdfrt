@@ -698,6 +698,7 @@ export const ProntuarioPage: React.FC = () => {
             pacienteId={paciente.id}
             pacienteNome={paciente.nome}
             pacienteTelefone={paciente.telefone}
+            paciente={paciente}
             autorId={user?.id}
             onSaved={() => loadData()}
             onError={(title, description) => toast({ title, description, variant: 'destructive' })}
