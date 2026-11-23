@@ -47,6 +47,7 @@ import { CampoComIA } from '@/components/voz/CampoComIA'
 import { BuscaComLista } from '@/components/busca/BuscaComLista'
 import { pacientesService } from '@/services/clinica'
 import { Paciente } from '@/types'
+import { useAuth } from '@/contexts/AuthContext'
 
 /**
  * Esterilização — módulo de conformidade da RDC Anvisa 1002/2025.
@@ -63,6 +64,9 @@ type Aba = 'cargas' | 'monitoramento' | 'busca'
 
 export const EsterilizacaoPage: React.FC = () => {
   const { toast } = useToast()
+  // Perfil só-leitura confere o registro de esterilização, sem registrar carga
+  // nova, monitoramento ou vínculo com paciente.
+  const { isLeitura } = useAuth()
 
   /** Aviso de erro padronizado da página (título + detalhe). */
   const onError = (titulo: string, mensagem?: string) =>
@@ -326,13 +330,15 @@ export const EsterilizacaoPage: React.FC = () => {
       {/* ================= CARGAS ================= */}
       {aba === 'cargas' && (
         <>
-          <Button
-            className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9"
-            onClick={() => setNovaAberta(true)}
-          >
-            <Plus className="w-3.5 h-3.5 mr-1" />
-            Nova Carga de Esterilização
-          </Button>
+          {!isLeitura && (
+            <Button
+              className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9"
+              onClick={() => setNovaAberta(true)}
+            >
+              <Plus className="w-3.5 h-3.5 mr-1" />
+              Nova Carga de Esterilização
+            </Button>
+          )}
 
           {carregando ? (
             <p className="text-xs text-slate-500 p-6 text-center">Carregando...</p>
@@ -415,13 +421,15 @@ export const EsterilizacaoPage: React.FC = () => {
               e integrador tipo 5/6 nas cargas seguintes. A fita zebrada (tipo 1) não monitora
               esterilização.
             </p>
-            <Button
-              className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9 shrink-0"
-              onClick={() => setMonitAberto(true)}
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Registrar Monitoramento
-            </Button>
+            {!isLeitura && (
+              <Button
+                className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9 shrink-0"
+                onClick={() => setMonitAberto(true)}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                Registrar Monitoramento
+              </Button>
+            )}
           </div>
 
           {monitoramentos.length === 0 ? (
@@ -792,7 +800,7 @@ export const EsterilizacaoPage: React.FC = () => {
                     <Badge variant="outline" className="text-[10px]">
                       {ROTULO_STATUS_PACOTE[p.status || 'disponivel']}
                     </Badge>
-                    {p.status !== 'usado' && (
+                    {!isLeitura && p.status !== 'usado' && (
                       <Button
                         variant="ghost"
                         size="sm"

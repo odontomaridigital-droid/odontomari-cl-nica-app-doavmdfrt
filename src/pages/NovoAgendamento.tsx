@@ -32,11 +32,14 @@ import { Calendar, Clock, User, Plus, AlertCircle, Search, Check, Sparkles } fro
 import { useToast } from '@/hooks/use-toast'
 import { textoPreferenciaHorario } from '@/lib/pacienteCampos'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
+import { useAuth } from '@/contexts/AuthContext'
 
 export const NovoAgendamentoPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { toast } = useToast()
+  // Perfil só-leitura não cria agendamento (o servidor também recusa).
+  const { isLeitura } = useAuth()
 
   const initialDate = searchParams.get('data') || getTodayDateString()
   const initialHora = searchParams.get('hora') || '09:00'
@@ -249,6 +252,25 @@ export const NovoAgendamentoPage: React.FC = () => {
     config?.horario_fim || '18:00',
     config?.intervalo_minutos || 30,
   )
+
+  if (isLeitura) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-4 pb-16 md:pb-8">
+        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <Calendar className="w-6 h-6 text-marca-vermelho" />
+            Novo Agendamento de Consulta
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Esta conta é de consulta: abrir um agendamento exige perfil de recepção ou dentista.
+          </p>
+        </div>
+        <Button variant="outline" onClick={() => navigate('/agenda')}>
+          Voltar para a agenda
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-16 md:pb-8">

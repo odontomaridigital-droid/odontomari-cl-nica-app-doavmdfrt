@@ -62,7 +62,7 @@ import { receitasService, odontogramaService, documentosEmitidosService } from '
 export const ProntuarioPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { isAdmin, user } = useAuth()
+  const { isAdmin, isLeitura, user } = useAuth()
   const { toast } = useToast()
 
   const [paciente, setPaciente] = useState<Paciente | null>(null)
@@ -237,19 +237,21 @@ export const ProntuarioPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(`/novo-agendamento?pacienteId=${paciente.id}`)}
-            className="text-xs h-9"
-          >
-            <Calendar className="w-3.5 h-3.5 mr-1" />
-            Nova Consulta
-          </Button>
+          {!isLeitura && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/novo-agendamento?pacienteId=${paciente.id}`)}
+              className="text-xs h-9"
+            >
+              <Calendar className="w-3.5 h-3.5 mr-1" />
+              Nova Consulta
+            </Button>
+          )}
 
           {!isAdmin && (
             <Badge variant="outline" className="text-[11px] text-slate-500 border-slate-300">
-              Modo Visualização (Recepção)
+              {isLeitura ? 'Modo somente leitura' : 'Modo Visualização (Recepção)'}
             </Badge>
           )}
         </div>
@@ -416,8 +418,9 @@ export const ProntuarioPage: React.FC = () => {
             <Alert className="bg-slate-50 border-slate-200 text-slate-700 py-2.5">
               <ShieldAlert className="h-4 w-4 text-slate-500" />
               <AlertDescription className="text-xs">
-                Por política da clínica Odontomari, o registro de prontuário, evolução e condutas
-                clínicas é de acesso exclusivo do dentista (administrador).
+                {isLeitura
+                  ? 'Perfil somente leitura: o prontuário abre para consulta, sem registrar nem alterar nada.'
+                  : 'Por política da clínica Odontomari, o registro de prontuário, evolução e condutas clínicas é de acesso exclusivo do dentista (administrador).'}
               </AlertDescription>
             </Alert>
           )}
@@ -552,14 +555,16 @@ export const ProntuarioPage: React.FC = () => {
               <p className="text-xs text-slate-500">
                 Nenhum planejamento de tratamento cadastrado para este paciente.
               </p>
-              <Button
-                size="sm"
-                className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
-                onClick={() => navigate(`/orcamentos?pacienteId=${paciente.id}`)}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Criar Planejamento
-              </Button>
+              {!isLeitura && (
+                <Button
+                  size="sm"
+                  className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
+                  onClick={() => navigate(`/orcamentos?pacienteId=${paciente.id}`)}
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  Criar Planejamento
+                </Button>
+              )}
             </Card>
           ) : (
             orcamentos.map((orc) => (

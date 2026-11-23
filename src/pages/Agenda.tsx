@@ -63,7 +63,7 @@ import { useToast } from '@/hooks/use-toast'
 export const AgendaPage: React.FC = () => {
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { isAdmin, user } = useAuth()
+  const { isAdmin, isLeitura, user } = useAuth()
   const hoje = getTodayDateString()
 
   const [weekStart, setWeekStart] = useState<string>(getWeekStart(hoje))
@@ -132,6 +132,7 @@ export const AgendaPage: React.FC = () => {
    * o envio, para a recepção não parabenizar o mesmo paciente duas vezes.
    */
   const enviarParabens = async (item: { p: Paciente; janela: { idade: number | null } }) => {
+    if (isLeitura) return
     const texto = preencherMensagem(mensagemAniversario?.texto || '', {
       pacienteNome: item.p.nome,
       idade: item.janela.idade,
@@ -174,6 +175,7 @@ export const AgendaPage: React.FC = () => {
 
   /** Desfaz o registro de envio (marcou por engano). */
   const desfazerParabens = async (item: { p: Paciente }) => {
+    if (isLeitura) return
     try {
       await enviosMensagemService.desfazer(item.p.id, 'aniversario')
       setEnviosAniversario(await enviosMensagemService.getDoAno('aniversario'))
@@ -227,6 +229,7 @@ export const AgendaPage: React.FC = () => {
   const alvoStatus = blockTarget ? getDiaStatus(blockTarget) : null
 
   const handleToggleBlockDay = async () => {
+    if (isLeitura) return
     if (!blockTarget || !alvoStatus) return
     const date = blockTarget
     setBlockLoading(true)
@@ -271,6 +274,7 @@ export const AgendaPage: React.FC = () => {
   const [statusLoading, setStatusLoading] = useState<boolean>(false)
 
   const handleUpdateStatus = async (newStatus: Consulta['status']) => {
+    if (isLeitura) return
     if (!selectedConsulta) return
     try {
       await consultasService.updateStatus(selectedConsulta.id, newStatus)
@@ -297,6 +301,7 @@ export const AgendaPage: React.FC = () => {
    * Sem tela intermediária — o atendimento começa imediatamente.
    */
   const handleClienteVeio = async (consulta: Consulta | null) => {
+    if (isLeitura) return
     if (!consulta) return
     const pacienteId = consulta.expand?.paciente?.id
     if (!pacienteId) {
@@ -463,15 +468,17 @@ export const AgendaPage: React.FC = () => {
             Semana atual
           </Button>
 
-          <Button
-            size="sm"
-            className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white h-9 text-xs"
-            onClick={() => handleNovoAgendamento(dataNovoAgendamento)}
-            disabled={getDiaStatus(dataNovoAgendamento).bloqueado}
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Novo Agendamento
-          </Button>
+          {!isLeitura && (
+            <Button
+              size="sm"
+              className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white h-9 text-xs"
+              onClick={() => handleNovoAgendamento(dataNovoAgendamento)}
+              disabled={getDiaStatus(dataNovoAgendamento).bloqueado}
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Novo Agendamento
+            </Button>
+          )}
         </div>
       </div>
 
@@ -495,8 +502,8 @@ export const AgendaPage: React.FC = () => {
               itens={aniversariantes.recentes}
               onAbrir={(id) => navigate(`/pacientes/${id}/prontuario`)}
               enviados={idsEnviadosAniversario}
-              onEnviar={enviarParabens}
-              onDesfazerEnvio={desfazerParabens}
+              onEnviar={isLeitura ? undefined : enviarParabens}
+              onDesfazerEnvio={isLeitura ? undefined : desfazerParabens}
             />
             <FaixaAniversario
               titulo="Hoje"
@@ -505,8 +512,8 @@ export const AgendaPage: React.FC = () => {
               itens={aniversariantes.hoje}
               onAbrir={(id) => navigate(`/pacientes/${id}/prontuario`)}
               enviados={idsEnviadosAniversario}
-              onEnviar={enviarParabens}
-              onDesfazerEnvio={desfazerParabens}
+              onEnviar={isLeitura ? undefined : enviarParabens}
+              onDesfazerEnvio={isLeitura ? undefined : desfazerParabens}
             />
             <FaixaAniversario
               titulo="Próximos 5 dias"
@@ -514,8 +521,8 @@ export const AgendaPage: React.FC = () => {
               itens={aniversariantes.proximos}
               onAbrir={(id) => navigate(`/pacientes/${id}/prontuario`)}
               enviados={idsEnviadosAniversario}
-              onEnviar={enviarParabens}
-              onDesfazerEnvio={desfazerParabens}
+              onEnviar={isLeitura ? undefined : enviarParabens}
+              onDesfazerEnvio={isLeitura ? undefined : desfazerParabens}
             />
           </div>
         </div>
@@ -539,6 +546,7 @@ export const AgendaPage: React.FC = () => {
           }}
           onNovoAgendamento={handleNovoAgendamento}
           onToggleBloqueio={setBlockTarget}
+          somenteLeitura={isLeitura}
         />
       )}
 
@@ -672,63 +680,73 @@ export const AgendaPage: React.FC = () => {
 
           {/* Ação principal: o paciente chegou. Marca como realizada e já abre
               o prontuário para registrar odontograma, evolução e receita. */}
-          <Button
-            className="w-full justify-start bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white h-11"
-            disabled={statusLoading}
-            onClick={() => handleClienteVeio(selectedConsulta)}
-          >
-            <UserCheck className="w-4 h-4 mr-2" />
-            <span className="text-left leading-tight">
-              Paciente veio — abrir prontuário
-              <span className="block text-[10px] font-normal opacity-80">
-                Marca como realizada e vai direto para o atendimento
-              </span>
-            </span>
-          </Button>
+          {isLeitura && (
+            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+              Perfil somente leitura: os status da consulta não podem ser alterados.
+            </p>
+          )}
+          {!isLeitura && (
+            <>
+              <Button
+                className="w-full justify-start bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white h-11"
+                disabled={statusLoading}
+                onClick={() => handleClienteVeio(selectedConsulta)}
+              >
+                <UserCheck className="w-4 h-4 mr-2" />
+                <span className="text-left leading-tight">
+                  Paciente veio — abrir prontuário
+                  <span className="block text-[10px] font-normal opacity-80">
+                    Marca como realizada e vai direto para o atendimento
+                  </span>
+                </span>
+              </Button>
 
-          <p className="text-xs font-medium text-slate-600">Alterar status</p>
-          <div className="grid grid-cols-1 gap-2">
-            <Button
-              variant="outline"
-              className="justify-start border-emerald-200 text-emerald-800 hover:bg-emerald-50"
-              onClick={() => handleUpdateStatus('confirmada')}
-            >
-              <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-600" />
-              Confirmada
-            </Button>
-            <Button
-              variant="outline"
-              className="justify-start border-blue-200 text-blue-800 hover:bg-blue-50"
-              onClick={() => handleUpdateStatus('realizada')}
-            >
-              <CheckCircle2 className="w-4 h-4 mr-2 text-blue-600" />
-              Realizada (Concluída)
-            </Button>
-            <Button
-              variant="outline"
-              className="justify-start border-slate-200 text-slate-700 hover:bg-slate-50"
-              onClick={() => handleUpdateStatus('agendada')}
-            >
-              <Clock className="w-4 h-4 mr-2 text-slate-500" />
-              Agendada (Pendente)
-            </Button>
-            <Button
-              variant="outline"
-              className="justify-start border-amber-200 text-amber-800 hover:bg-amber-50"
-              onClick={() => handleUpdateStatus('faltou')}
-            >
-              <AlertTriangle className="w-4 h-4 mr-2 text-amber-600" />
-              Paciente Faltou
-            </Button>
-            <Button
-              variant="outline"
-              className="justify-start border-red-200 text-red-800 hover:bg-red-50"
-              onClick={() => handleUpdateStatus('cancelada')}
-            >
-              <XCircle className="w-4 h-4 mr-2 text-red-600" />
-              Cancelada
-            </Button>
-          </div>
+              <p className="text-xs font-medium text-slate-600">Alterar status</p>
+              <div className="grid grid-cols-1 gap-2">
+                <Button
+                  variant="outline"
+                  className="justify-start border-emerald-200 text-emerald-800 hover:bg-emerald-50"
+                  onClick={() => handleUpdateStatus('confirmada')}
+                >
+                  <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-600" />
+                  Confirmada
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start border-blue-200 text-blue-800 hover:bg-blue-50"
+                  onClick={() => handleUpdateStatus('realizada')}
+                >
+                  <CheckCircle2 className="w-4 h-4 mr-2 text-blue-600" />
+                  Realizada (Concluída)
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start border-slate-200 text-slate-700 hover:bg-slate-50"
+                  onClick={() => handleUpdateStatus('agendada')}
+                >
+                  <Clock className="w-4 h-4 mr-2 text-slate-500" />
+                  Agendada (Pendente)
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start border-amber-200 text-amber-800 hover:bg-amber-50"
+                  onClick={() => handleUpdateStatus('faltou')}
+                >
+                  <AlertTriangle className="w-4 h-4 mr-2 text-amber-600" />
+                  Paciente Faltou
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start border-red-200 text-red-800 hover:bg-red-50"
+                  onClick={() => handleUpdateStatus('cancelada')}
+                >
+                  <XCircle className="w-4 h-4 mr-2 text-red-600" />
+                  Cancelada
+                </Button>
+              </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

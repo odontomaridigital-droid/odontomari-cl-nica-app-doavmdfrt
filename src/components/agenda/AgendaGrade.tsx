@@ -60,6 +60,11 @@ interface AgendaGradeProps {
   onOpenConsulta: (c: Consulta) => void
   onNovoAgendamento: (data: string, hora?: string) => void
   onToggleBloqueio: (data: string) => void
+  /**
+   * Perfil só-leitura: a grade abre para consulta, mas não oferece clique que
+   * criaria consulta nem bloqueio de dia. Consulta existente continua abrindo.
+   */
+  somenteLeitura?: boolean
 }
 
 const GUTTER_PX = 52
@@ -213,6 +218,7 @@ interface ColunaDiaProps {
   onOpenConsulta: (c: Consulta) => void
   onNovoAgendamento: (data: string, hora?: string) => void
   onToggleBloqueio: (data: string) => void
+  somenteLeitura?: boolean
 }
 
 const ColunaDia: React.FC<ColunaDiaProps> = ({
@@ -226,6 +232,7 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
   onOpenConsulta,
   onNovoAgendamento,
   onToggleBloqueio,
+  somenteLeitura = false,
 }) => {
   const yOf = (hora: string) => ((timeToMinutes(hora) - inicioMin) / 60) * HOUR_PX
 
@@ -264,9 +271,19 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
       {dia.bloqueado ? (
         <button
           type="button"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-1 text-center group hover:bg-emerald-50/60 transition-colors"
-          onClick={() => onToggleBloqueio(dia.data)}
-          title={dia.desbloqueadoFds ? 'Bloquear novamente' : 'Desbloquear dia'}
+          className={cn(
+            'absolute inset-0 flex flex-col items-center justify-center gap-1 p-1 text-center group transition-colors',
+            somenteLeitura ? 'cursor-default' : 'hover:bg-emerald-50/60',
+          )}
+          onClick={() => !somenteLeitura && onToggleBloqueio(dia.data)}
+          disabled={somenteLeitura}
+          title={
+            somenteLeitura
+              ? 'Dia fechado'
+              : dia.desbloqueadoFds
+                ? 'Bloquear novamente'
+                : 'Desbloquear dia'
+          }
         >
           {dia.desbloqueadoFds ? (
             <Lock className="w-3.5 h-3.5 text-amber-500" />
@@ -280,22 +297,23 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
         </button>
       ) : (
         <>
-          {/* zonas de horário livre */}
-          {slotsLivres.map((slot) => (
-            <button
-              key={slot}
-              type="button"
-              className={cn(
-                'absolute left-0 right-0 border-t border-dashed border-transparent hover:border-marca-vermelho/50 hover:bg-marca-vermelho-claro/60 group transition-colors',
-                slotOcupado(slot) && 'pointer-events-none',
-              )}
-              style={{ top: yOf(slot), height: (intervaloMinutos / 60) * HOUR_PX }}
-              onClick={() => onNovoAgendamento(dia.data, slot)}
-              title={`Novo agendamento ${dia.data.slice(8, 10)}/${dia.data.slice(5, 7)} às ${slot}`}
-            >
-              <Plus className="w-3 h-3 text-marca-vermelho opacity-0 group-hover:opacity-100 absolute right-1 top-1 pointer-events-none" />
-            </button>
-          ))}
+          {/* zonas de horário livre — só existem para quem pode agendar */}
+          {!somenteLeitura &&
+            slotsLivres.map((slot) => (
+              <button
+                key={slot}
+                type="button"
+                className={cn(
+                  'absolute left-0 right-0 border-t border-dashed border-transparent hover:border-marca-vermelho/50 hover:bg-marca-vermelho-claro/60 group transition-colors',
+                  slotOcupado(slot) && 'pointer-events-none',
+                )}
+                style={{ top: yOf(slot), height: (intervaloMinutos / 60) * HOUR_PX }}
+                onClick={() => onNovoAgendamento(dia.data, slot)}
+                title={`Novo agendamento ${dia.data.slice(8, 10)}/${dia.data.slice(5, 7)} às ${slot}`}
+              >
+                <Plus className="w-3 h-3 text-marca-vermelho opacity-0 group-hover:opacity-100 absolute right-1 top-1 pointer-events-none" />
+              </button>
+            ))}
 
           {/* consultas */}
           {eventos.map(({ consulta: c, top, height, leftPct, widthPct }) => {
@@ -373,6 +391,7 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
   onOpenConsulta,
   onNovoAgendamento,
   onToggleBloqueio,
+  somenteLeitura = false,
 }) => {
   const inicioMin = timeToMinutes(horarioInicio)
   const fimMin = Math.max(timeToMinutes(horarioFim), inicioMin + 60)
@@ -433,7 +452,12 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
                     >
                       {getDiaSemanaCurto(d.data)}
                     </span>
-                    <div className="flex items-center gap-0.5 opacity-0 group-hover/dia:opacity-100 transition-opacity">
+                    <div
+                      className={cn(
+                        'flex items-center gap-0.5 transition-opacity',
+                        somenteLeitura ? 'hidden' : 'opacity-0 group-hover/dia:opacity-100',
+                      )}
+                    >
                       {!d.bloqueado && (
                         <button
                           type="button"
@@ -559,6 +583,7 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
                   onOpenConsulta={onOpenConsulta}
                   onNovoAgendamento={onNovoAgendamento}
                   onToggleBloqueio={onToggleBloqueio}
+                  somenteLeitura={somenteLeitura}
                 />
               </div>
             ))}

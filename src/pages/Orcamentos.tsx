@@ -64,7 +64,7 @@ export const OrcamentosPage: React.FC = () => {
   const navigate = useNavigate()
   const initialPacienteId = searchParams.get('pacienteId') || ''
   const abrirId = searchParams.get('abrir') || ''
-  const { isAdmin, user } = useAuth()
+  const { isAdmin, isLeitura, user } = useAuth()
   const { toast } = useToast()
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([])
@@ -392,16 +392,18 @@ export const OrcamentosPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          onClick={() => {
-            setSelectedPacienteId(initialPacienteId || (pacientes[0]?.id ?? ''))
-            setCreateDialogOpen(true)
-          }}
-          className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs sm:text-sm h-9"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Novo Planejamento
-        </Button>
+        {!isLeitura && (
+          <Button
+            onClick={() => {
+              setSelectedPacienteId(initialPacienteId || (pacientes[0]?.id ?? ''))
+              setCreateDialogOpen(true)
+            }}
+            className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs sm:text-sm h-9"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Novo Planejamento
+          </Button>
+        )}
       </div>
 
       {/* Filters and Summary */}
@@ -484,14 +486,16 @@ export const OrcamentosPage: React.FC = () => {
               Crie planejamentos de tratamento detalhados para os pacientes com procedimentos e
               valores.
             </p>
-            <Button
-              size="sm"
-              className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
-              onClick={() => setCreateDialogOpen(true)}
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Criar Primeiro Planejamento
-            </Button>
+            {!isLeitura && (
+              <Button
+                size="sm"
+                className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
+                onClick={() => setCreateDialogOpen(true)}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                Criar Primeiro Planejamento
+              </Button>
+            )}
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -983,79 +987,81 @@ export const OrcamentosPage: React.FC = () => {
                 </Button>
               </div>
 
-              {/* Aceite e execução */}
-              <div className="space-y-1.5 pt-2 border-t border-slate-100 pt-3">
-                <Label className="text-xs font-semibold text-slate-700">
-                  Situação do planejamento
-                </Label>
+              {/* Aceite e execução — só para quem grava */}
+              {!isLeitura && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-100 pt-3">
+                  <Label className="text-xs font-semibold text-slate-700">
+                    Situação do planejamento
+                  </Label>
 
-                {/* O caminho normal: aberto → aceito → concluído */}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={activeOrcamento.status === 'aberto' ? 'default' : 'outline'}
-                    className="text-xs"
-                    onClick={() => handleUpdateStatus(activeOrcamento.id, 'aberto')}
-                  >
-                    <Clock className="w-3.5 h-3.5 mr-1" />
-                    Aberto
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={activeOrcamento.status === 'aceito' ? 'default' : 'outline'}
-                    className={
-                      activeOrcamento.status === 'aceito'
-                        ? 'text-xs bg-emerald-600 hover:bg-emerald-700 text-white'
-                        : 'text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50'
-                    }
-                    onClick={() => handleUpdateStatus(activeOrcamento.id, 'aceito')}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                    Aceito
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={activeOrcamento.status === 'concluido' ? 'default' : 'outline'}
-                    className={
-                      activeOrcamento.status === 'concluido'
-                        ? 'text-xs bg-sky-600 hover:bg-sky-700 text-white'
-                        : 'text-xs border-sky-300 text-sky-700 hover:bg-sky-50'
-                    }
-                    onClick={() => handleUpdateStatus(activeOrcamento.id, 'concluido')}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                    Concluído
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={activeOrcamento.status === 'recusado' ? 'default' : 'outline'}
-                    className="text-xs text-red-600 border-red-200 hover:bg-red-50"
-                    onClick={() => handleUpdateStatus(activeOrcamento.id, 'recusado')}
-                  >
-                    <XCircle className="w-3.5 h-3.5 mr-1" />
-                    Recusado
-                  </Button>
+                  {/* O caminho normal: aberto → aceito → concluído */}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={activeOrcamento.status === 'aberto' ? 'default' : 'outline'}
+                      className="text-xs"
+                      onClick={() => handleUpdateStatus(activeOrcamento.id, 'aberto')}
+                    >
+                      <Clock className="w-3.5 h-3.5 mr-1" />
+                      Aberto
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={activeOrcamento.status === 'aceito' ? 'default' : 'outline'}
+                      className={
+                        activeOrcamento.status === 'aceito'
+                          ? 'text-xs bg-emerald-600 hover:bg-emerald-700 text-white'
+                          : 'text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                      }
+                      onClick={() => handleUpdateStatus(activeOrcamento.id, 'aceito')}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                      Aceito
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={activeOrcamento.status === 'concluido' ? 'default' : 'outline'}
+                      className={
+                        activeOrcamento.status === 'concluido'
+                          ? 'text-xs bg-sky-600 hover:bg-sky-700 text-white'
+                          : 'text-xs border-sky-300 text-sky-700 hover:bg-sky-50'
+                      }
+                      onClick={() => handleUpdateStatus(activeOrcamento.id, 'concluido')}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                      Concluído
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={activeOrcamento.status === 'recusado' ? 'default' : 'outline'}
+                      className="text-xs text-red-600 border-red-200 hover:bg-red-50"
+                      onClick={() => handleUpdateStatus(activeOrcamento.id, 'recusado')}
+                    >
+                      <XCircle className="w-3.5 h-3.5 mr-1" />
+                      Recusado
+                    </Button>
+                  </div>
+
+                  {/* Registro do aceite: quando e por quem */}
+                  {activeOrcamento.aceito_em && (
+                    <p className="text-[11px] text-slate-500">
+                      Aceito em {formatDateBr(activeOrcamento.aceito_em)}
+                      {activeOrcamento.expand?.aceito_por?.name
+                        ? ` por ${activeOrcamento.expand.aceito_por.name}`
+                        : ''}
+                    </p>
+                  )}
+                  {activeOrcamento.status === 'concluido' && activeOrcamento.concluido_em && (
+                    <p className="text-[11px] text-slate-500">
+                      Concluído em {formatDateBr(activeOrcamento.concluido_em)}
+                    </p>
+                  )}
                 </div>
-
-                {/* Registro do aceite: quando e por quem */}
-                {activeOrcamento.aceito_em && (
-                  <p className="text-[11px] text-slate-500">
-                    Aceito em {formatDateBr(activeOrcamento.aceito_em)}
-                    {activeOrcamento.expand?.aceito_por?.name
-                      ? ` por ${activeOrcamento.expand.aceito_por.name}`
-                      : ''}
-                  </p>
-                )}
-                {activeOrcamento.status === 'concluido' && activeOrcamento.concluido_em && (
-                  <p className="text-[11px] text-slate-500">
-                    Concluído em {formatDateBr(activeOrcamento.concluido_em)}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
 
             <DialogFooter className="gap-2">

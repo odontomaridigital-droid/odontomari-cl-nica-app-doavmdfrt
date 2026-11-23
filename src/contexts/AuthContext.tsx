@@ -7,6 +7,13 @@ interface AuthContextType {
   role: 'admin' | 'recepcao' | 'leitura' | null
   isAdmin: boolean
   isRecepcao: boolean
+  /**
+   * Papel `leitura`: conta de consulta (usada pelos bots para conferir telas).
+   * A escrita já é bloqueada no servidor pelas regras de acesso; aqui a
+   * interface esconde o que essa conta não pode fazer, para não oferecer
+   * botão que só devolve erro.
+   */
+  isLeitura: boolean
   isLoading: boolean
   login: (email: string, password: string) => Promise<User>
   logout: () => void
@@ -91,6 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const role = user?.role || null
   const isAdmin = role === 'admin'
   const isRecepcao = role === 'recepcao'
+  const isLeitura = role === 'leitura'
 
   return (
     <AuthContext.Provider
@@ -99,6 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role,
         isAdmin,
         isRecepcao,
+        isLeitura,
         isLoading,
         login,
         logout,

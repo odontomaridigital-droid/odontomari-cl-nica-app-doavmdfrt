@@ -32,7 +32,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 
 export const LembretesPage: React.FC = () => {
-  const { user } = useAuth()
+  const { user, isLeitura } = useAuth()
   const { toast } = useToast()
 
   const [date, setDate] = useState<string>(getTodayDateString())
@@ -83,6 +83,7 @@ export const LembretesPage: React.FC = () => {
   }
 
   const handleSendReminder = async (c: Consulta) => {
+    if (isLeitura) return
     const paciente = c.expand?.paciente
     if (!paciente?.telefone) {
       toast({
@@ -322,15 +323,17 @@ export const LembretesPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Action */}
-                      <Button
-                        onClick={() => handleSendReminder(c)}
-                        disabled={markingId === c.id}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 min-w-[170px]"
-                      >
-                        <Send className="w-3.5 h-3.5 mr-1.5" />
-                        {c.lembrete_enviado ? 'Reenviar no WhatsApp' : 'Enviar Lembrete Agora'}
-                      </Button>
+                      {/* Action — a conta só-leitura só confere a mensagem pronta */}
+                      {!isLeitura && (
+                        <Button
+                          onClick={() => handleSendReminder(c)}
+                          disabled={markingId === c.id}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 min-w-[170px]"
+                        >
+                          <Send className="w-3.5 h-3.5 mr-1.5" />
+                          {c.lembrete_enviado ? 'Reenviar no WhatsApp' : 'Enviar Lembrete Agora'}
+                        </Button>
+                      )}
                     </div>
 
                     {/* Pre-written message preview */}

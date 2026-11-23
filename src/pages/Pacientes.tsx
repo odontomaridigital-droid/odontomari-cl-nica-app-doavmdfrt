@@ -56,7 +56,7 @@ import {
 } from '@/lib/endereco'
 
 export const PacientesPage: React.FC = () => {
-  const { isAdmin } = useAuth()
+  const { isAdmin, isLeitura } = useAuth()
   const navigate = useNavigate()
   const { toast } = useToast()
 
@@ -191,6 +191,7 @@ export const PacientesPage: React.FC = () => {
   }
 
   const handleOpenCreate = () => {
+    if (isLeitura) return
     setEditingPaciente(null)
     setFormData({
       nome: '',
@@ -213,6 +214,7 @@ export const PacientesPage: React.FC = () => {
 
   const handleOpenEdit = (p: Paciente, e: React.MouseEvent) => {
     e.stopPropagation()
+    if (isLeitura) return
     setEditingPaciente(p)
     setEnderecoForm(enderecoDeRegistro(p))
     resetCep()
@@ -346,13 +348,15 @@ export const PacientesPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          onClick={handleOpenCreate}
-          className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs sm:text-sm h-9"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Novo Paciente
-        </Button>
+        {!isLeitura && (
+          <Button
+            onClick={handleOpenCreate}
+            className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs sm:text-sm h-9"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Novo Paciente
+          </Button>
+        )}
       </div>
 
       {/* Search Bar */}
@@ -404,14 +408,16 @@ export const PacientesPage: React.FC = () => {
                 ? 'Nenhum resultado encontrado para a busca.'
                 : 'Cadastre os pacientes para gerenciar consultas, histórico e planejamentos.'}
             </p>
-            <Button
-              size="sm"
-              className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
-              onClick={handleOpenCreate}
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Cadastrar Primeiro Paciente
-            </Button>
+            {!isLeitura && (
+              <Button
+                size="sm"
+                className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
+                onClick={handleOpenCreate}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                Cadastrar Primeiro Paciente
+              </Button>
+            )}
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -451,16 +457,18 @@ export const PacientesPage: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                        onClick={(e) => handleOpenEdit(p, e)}
-                        title="Editar dados"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </Button>
-                      {isAdmin && (
+                      {!isLeitura && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                          onClick={(e) => handleOpenEdit(p, e)}
+                          title="Editar dados"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {isAdmin && !isLeitura && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -485,18 +493,20 @@ export const PacientesPage: React.FC = () => {
                       <FileText className="w-3.5 h-3.5" />
                       Abrir Prontuário & Histórico →
                     </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-[11px] px-2 text-slate-600"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        navigate(`/novo-agendamento?pacienteId=${p.id}`)
-                      }}
-                    >
-                      <Clock className="w-3 h-3 mr-1" />
-                      Agendar Consulta
-                    </Button>
+                    {!isLeitura && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px] px-2 text-slate-600"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          navigate(`/novo-agendamento?pacienteId=${p.id}`)
+                        }}
+                      >
+                        <Clock className="w-3 h-3 mr-1" />
+                        Agendar Consulta
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

@@ -29,7 +29,7 @@ import { OdontomariLogoSimbolo, OdontomariSlogan } from '@/components/Odontomari
 import { VERSAO_APP } from '@/lib/versao'
 
 export default function Layout() {
-  const { user, isAdmin, isRecepcao, logout, isLoading } = useAuth()
+  const { user, isAdmin, isRecepcao, isLeitura, logout, isLoading } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
@@ -57,10 +57,11 @@ export default function Layout() {
       role: 'all',
     },
     {
+      // Criar agendamento é escrita: a conta só-leitura não recebe este atalho.
       title: 'Novo Agendamento',
       href: '/novo-agendamento',
       icon: PlusCircle,
-      role: 'all',
+      role: 'equipe',
     },
     {
       title: 'Pacientes',
@@ -296,6 +297,15 @@ export default function Layout() {
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        {/* Aviso de perfil: a conta só-leitura navega tudo, mas não grava. */}
+        {isLeitura && (
+          <div className="bg-slate-200/80 border-b border-slate-300 px-4 py-1.5">
+            <p className="max-w-7xl mx-auto text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
+              <Shield className="w-3 h-3 shrink-0" />
+              Perfil somente leitura — as telas abrem para consulta, sem gravar nada.
+            </p>
+          </div>
+        )}
         <div className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
           <Outlet />
         </div>
@@ -315,18 +325,20 @@ export default function Layout() {
           <Calendar className="w-5 h-5" />
           <span>Agenda</span>
         </button>
-        <button
-          onClick={() => navigate('/novo-agendamento')}
-          className={cn(
-            'flex flex-col items-center gap-0.5 text-[10px] font-medium py-1 px-2 rounded',
-            location.pathname === '/novo-agendamento'
-              ? 'text-marca-vermelho font-semibold'
-              : 'text-slate-500',
-          )}
-        >
-          <PlusCircle className="w-5 h-5" />
-          <span>Agendar</span>
-        </button>
+        {!isLeitura && (
+          <button
+            onClick={() => navigate('/novo-agendamento')}
+            className={cn(
+              'flex flex-col items-center gap-0.5 text-[10px] font-medium py-1 px-2 rounded',
+              location.pathname === '/novo-agendamento'
+                ? 'text-marca-vermelho font-semibold'
+                : 'text-slate-500',
+            )}
+          >
+            <PlusCircle className="w-5 h-5" />
+            <span>Agendar</span>
+          </button>
+        )}
         <button
           onClick={() => navigate('/pacientes')}
           className={cn(

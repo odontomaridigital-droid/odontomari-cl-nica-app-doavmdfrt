@@ -60,7 +60,7 @@ import { ORIGENS } from '@/lib/pacienteCampos'
  * de conteúdo.
  */
 export const MarketingPage: React.FC = () => {
-  const { isAdmin, user } = useAuth()
+  const { isAdmin, isLeitura, user } = useAuth()
   const { toast } = useToast()
 
   const [pacientes, setPacientes] = useState<Paciente[]>([])
@@ -667,15 +667,17 @@ export const MarketingPage: React.FC = () => {
             <p className="text-xs text-slate-500">
               Pauta combinada com o produtor: da ideia até publicado.
             </p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-xs shrink-0"
-              onClick={() => abrirConteudo()}
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Novo conteúdo
-            </Button>
+            {!isLeitura && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs shrink-0"
+                onClick={() => abrirConteudo()}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                Novo conteúdo
+              </Button>
+            )}
           </div>
 
           {/* Contadores por status */}
@@ -739,7 +741,7 @@ export const MarketingPage: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        {podeAvancar && (
+                        {podeAvancar && !isLeitura && (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -756,8 +758,9 @@ export const MarketingPage: React.FC = () => {
                           size="sm"
                           className="h-7 px-2 text-[10px] text-slate-500"
                           onClick={() => abrirConteudo(c)}
+                          disabled={isLeitura}
                         >
-                          Editar
+                          {isLeitura ? 'Ver' : 'Editar'}
                         </Button>
                       </div>
                     </CardContent>

@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/use-toast'
 import { contasReceberService } from '@/services/clinica'
 import type { ContaReceber } from '@/types'
 import { formatCurrency, formatDateBr, getTodayDateString } from '@/lib/formatters'
+import { useAuth } from '@/contexts/AuthContext'
 import {
   AVISO_RECEITA_SAUDE,
   MESES,
@@ -47,6 +48,9 @@ import {
  */
 export const RecibosPage: React.FC = () => {
   const { toast } = useToast()
+  // Perfil só-leitura confere o ano e o resumo; registrar pagamento e marcar o
+  // Receita Saúde é escrita e fica fora da conta de consulta.
+  const { isLeitura } = useAuth()
   const [contas, setContas] = useState<ContaReceber[]>([])
   const [carregando, setCarregando] = useState(true)
   const [ano, setAno] = useState<number>(new Date().getFullYear())
@@ -104,6 +108,7 @@ export const RecibosPage: React.FC = () => {
   const nomePaciente = (c: ContaReceber) => c.expand?.paciente?.nome || c.descricao || 'Paciente'
 
   const registrarPagamento = async (conta: ContaReceber) => {
+    if (isLeitura) return
     const data = dataPagamentoInput[conta.id] || getTodayDateString()
     setSalvando(conta.id)
     try {
@@ -125,6 +130,7 @@ export const RecibosPage: React.FC = () => {
   }
 
   const marcarRecibo = async (conta: ContaReceber) => {
+    if (isLeitura) return
     setSalvando(conta.id)
     try {
       await contasReceberService.marcarReciboEmitido(conta.id, {
@@ -144,6 +150,7 @@ export const RecibosPage: React.FC = () => {
   }
 
   const desmarcar = async (conta: ContaReceber) => {
+    if (isLeitura) return
     setSalvando(conta.id)
     try {
       await contasReceberService.desmarcarRecibo(conta.id)
@@ -245,14 +252,16 @@ export const RecibosPage: React.FC = () => {
                             : ''}
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        onClick={() => marcarRecibo(c)}
-                        disabled={salvando === c.id}
-                      >
-                        <BadgeCheck className="h-4 w-4 mr-1.5" />
-                        Já emiti no app da Receita
-                      </Button>
+                      {!isLeitura && (
+                        <Button
+                          size="sm"
+                          onClick={() => marcarRecibo(c)}
+                          disabled={salvando === c.id}
+                        >
+                          <BadgeCheck className="h-4 w-4 mr-1.5" />
+                          Já emiti no app da Receita
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -312,7 +321,7 @@ export const RecibosPage: React.FC = () => {
                             {formatCurrency(Number(c.valor) || 0)} · {c.descricao || 'pagamento'}
                           </div>
                         </div>
-                        {c.recibo_emitido ? (
+                        {isLeitura ? null : c.recibo_emitido ? (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -437,7 +446,7 @@ export const RecibosPage: React.FC = () => {
       </Tabs>
 
       {/* Registro rápido de pagamento em contas previstas */}
-      <Card className="print:hidden">
+      <Card className={isLeitura ? 'hidden' : 'print:hidden'}>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Registrar pagamento</CardTitle>
         </CardHeader>
