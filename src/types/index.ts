@@ -2,7 +2,10 @@ export interface User {
   id: string
   email: string
   name: string
-  role: 'admin' | 'recepcao'
+  /** `leitura` = conta só-leitura usada pelos bots; não altera nada */
+  role: 'admin' | 'recepcao' | 'leitura'
+  /** true = acesso desativado: não entra no sistema, histórico preservado */
+  inativo?: boolean
   avatar?: string
   created: string
   updated: string

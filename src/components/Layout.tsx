@@ -122,12 +122,24 @@ export default function Layout() {
       icon: ScrollText,
       role: 'admin', // Admin only
     },
+    {
+      // Todos que entram no app (menos a conta só-leitura dos bots) trocam a
+      // própria senha. É a regra do dono: admin muda qualquer senha, os demais
+      // só a própria.
+      title: 'Minha conta',
+      href: '/minha-conta',
+      icon: User,
+      role: 'equipe', // Admin e recepção
+    },
   ]
 
   const filteredNavItems = navItems.filter((item) => {
     if (item.role === 'admin') return isAdmin
+    if (item.role === 'equipe') return isAdmin || isRecepcao
     return true
   })
+
+  const rotuloPerfil = isAdmin ? 'Administrador' : isRecepcao ? 'Recepção' : 'Somente leitura'
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row">
@@ -163,7 +175,7 @@ export default function Layout() {
                       : 'bg-slate-500/20 text-slate-200 border-slate-400/40',
                   )}
                 >
-                  {isAdmin ? 'Administrador' : 'Recepção'}
+                  {rotuloPerfil}
                   <Shield className="w-2.5 h-2.5 ml-0.5" />
                 </Badge>
               </div>
@@ -218,9 +230,7 @@ export default function Layout() {
               Odonto<span className="text-[#e86a72]">mari</span>
             </h1>
             <OdontomariSlogan sobreFundoEscuro className="text-[10px] leading-tight" />
-            <span className="text-[10px] text-slate-300">
-              {isAdmin ? 'Perfil Administrador' : 'Perfil Recepção'}
-            </span>
+            <span className="text-[10px] text-slate-300">{'Perfil ' + rotuloPerfil}</span>
           </div>
         </div>
 
@@ -248,7 +258,7 @@ export default function Layout() {
                 isAdmin ? 'border-red-300 text-red-100' : 'border-slate-400 text-slate-200',
               )}
             >
-              {isAdmin ? 'Admin' : 'Recepção'}
+              {isAdmin ? 'Admin' : isRecepcao ? 'Recepção' : 'Leitura'}
             </Badge>
           </div>
 

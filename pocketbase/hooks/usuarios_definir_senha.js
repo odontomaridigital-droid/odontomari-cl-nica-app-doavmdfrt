@@ -12,6 +12,13 @@
 //
 // Rota: POST /backend/v1/usuarios/definir-senha
 // Corpo: { usuarioId, senha, confirmacao }
+//
+// TRAVA CONTRA SENHA TROCADA POR QUEM NÃO MANDA NA CONTA:
+// além de exigir `role = 'admin'`, o alvo precisa estar abaixo ou no mesmo nível
+// — um admin NÃO redefine a senha de outro admin. Sem isso, qualquer
+// administrador (inclusive um criado por engano) poderia tomar a conta do
+// dentista dono da clínica. Para trocar a senha do dono, só o próprio dono, pelo
+// "esqueceu a senha", ou a plataforma.
 
 routerAdd(
   'POST',
@@ -36,6 +43,9 @@ routerAdd(
     if (senha.length < 8) {
       throw new BadRequestError('A senha precisa ter pelo menos 8 caracteres.')
     }
+    if (senha.length > 72) {
+      throw new BadRequestError('A senha pode ter no máximo 72 caracteres.')
+    }
     if (senha !== confirmacao) {
       throw new BadRequestError('As duas senhas não são iguais.')
     }
@@ -51,7 +61,14 @@ routerAdd(
     // por engano, exigindo que ele use o próprio fluxo de recuperação.
     if (alvo.id === auth.id) {
       throw new BadRequestError(
-        'Para trocar a sua própria senha, use o "Esqueceu a senha" na tela de entrada.',
+        'Para trocar a sua própria senha, use "Minha conta" no menu ou o "Esqueceu a senha" na tela de entrada.',
+      )
+    }
+
+    // Admin não mexe na senha de outro admin: evita tomar a conta do dono.
+    if (String(alvo.get('role') || '') === 'admin') {
+      throw new ForbiddenError(
+        'Não é possível redefinir a senha de outro administrador. Peça a ele para usar "Esqueceu a senha".',
       )
     }
 

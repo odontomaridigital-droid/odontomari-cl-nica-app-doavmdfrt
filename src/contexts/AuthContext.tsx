@@ -4,7 +4,7 @@ import { User } from '@/types'
 
 interface AuthContextType {
   user: User | null
-  role: 'admin' | 'recepcao' | null
+  role: 'admin' | 'recepcao' | 'leitura' | null
   isAdmin: boolean
   isRecepcao: boolean
   isLoading: boolean
@@ -24,7 +24,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: record.id,
       email: record.email || '',
       name: record.name || record.email?.split('@')[0] || 'Usuário',
-      role: (record.role as 'admin' | 'recepcao') || 'recepcao',
+      role: (record.role as 'admin' | 'recepcao' | 'leitura') || 'recepcao',
+      inativo: Boolean(record.inativo),
       avatar: record.avatar,
       created: record.created,
       updated: record.updated,

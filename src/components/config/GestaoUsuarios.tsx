@@ -30,15 +30,17 @@ import {
   UserCheck,
   AlertCircle,
   Mail,
+  Power,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { usuariosService, UsuarioSistema } from '@/services/usuarios'
+import { usuariosService, UsuarioSistema, PapelUsuario } from '@/services/usuarios'
 import { useAuth } from '@/contexts/AuthContext'
 import { CampoSenha } from '@/components/CampoSenha'
 
 const ROTULO_PERFIL: Record<string, string> = {
   admin: 'Dentista / Administrador',
   recepcao: 'Recepção',
+  leitura: 'Somente leitura',
 }
 
 /**
@@ -58,7 +60,7 @@ export const GestaoUsuarios: React.FC = () => {
   const [editando, setEditando] = useState<UsuarioSistema | null>(null)
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
-  const [perfil, setPerfil] = useState<'admin' | 'recepcao'>('recepcao')
+  const [perfil, setPerfil] = useState<PapelUsuario>('recepcao')
   const [senha, setSenha] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -103,10 +105,66 @@ export const GestaoUsuarios: React.FC = () => {
     setEditando(u)
     setNome(u.name || '')
     setEmail(u.email)
-    setPerfil((u.role as 'admin' | 'recepcao') || 'recepcao')
+    setPerfil(u.role || 'recepcao')
     setSenha('')
     setConfirmacao('')
     setAberto(true)
+  }
+
+  /** Quantos administradores existem hoje (para não deixar a clínica sem um) */
+  const admins = usuarios.filter((x) => x.role === 'admin' && !x.inativo)
+  const ehUnicoAdminAtivo = (u: UsuarioSistema) =>
+    u.role === 'admin' && !u.inativo && admins.length <= 1
+
+  /**
+   * Desativa ou reativa o acesso da pessoa sem apagar o que ela fez.
+   *
+   * Apagar usuário some com o vínculo do que ele registrou; desativar tira o
+   * acesso e mantém o histórico. A senha continua a mesma, mas o servidor
+   * recusa o login de conta desativada.
+   */
+  const alternarSituacao = async (u: UsuarioSistema) => {
+    if (u.id === user?.id) {
+      toast({
+        title: 'Não pode desativar o próprio acesso',
+        description: 'Peça a outro administrador para desativar a sua conta.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (!u.inativo && ehUnicoAdminAtivo(u)) {
+      toast({
+        title: 'Precisa haver ao menos um administrador ativo',
+        description: 'Crie ou reative outro administrador antes de desativar este.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const vaiDesativar = !u.inativo
+    if (
+      !confirm(
+        vaiDesativar
+          ? `Desativar o acesso de ${u.name || u.email}? A pessoa não conseguirá mais entrar, e o histórico dela fica preservado.`
+          : `Reativar o acesso de ${u.name || u.email}?`,
+      )
+    )
+      return
+    try {
+      await usuariosService.update(u.id, { inativo: vaiDesativar })
+      toast({
+        title: vaiDesativar ? 'Acesso desativado' : 'Acesso reativado',
+        description: vaiDesativar
+          ? `${u.name || u.email} não entra mais no sistema.`
+          : `${u.name || u.email} já pode entrar novamente.`,
+      })
+      carregar()
+    } catch (err: any) {
+      toast({
+        title: 'Não foi possível alterar',
+        description: err?.message,
+        variant: 'destructive',
+      })
+    }
   }
 
   const salvar = async () => {
@@ -133,6 +191,17 @@ export const GestaoUsuarios: React.FC = () => {
     setSalvando(true)
     try {
       if (editando) {
+        // Ninguém rebaixa o último administrador ativo: a clínica ficaria sem
+        // quem cria usuário, muda senha e ajusta configurações.
+        if (editando.role === 'admin' && perfil !== 'admin' && ehUnicoAdminAtivo(editando)) {
+          toast({
+            title: 'Precisa haver ao menos um administrador ativo',
+            description: 'Crie outro administrador antes de mudar o perfil deste.',
+            variant: 'destructive',
+          })
+          setSalvando(false)
+          return
+        }
         await usuariosService.update(editando.id, { name: nome.trim(), role: perfil })
         toast({ title: 'Usuário atualizado!' })
       } else {
@@ -202,8 +271,7 @@ export const GestaoUsuarios: React.FC = () => {
       })
       return
     }
-    const admins = usuarios.filter((x) => x.role === 'admin')
-    if (u.role === 'admin' && admins.length <= 1) {
+    if (ehUnicoAdminAtivo(u)) {
       toast({
         title: 'Precisa haver pelo menos um administrador',
         description: 'Crie outro administrador antes de excluir este.',
@@ -225,8 +293,9 @@ export const GestaoUsuarios: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <p className="text-xs text-slate-500">
-          Quem pode entrar no sistema e com qual perfil. O administrador vê e edita tudo; a recepção
-          cuida da agenda e dos pacientes.
+          Quem pode entrar no sistema e com qual perfil. O administrador vê e edita tudo, cria
+          usuário e redefine senha; a recepção cuida da agenda e dos pacientes. Para tirar o acesso
+          de alguém, use <strong>desativar</strong> — o histórico da pessoa fica preservado.
         </p>
         <Button
           size="sm"
@@ -274,7 +343,7 @@ export const GestaoUsuarios: React.FC = () => {
                           <UserCheck className="w-5 h-5" />
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className={u.inativo ? 'min-w-0 opacity-60' : 'min-w-0'}>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-sm font-semibold text-slate-900">
                             {u.name || 'Sem nome'}
@@ -297,6 +366,14 @@ export const GestaoUsuarios: React.FC = () => {
                               você
                             </Badge>
                           )}
+                          {u.inativo && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] text-red-700 border-red-300 bg-red-50"
+                            >
+                              acesso desativado
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5 break-all">{u.email}</p>
                       </div>
@@ -306,8 +383,15 @@ export const GestaoUsuarios: React.FC = () => {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-slate-400 hover:text-slate-700"
-                        title="Redefinir senha"
+                        className="h-8 w-8 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        title={
+                          ehEu
+                            ? 'Para trocar a sua própria senha, use "Minha conta" no menu'
+                            : ehAdmin
+                              ? 'Não é possível redefinir a senha de outro administrador'
+                              : 'Redefinir senha'
+                        }
+                        disabled={ehEu || ehAdmin}
                         onClick={() => {
                           setSenhaAberto(u)
                           setNovaSenha('')
@@ -328,8 +412,18 @@ export const GestaoUsuarios: React.FC = () => {
                       <Button
                         variant="ghost"
                         size="icon"
+                        className="h-8 w-8 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                        title={u.inativo ? 'Reativar acesso' : 'Desativar acesso'}
+                        disabled={u.id === user?.id}
+                        onClick={() => alternarSituacao(u)}
+                      >
+                        <Power className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         className="h-8 w-8 text-slate-400 hover:text-red-600"
-                        title="Excluir"
+                        title="Excluir definitivamente"
                         onClick={() => excluir(u)}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -388,7 +482,7 @@ export const GestaoUsuarios: React.FC = () => {
 
             <div>
               <Label className="text-xs">Perfil *</Label>
-              <Select value={perfil} onValueChange={(v) => setPerfil(v as 'admin' | 'recepcao')}>
+              <Select value={perfil} onValueChange={(v) => setPerfil(v as PapelUsuario)}>
                 <SelectTrigger className="mt-1 text-xs sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -398,6 +492,9 @@ export const GestaoUsuarios: React.FC = () => {
                   </SelectItem>
                   <SelectItem value="recepcao" className="text-xs">
                     Recepção — agenda e pacientes
+                  </SelectItem>
+                  <SelectItem value="leitura" className="text-xs">
+                    Somente leitura — vê tudo, não altera nada
                   </SelectItem>
                 </SelectContent>
               </Select>

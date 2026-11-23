@@ -1,12 +1,16 @@
 import pb from '@/lib/pocketbase/client'
 import { registrarLog } from '@/services/logsAuditoria'
 
+/** Papéis do sistema. `leitura` é a conta só-leitura usada pelos bots. */
+export type PapelUsuario = 'admin' | 'recepcao' | 'leitura'
+
 /** Usuário do sistema (coleção auth `users`) */
 export interface UsuarioSistema {
   id: string
   email: string
   name?: string
-  role?: 'admin' | 'recepcao'
+  role?: PapelUsuario
+  inativo?: boolean
   verified?: boolean
   created?: string
   updated?: string
@@ -18,8 +22,9 @@ const COLECAO = 'users'
  * Gestão de usuários da clínica.
  *
  * Só o administrador acessa esta tela. As regras de acesso da coleção
- * (`updateRule`) já permitem que o admin edite qualquer usuário — foi o que a
- * migration 0018 ajustou. Criar continua restrito, por segurança.
+ * (`updateRule`) permitem que o admin edite qualquer usuário (migration 0018)
+ * e criem novos (0026). O papel do próprio usuário é imutável para ele
+ * (0018 na forma que a 0031 corrigiu): ninguém se promove a admin pela API.
  */
 export const usuariosService = {
   async getAll(): Promise<UsuarioSistema[]> {
@@ -35,7 +40,7 @@ export const usuariosService = {
   async create(dados: {
     email: string
     name: string
-    role: 'admin' | 'recepcao'
+    role: PapelUsuario
     password: string
     passwordConfirm: string
   }): Promise<UsuarioSistema> {
@@ -46,6 +51,7 @@ export const usuariosService = {
       password: dados.password,
       passwordConfirm: dados.passwordConfirm,
       emailVisibility: true,
+      inativo: false,
       // `verified` NÃO é enviado: o PocketBase recusa essa alteração pela API
       // (validation_values_mismatch). A conta nasce não verificada, mas entra
       // normalmente — a verificação só é exigida se a clínica ativá-la.
@@ -54,13 +60,15 @@ export const usuariosService = {
     return criado
   },
 
-  /** Atualiza nome e perfil. E-mail tem caminho próprio por causa da confirmação. */
+  /** Atualiza nome, perfil e situação. E-mail tem caminho próprio por causa da confirmação. */
   async update(
     id: string,
-    dados: { name?: string; role?: 'admin' | 'recepcao' },
+    dados: { name?: string; role?: PapelUsuario; inativo?: boolean },
   ): Promise<UsuarioSistema> {
     const atualizado = await pb.collection(COLECAO).update<UsuarioSistema>(id, dados)
-    registrarLog('editou', 'configuracoes', `Editou usuário: ${atualizado.email}`, id)
+    const oQue =
+      dados.inativo === true ? 'Desativou' : dados.inativo === false ? 'Reativou' : 'Editou'
+    registrarLog('editou', 'configuracoes', `${oQue} usuário: ${atualizado.email}`, id)
     return atualizado
   },
 
@@ -82,6 +90,25 @@ export const usuariosService = {
       throw new Error(resposta?.message || 'Não foi possível redefinir a senha.')
     }
     registrarLog('editou', 'configuracoes', `Redefiniu a senha de um usuário`, id)
+  },
+
+  /**
+   * Troca a PRÓPRIA senha. O servidor grava sempre no registro de quem está
+   * logado; não existe parâmetro para apontar para outra pessoa.
+   */
+  async trocarMinhaSenha(
+    senhaAtual: string,
+    novaSenha: string,
+    confirmacao: string,
+  ): Promise<void> {
+    const resposta: any = await pb.send('/backend/v1/usuarios/minha-senha', {
+      method: 'POST',
+      body: { senhaAtual, novaSenha, confirmacao },
+    })
+    if (!resposta?.ok) {
+      throw new Error(resposta?.message || 'Não foi possível trocar a senha.')
+    }
+    registrarLog('editou', 'configuracoes', 'Trocou a própria senha')
   },
 
   async delete(id: string, email: string): Promise<boolean> {
