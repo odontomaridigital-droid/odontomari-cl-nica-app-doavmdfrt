@@ -345,7 +345,9 @@ export const AgendaPage: React.FC = () => {
       })
       return
     }
-    const msg = `Olá ${pacNome}, confirmamos sua consulta odontológica na Odontomari no dia ${formatDateBr(c.data)} às ${c.hora_inicio}. Podemos confirmar sua presença?`
+    // Nome da clínica vem da configuração (antes era fixo "na Odontomari").
+    const nomeClinica = config?.nome_clinica || 'Consultório Odontomari'
+    const msg = `Olá ${pacNome}, confirmamos sua consulta no ${nomeClinica} no dia ${formatDateBr(c.data)} às ${c.hora_inicio}. Para confirmar ou remarcar, responda esta mensagem.`
     window.open(createWhatsAppUrl(fone, msg), '_blank')
   }
 

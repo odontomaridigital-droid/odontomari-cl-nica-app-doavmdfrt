@@ -51,7 +51,7 @@ export async function gerarPdfDocumento(
   >,
 ): Promise<void> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  const nomeClinica = config?.nome_clinica || 'Clínica Odontomari'
+  const nomeClinica = config?.nome_clinica || 'Consultório Odontomari'
 
   // ===== Logo (só a parte superior, sem a faixa do slogan embutido) =====
   const FRACAO_SLOGAN = 0.18
@@ -194,7 +194,7 @@ export function renderizarModelo(
     .replace(/\{primeiro_nome\}/g, primeiroNome)
     .replace(/\{data\}/g, formatDateBr(dados.data))
     .replace(/\{procedimento\}/g, dados.procedimento || '')
-    .replace(/\{clinica\}/g, dados.config?.nome_clinica || 'Clínica Odontomari')
+    .replace(/\{clinica\}/g, dados.config?.nome_clinica || 'Consultório Odontomari')
     .replace(/\{telefone\}/g, dados.config?.telefone_clinica || '')
     .replace(/\{dentista\}/g, dados.config?.dentista_nome || '')
     .replace(/\{cro\}/g, dados.config?.dentista_cro || '')

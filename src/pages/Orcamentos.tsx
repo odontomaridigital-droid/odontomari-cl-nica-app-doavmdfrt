@@ -7,6 +7,7 @@ import {
   maquinasService,
   condicoesPagamentoService,
   contasReceberService,
+  configuracoesService,
 } from '@/services/clinica'
 import {
   Orcamento,
@@ -345,7 +346,7 @@ export const OrcamentosPage: React.FC = () => {
     }
   }
 
-  const handleSendViaWhatsApp = (orc: Orcamento) => {
+  const handleSendViaWhatsApp = async (orc: Orcamento) => {
     const pac = orc.expand?.paciente
     if (!pac?.telefone) {
       toast({
@@ -363,7 +364,11 @@ export const OrcamentosPage: React.FC = () => {
       )
       .join('\n')
 
-    const msg = `Olá ${pac.nome}, segue o resumo do seu Planejamento de Tratamento na Clínica Odontomari emitido em ${formatDateBr(orc.data)}:\n\n${itensList}\n\n*Valor Total:* ${formatCurrency(orc.valor_total)}\nValidade da proposta: ${orc.validade_dias || 30} dias.\n\nFicamos à disposição para tirar qualquer dúvida e agendar o início do tratamento!`
+    // Nome da clínica vem da configuração: antes era fixo "na Clínica Odontomari".
+    const cfg = await configuracoesService.getConfigs().catch(() => null)
+    const nomeClinica = cfg?.nome_clinica || 'Consultório Odontomari'
+
+    const msg = `Olá ${pac.nome}, segue o resumo do seu Planejamento de Tratamento no ${nomeClinica} emitido em ${formatDateBr(orc.data)}:\n\n${itensList}\n\n*Valor Total:* ${formatCurrency(orc.valor_total)}\nValidade da proposta: ${orc.validade_dias || 30} dias.\n\nFicamos à disposição para tirar qualquer dúvida e agendar o início do tratamento!`
 
     window.open(createWhatsAppUrl(pac.telefone, msg), '_blank')
   }

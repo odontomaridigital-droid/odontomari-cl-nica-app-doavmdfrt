@@ -175,8 +175,8 @@ export const CatalogoMensagens: React.FC = () => {
   const previa = preencherMensagem(form.texto, {
     pacienteNome: 'Maria Souza',
     idade: 42,
-    clinica: 'Clínica Odontomari',
-    dentista: 'Dra. Marinalva',
+    clinica: 'Consultório Odontomari',
+    dentista: 'Dra. Marinalva Cordeiro',
     telefone: '(19) 97171-4344',
   })
 

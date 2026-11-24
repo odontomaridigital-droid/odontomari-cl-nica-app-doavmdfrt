@@ -96,22 +96,34 @@ export function descricaoLista(tipo: TipoOportunidade): string {
   }
 }
 
-/** Mensagem de WhatsApp pronta, contextual por tipo de oportunidade */
-export function mensagemWhatsApp(tipo: TipoOportunidade, nomePaciente: string): string {
+/** Nome usado quando a configuração da clínica vem vazia (nunca o nome antigo). */
+export const NOME_CLINICA_PADRAO = 'Consultório Odontomari'
+
+/**
+ * Mensagem de WhatsApp pronta, contextual por tipo de oportunidade.
+ * O nome da clínica vem da configuração (`configuracoes.nome_clinica`); o texto
+ * fixo anterior mandava o nome antigo para o paciente.
+ */
+export function mensagemWhatsApp(
+  tipo: TipoOportunidade,
+  nomePaciente: string,
+  nomeClinica?: string,
+): string {
   const primeiroNome = nomePaciente.split(' ')[0] || nomePaciente
+  const clinica = (nomeClinica || '').trim() || NOME_CLINICA_PADRAO
   switch (tipo) {
     case 'planejamento_aberto':
-      return `Olá ${primeiroNome}! Passando para lembrar que o seu Planejamento de Tratamento da Clínica Odontomari está esperando por você. 😊 Queremos cuidar do seu sorriso — posso ajudar a agendar o início do tratamento?`
+      return `Olá ${primeiroNome}! Passando para lembrar que o seu Planejamento de Tratamento do ${clinica} está esperando por você. 😊 Queremos cuidar do seu sorriso — posso ajudar a agendar o início do tratamento?`
     case 'retorno_vencido':
-      return `Olá ${primeiroNome}! O seu retorno na Clínica Odontomari já está no período indicado pela dentista. 🦷 É importante avaliarmos a evolução do seu tratamento. Posso verificar um horário para você?`
+      return `Olá ${primeiroNome}! O seu retorno no ${clinica} já está no período indicado pela dentista. 🦷 É importante avaliarmos a evolução do seu tratamento. Posso verificar um horário para você?`
     case 'faltou':
-      return `Olá ${primeiroNome}! Sentimos sua falta na Clínica Odontomari. 💙 Queremos remarcar sua consulta em um horário que fique melhor para você. Posso te ajudar a escolher um novo dia e horário?`
+      return `Olá ${primeiroNome}! Sentimos sua falta no ${clinica}. 💙 Queremos remarcar sua consulta em um horário que fique melhor para você. Posso te ajudar a escolher um novo dia e horário?`
     case 'cancelou':
-      return `Olá ${primeiroNome}! Notamos que sua consulta na Clínica Odontomari foi cancelada. Queremos ajudar a remarcá-la em um momento melhor para você. Posso te passar os horários disponíveis?`
+      return `Olá ${primeiroNome}! Notamos que sua consulta no ${clinica} foi cancelada. Queremos ajudar a remarcá-la em um momento melhor para você. Posso te passar os horários disponíveis?`
     case 'sem_voltar_6m':
-      return `Olá ${primeiroNome}! Já faz um tempinho desde sua última visita à Clínica Odontomari. 🦷 Que tal agendar um retorno para cuidar do seu sorriso? Posso verificar os horários disponíveis para você!`
+      return `Olá ${primeiroNome}! Já faz um tempinho desde sua última visita ao ${clinica}. 🦷 Que tal agendar um retorno para cuidar do seu sorriso? Posso verificar os horários disponíveis para você!`
     case 'sem_telefone':
-      return `Olá ${primeiroNome}! Estamos atualizando nosso cadastro na Clínica Odontomari. 🦷 Pode me confirmar o seu número de WhatsApp, por favor? Assim conseguimos te avisar de lembretes e novidades.`
+      return `Olá ${primeiroNome}! Estamos atualizando nosso cadastro no ${clinica}. 🦷 Pode me confirmar o seu número de WhatsApp, por favor? Assim conseguimos te avisar de lembretes e novidades.`
   }
 }
 

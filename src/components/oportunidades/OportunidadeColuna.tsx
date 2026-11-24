@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { configuracoesService } from '@/services/clinica'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -69,13 +70,22 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
   const Icone = ICONES[tipo]
   const cor = CORES[tipo]
 
+  // Nome da clínica vem da configuração — o texto fixo mandava o nome antigo.
+  const [nomeClinica, setNomeClinica] = useState<string>('')
+  useEffect(() => {
+    configuracoesService
+      .getConfigs()
+      .then((c) => setNomeClinica(c.nome_clinica || ''))
+      .catch(() => {})
+  }, [])
+
   const abrirWhatsApp = (op: Oportunidade) => {
-    const msg = mensagemWhatsApp(op.tipo, op.pacienteNome)
+    const msg = mensagemWhatsApp(op.tipo, op.pacienteNome, nomeClinica)
     window.open(createWhatsAppUrl(op.telefone, msg), '_blank')
   }
 
   const copiarMensagem = (op: Oportunidade) => {
-    const msg = mensagemWhatsApp(op.tipo, op.pacienteNome)
+    const msg = mensagemWhatsApp(op.tipo, op.pacienteNome, nomeClinica)
     navigator.clipboard
       .writeText(msg)
       .then(() =>

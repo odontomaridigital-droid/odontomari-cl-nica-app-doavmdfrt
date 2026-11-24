@@ -85,7 +85,7 @@ function desenharParagrafo(
 export async function gerarPdfReceita(
   receita: Receita,
   pacienteNome: string,
-  config?: Pick<ClinicaConfig, 'dentista_nome' | 'dentista_cro'>,
+  config?: Pick<ClinicaConfig, 'nome_clinica' | 'dentista_nome' | 'dentista_cro'>,
 ): Promise<void> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const itens = normalizarItensReceita(Array.isArray(receita.itens) ? receita.itens : [])
@@ -268,7 +268,9 @@ export async function gerarPdfReceita(
   doc.setFont('helvetica', 'italic')
   doc.setFontSize(7.5)
   doc.setTextColor(...CINZA_CLARO)
-  doc.text('Clínica Odontomari — semeando sorrisos', 105, 288, { align: 'center' })
+  doc.text(`${config?.nome_clinica || 'Consultório Odontomari'} — semeando sorrisos`, 105, 288, {
+    align: 'center',
+  })
 
   doc.save(nomeArquivoReceita(pacienteNome, receita.data))
 }

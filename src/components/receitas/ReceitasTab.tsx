@@ -326,7 +326,7 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
       })
       return
     }
-    const mensagem = montarMensagemWhatsApp(pacienteNome)
+    const mensagem = montarMensagemWhatsApp(pacienteNome, config.nome_clinica)
     window.open(createWhatsAppUrl(pacienteTelefone, mensagem), '_blank')
   }
 

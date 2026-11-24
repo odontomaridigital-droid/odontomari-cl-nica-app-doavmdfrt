@@ -7,7 +7,7 @@ export function montarTextoReceita(
   pacienteNome: string,
   config?: Pick<ClinicaConfig, 'nome_clinica' | 'dentista_nome' | 'dentista_cro'>,
 ): string {
-  const nomeClinica = config?.nome_clinica || 'Clínica Odontomari'
+  const nomeClinica = config?.nome_clinica || 'Consultório Odontomari'
   const linhas: string[] = []
 
   linhas.push(`*${nomeClinica}*`)
@@ -39,10 +39,11 @@ export function montarTextoReceita(
 }
 
 /** Mensagem curta que acompanha o PDF anexado no WhatsApp (a receita vai no PDF, não no texto). */
-export function montarMensagemWhatsApp(pacienteNome: string): string {
+export function montarMensagemWhatsApp(pacienteNome: string, nomeClinica?: string): string {
   const primeiro = (pacienteNome || '').trim().split(/\s+/)[0] || ''
   const saudacao = primeiro ? `Olá, ${primeiro}!` : 'Olá!'
-  return `${saudacao} Segue em anexo a sua receita 📄 Qualquer dúvida, estamos à disposição. Clínica Odontomari`
+  const clinica = (nomeClinica || '').trim() || 'Consultório Odontomari'
+  return `${saudacao} Segue em anexo a sua receita 📄 Qualquer dúvida, estamos à disposição. ${clinica}`
 }
 
 /** Normaliza um item antes de salvar (nomes sem espaços extras, sem itens vazios). */

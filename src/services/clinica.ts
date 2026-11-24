@@ -1140,7 +1140,7 @@ export function preencherMensagem(
     .replace(/\{primeiro_nome\}/g, primeiro)
     .replace(/\{paciente\}/g, dados.pacienteNome || '')
     .replace(/\{idade\}/g, dados.idade != null ? String(dados.idade) : '')
-    .replace(/\{clinica\}/g, dados.clinica || 'Clínica Odontomari')
+    .replace(/\{clinica\}/g, dados.clinica || 'Consultório Odontomari')
     .replace(/\{dentista\}/g, dados.dentista || '')
     .replace(/\{telefone\}/g, dados.telefone || '')
 }
@@ -1500,10 +1500,10 @@ export const DEFAULT_CONFIGS: ClinicaConfig = {
   horario_fim: '18:00',
   intervalo_minutos: 30,
   bloquear_fins_de_semana: true,
-  nome_clinica: 'Clínica Odontomari',
+  nome_clinica: 'Consultório Odontomari',
   telefone_clinica: '(11) 98765-4321',
   mensagem_lembrete_padrao:
-    'Olá {paciente}, confirmamos sua consulta odontológica na Clínica Odontomari no dia {data} às {hora}. Para confirmar ou remarcar, por favor responda esta mensagem.',
+    'Olá {paciente}, confirmamos sua consulta no {clinica} no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.',
   dentista_nome: '',
   dentista_cro: '',
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { consultasService, configuracoesService } from '@/services/clinica'
+import { consultasService, configuracoesService, preencherMensagem } from '@/services/clinica'
 import { Consulta, ClinicaConfig } from '@/types'
 import {
   getTodayDateString,
@@ -71,15 +71,22 @@ export const LembretesPage: React.FC = () => {
     const dataFmt = formatDateBr(c.data)
     const tipo = c.expand?.tipo_atendimento?.nome || 'consulta odontológica'
 
-    let template =
+    const template =
       config?.mensagem_lembrete_padrao ||
-      'Olá {paciente}, confirmamos sua consulta ({tipo}) na Clínica Odontomari no dia {data} às {hora}. Para confirmar sua presença, por favor responda esta mensagem.'
+      'Olá {paciente}, confirmamos sua consulta no {clinica} no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.'
 
-    return template
-      .replace('{paciente}', pacienteNome)
-      .replace('{data}', dataFmt)
-      .replace('{hora}', hora)
-      .replace('{tipo}', tipo)
+    // A substituição é a mesma do resto do app: {clinica} e {dentista} vêm da
+    // configuração da clínica. Antes esta tela trocava só paciente/data/hora e a
+    // variável aparecia literal na mensagem que ia para o paciente.
+    return preencherMensagem(template, {
+      pacienteNome,
+      clinica: config?.nome_clinica,
+      dentista: config?.dentista_nome,
+      telefone: config?.telefone_clinica,
+    })
+      .replace(/\{data\}/g, dataFmt)
+      .replace(/\{hora\}/g, hora)
+      .replace(/\{tipo\}/g, tipo)
   }
 
   const handleSendReminder = async (c: Consulta) => {
