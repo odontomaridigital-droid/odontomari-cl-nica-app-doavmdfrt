@@ -1111,40 +1111,11 @@ export const bloqueiosService = {
 }
 
 // =================== MENSAGENS AUTOMÁTICAS ===================
-/**
- * Variáveis fixas que podem ser usadas no texto da mensagem.
- * Qualquer outra coisa entre chaves é erro de digitação.
- */
-export const VARIAVEIS_MENSAGEM: { tag: string; descricao: string }[] = [
-  { tag: '{primeiro_nome}', descricao: 'Primeiro nome do paciente' },
-  { tag: '{paciente}', descricao: 'Nome completo do paciente' },
-  { tag: '{idade}', descricao: 'Idade que ele está completando' },
-  { tag: '{clinica}', descricao: 'Nome da clínica' },
-  { tag: '{dentista}', descricao: 'Nome da dentista' },
-  { tag: '{telefone}', descricao: 'Telefone da clínica' },
-]
-
-/** Troca as variáveis pelos dados reais do paciente. */
-export function preencherMensagem(
-  texto: string,
-  dados: {
-    pacienteNome: string
-    idade?: number | null
-    clinica?: string
-    dentista?: string
-    telefone?: string
-  },
-): string {
-  const primeiro = (dados.pacienteNome || '').trim().split(/\s+/)[0] || ''
-  return String(texto || '')
-    .replace(/\{primeiro_nome\}/g, primeiro)
-    .replace(/\{paciente\}/g, dados.pacienteNome || '')
-    .replace(/\{idade\}/g, dados.idade != null ? String(dados.idade) : '')
-    .replace(/\{clinica\}/g, dados.clinica || 'Consultório Odontomari')
-    .replace(/\{dentista\}/g, dados.dentista || '')
-    .replace(/\{telefone\}/g, dados.telefone || '')
-}
-
+// As variáveis e o preenchimento vivem em @/lib/mensagens (usados também pelas
+// telas que montam a mensagem antes de falar com o banco). Reexportados aqui
+// para não quebrar quem já importava deste módulo.
+export { VARIAVEIS_MENSAGEM, preencherMensagem } from '@/lib/mensagens'
+export type { DadosMensagem, FinalidadeMensagem } from '@/lib/mensagens'
 export const mensagensAutomaticasService = {
   async getAll(finalidade?: MensagemAutomatica['finalidade']): Promise<MensagemAutomatica[]> {
     return await pb.collection('mensagens_automaticas').getFullList<MensagemAutomatica>({

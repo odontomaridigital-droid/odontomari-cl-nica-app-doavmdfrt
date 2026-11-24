@@ -1,5 +1,13 @@
-import { Paciente, Consulta, Orcamento, Prontuario } from '@/types'
+import {
+  Paciente,
+  Consulta,
+  Orcamento,
+  Prontuario,
+  MensagemAutomatica,
+  ClinicaConfig,
+} from '@/types'
 import { formatDateBr } from '@/lib/formatters'
+import { preencherMensagem } from '@/lib/mensagens'
 
 // =================== OPORTUNIDADES ===================
 // Painel de listas de trabalho da recepção, calculadas a partir do histórico
@@ -99,32 +107,54 @@ export function descricaoLista(tipo: TipoOportunidade): string {
 /** Nome usado quando a configuração da clínica vem vazia (nunca o nome antigo). */
 export const NOME_CLINICA_PADRAO = 'Consultório Odontomari'
 
+/** As seis listas, na ordem em que aparecem na tela. */
+export const TIPOS_OPORTUNIDADE: TipoOportunidade[] = [
+  'planejamento_aberto',
+  'retorno_vencido',
+  'faltou',
+  'cancelou',
+  'sem_voltar_6m',
+  'sem_telefone',
+]
+
 /**
- * Mensagem de WhatsApp pronta, contextual por tipo de oportunidade.
- * O nome da clínica vem da configuração (`configuracoes.nome_clinica`); o texto
- * fixo anterior mandava o nome antigo para o paciente.
+ * Mensagens de contato: NADA de texto fixo no código. Cada lista usa a
+ * mensagem da sua finalidade, gravada em `mensagens_automaticas` e editável
+ * pela própria tela de Oportunidades. Se a clínica não tiver a mensagem, o
+ * texto vem vazio e a tela avisa em vez de mandar ao paciente um texto que
+ * ninguém aprovou.
  */
-export function mensagemWhatsApp(
-  tipo: TipoOportunidade,
-  nomePaciente: string,
-  nomeClinica?: string,
-): string {
-  const primeiroNome = nomePaciente.split(' ')[0] || nomePaciente
-  const clinica = (nomeClinica || '').trim() || NOME_CLINICA_PADRAO
-  switch (tipo) {
-    case 'planejamento_aberto':
-      return `Olá ${primeiroNome}! Passando para lembrar que o seu Planejamento de Tratamento do ${clinica} está esperando por você. 😊 Queremos cuidar do seu sorriso — posso ajudar a agendar o início do tratamento?`
-    case 'retorno_vencido':
-      return `Olá ${primeiroNome}! O seu retorno no ${clinica} já está no período indicado pela dentista. 🦷 É importante avaliarmos a evolução do seu tratamento. Posso verificar um horário para você?`
-    case 'faltou':
-      return `Olá ${primeiroNome}! Sentimos sua falta no ${clinica}. 💙 Queremos remarcar sua consulta em um horário que fique melhor para você. Posso te ajudar a escolher um novo dia e horário?`
-    case 'cancelou':
-      return `Olá ${primeiroNome}! Notamos que sua consulta no ${clinica} foi cancelada. Queremos ajudar a remarcá-la em um momento melhor para você. Posso te passar os horários disponíveis?`
-    case 'sem_voltar_6m':
-      return `Olá ${primeiroNome}! Já faz um tempinho desde sua última visita ao ${clinica}. 🦷 Que tal agendar um retorno para cuidar do seu sorriso? Posso verificar os horários disponíveis para você!`
-    case 'sem_telefone':
-      return `Olá ${primeiroNome}! Estamos atualizando nosso cadastro no ${clinica}. 🦷 Pode me confirmar o seu número de WhatsApp, por favor? Assim conseguimos te avisar de lembretes e novidades.`
+export type MensagensPorFinalidade = Partial<Record<TipoOportunidade, MensagemAutomatica | null>>
+
+/** A mensagem em uso de cada lista (a marcada como ativa ganha). */
+export function mensagensDasOportunidades(todas: MensagemAutomatica[]): MensagensPorFinalidade {
+  const mapa: MensagensPorFinalidade = {}
+  for (const m of todas) {
+    const tipo = m.finalidade as TipoOportunidade
+    if (!TIPOS_OPORTUNIDADE.includes(tipo)) continue
+    const atual = mapa[tipo]
+    if (!atual || (!atual.ativo && m.ativo)) {
+      mapa[tipo] = m
+    }
   }
+  return mapa
+}
+
+/** Texto pronto para o WhatsApp, com as variáveis já trocadas pelos dados. */
+export function textoDaOportunidade(
+  tipo: TipoOportunidade,
+  pacienteNome: string,
+  mensagens: MensagensPorFinalidade,
+  config?: ClinicaConfig | null,
+): string {
+  const modelo = mensagens[tipo]
+  if (!modelo || !(modelo.texto || '').trim()) return ''
+  return preencherMensagem(modelo.texto, {
+    pacienteNome,
+    clinica: config?.nome_clinica,
+    dentista: config?.dentista_nome,
+    telefone: config?.telefone_clinica,
+  })
 }
 
 interface Agrupado {

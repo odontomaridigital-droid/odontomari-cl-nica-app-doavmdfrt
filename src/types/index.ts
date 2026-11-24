@@ -409,11 +409,15 @@ export interface ContaReceber {
   }
 }
 
-/** Mensagem automática configurável (aniversário, retorno, pós-operatório) */
+/**
+ * Mensagem configurável. As finalidades cobrem o aniversário (Agenda) e as
+ * seis listas de contato de /oportunidades — o texto de cada uma é editável
+ * na tela, nunca fixo no código.
+ */
 export interface MensagemAutomatica {
   id: string
   nome: string
-  finalidade: 'aniversario' | 'retorno' | 'pos_operatorio' | 'outro'
+  finalidade: FinalidadeMensagem
   texto: string
   ativo?: boolean
   created?: string
@@ -425,7 +429,7 @@ export interface EnvioMensagem {
   id: string
   paciente: string
   mensagem?: string
-  finalidade: 'aniversario' | 'retorno' | 'pos_operatorio' | 'outro'
+  finalidade: FinalidadeMensagem
   /** Ano de referência: no ano seguinte a pessoa volta a aparecer pendente */
   ano_referencia: number
   canal: 'whatsapp_manual' | 'whatsapp_api'
@@ -468,6 +472,7 @@ export interface ClinicaConfig {
 }
 
 import type { RespostasAnamnese } from '@/lib/anamneseModelo'
+import type { FinalidadeMensagem } from '@/lib/mensagens'
 
 export interface Anamnese {
   id: string
