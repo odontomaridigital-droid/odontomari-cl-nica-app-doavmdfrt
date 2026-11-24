@@ -38,23 +38,33 @@ export interface Oportunidade {
 
 const UM_DIA_MS = 24 * 60 * 60 * 1000
 
-/** Converte datas como "2025-03-10 10:00:00.000Z" ou "2025-03-10" em Date (UTC-safe) */
-function parseData(valor?: string): Date | null {
+/** Janela da lista "Sem voltar há 6+ meses", em dias. */
+export const LIMITE_SEM_VOLTAR_DIAS = 180
+
+/**
+ * O DIA da consulta em ms (meia-noite UTC), lido de "AAAA-MM-DD".
+ *
+ * As listas decidem o que já aconteceu por DIA, não por horário: a hora do
+ * registro não muda o dia do atendimento, e a importação do Dentista
+ * Organizado gravou quase tudo com hora 00:00.
+ */
+export function diaDaConsulta(valor?: string): number | null {
   if (!valor) return null
-  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
-    const [y, m, d] = valor.split('-').map(Number)
-    return new Date(Date.UTC(y, m - 1, d, 12, 0, 0))
-  }
-  const d = new Date(valor.replace(' ', 'T') + (valor.includes('Z') ? '' : 'Z'))
-  return isNaN(d.getTime()) ? null : d
+  const m = String(valor).match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return null
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+}
+
+/** Meia-noite (UTC) do dia de hoje, no fuso do navegador. */
+export function diaDeHoje(): number {
+  const agora = new Date()
+  return Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())
 }
 
 export function diasDesde(valor?: string): number | null {
-  const d = parseData(valor)
-  if (!d) return null
-  const hoje = new Date()
-  const diff = hoje.getTime() - d.getTime()
-  return Math.max(0, Math.floor(diff / UM_DIA_MS))
+  const dia = diaDaConsulta(valor)
+  if (dia === null) return null
+  return Math.max(0, Math.floor((diaDeHoje() - dia) / UM_DIA_MS))
 }
 
 export function textoTempoDesde(valor?: string): string {
@@ -98,7 +108,7 @@ export function descricaoLista(tipo: TipoOportunidade): string {
     case 'cancelou':
       return 'Última consulta cancelada e nenhuma remarcada depois'
     case 'sem_voltar_6m':
-      return 'Último atendimento realizado há 6 meses ou mais'
+      return 'Última consulta há 6 meses ou mais, sem nada marcado depois'
     case 'sem_telefone':
       return 'Cadastre um telefone ou WhatsApp para conseguir contactar'
   }
@@ -204,10 +214,12 @@ export function calcularOportunidades(
     arr.push(c)
     consultasPorPaciente.set(c.paciente, arr)
   }
+  // Ordem cronológica do histórico: DIA e, no mesmo dia, a HORA. É o que
+  // define quem é "a última consulta" do paciente.
   for (const arr of consultasPorPaciente.values()) {
     arr.sort((a, b) => {
-      const da = parseData(a.data)?.getTime() ?? 0
-      const db = parseData(b.data)?.getTime() ?? 0
+      const da = diaDaConsulta(a.data) ?? 0
+      const db = diaDaConsulta(b.data) ?? 0
       if (da !== db) return da - db
       return (a.hora_inicio || '').localeCompare(b.hora_inicio || '')
     })
@@ -245,75 +257,99 @@ export function calcularOportunidades(
   }
 
   // -------- Funil de venda: planejamentos em aberto
+  //
+  // Um paciente com três orçamentos abertos é UM paciente para a recepção
+  // ligar, não três: agrupa por paciente e soma o que está em aberto.
+  const abertosPorPaciente = new Map<string, { data?: string; valor: number }>()
   for (const orc of orcamentos) {
     if (orc.status !== 'aberto') continue
     const valorCalculado = Array.isArray(orc.itens)
       ? orc.itens.reduce((soma, it) => soma + (Number(it?.valor) || 0), 0)
       : 0
-    adicionar(
-      'planejamento_aberto',
-      orc.paciente,
-      orc.data || orc.created,
-      valorCalculado > 0 ? valorCalculado : orc.valor_total || 0,
-    )
+    const valor = valorCalculado > 0 ? valorCalculado : orc.valor_total || 0
+    const referencia = orc.data || orc.created
+    const atual = abertosPorPaciente.get(orc.paciente)
+    if (!atual) {
+      abertosPorPaciente.set(orc.paciente, { data: referencia, valor })
+      continue
+    }
+    atual.valor += valor
+    // A data da lista é a do planejamento mais antigo em aberto (mais parado).
+    if (referencia && (diaDaConsulta(referencia) ?? 0) < (diaDaConsulta(atual.data) ?? Infinity)) {
+      atual.data = referencia
+    }
+  }
+  for (const [pacienteId, info] of abertosPorPaciente) {
+    adicionar('planejamento_aberto', pacienteId, info.data, info.valor)
   }
 
   // -------- Funil de agendamento: histórico de consultas
-  const hoje = new Date()
+  //
+  // A REGRA DAS LISTAS É A DATA, NUNCA O STATUS.
+  // A importação do Dentista Organizado trouxe 2.537 consultas como `agendada`
+  // e 754 como `confirmada` (só 3 como `realizada`): uma regra que dependa de
+  // `status = realizada` responde "0 pacientes" para uma clínica com 12 anos de
+  // histórico. O que já aconteceu é o que tem DATA até hoje; o que está por vir
+  // é o que tem data depois de hoje.
+  const hojeDia = diaDeHoje()
+
   for (const [pacienteId, lista] of consultasPorPaciente) {
     if (lista.length === 0) continue
 
-    const ultima = lista[lista.length - 1]
-    const dataUltima = ultima.data || ultima.created
-    const ultimaRealizada = [...lista].reverse().find((c) => c.status === 'realizada')
+    const passadas = lista.filter((c) => {
+      const d = diaDaConsulta(c.data)
+      return d !== null && d <= hojeDia
+    })
+    const temFutura = lista.some((c) => {
+      const d = diaDaConsulta(c.data)
+      return d !== null && d > hojeDia
+    })
+    if (passadas.length === 0) continue
 
-    // Faltou e não retornou: última consulta com status "faltou" e nenhuma depois dela.
-    if (ultima.status === 'faltou') {
+    const ultima = passadas[passadas.length - 1]
+    const dataUltima = ultima.data
+
+    // Faltou e não retornou: a última consulta (a mais recente que já
+    // aconteceu) foi falta, e não há nada marcado depois dela.
+    if (!temFutura && ultima.status === 'faltou') {
       adicionar('faltou', pacienteId, dataUltima)
     }
 
-    // Cancelou e não remarcou: última consulta com status "cancelada" e nenhuma depois.
-    if (ultima.status === 'cancelada') {
+    // Cancelou e não remarcou: mesma coisa, com a consulta cancelada.
+    if (!temFutura && ultima.status === 'cancelada') {
       adicionar('cancelou', pacienteId, dataUltima)
     }
 
-    // Sem voltar há 6+ meses: último atendimento realizado há 6 meses ou mais.
-    if (ultimaRealizada) {
-      const d = parseData(ultimaRealizada.data || ultimaRealizada.created)
-      if (d) {
-        const limite = new Date(hoje)
-        limite.setMonth(limite.getMonth() - 6)
-        if (d.getTime() <= limite.getTime()) {
-          adicionar('sem_voltar_6m', pacienteId, ultimaRealizada.data || ultimaRealizada.created)
-        }
-        // Obs.: "retorno vencido" não tem campo de retorno indicado no modelo de
-        // consultas, então essa lista não é calculada (regra da task).
-      }
+    // Sem voltar há 6+ meses: a última consulta que já aconteceu passou de
+    // 180 dias e o paciente não tem nada marcado para frente.
+    const diasUltima = diasDesde(dataUltima)
+    if (!temFutura && diasUltima !== null && diasUltima >= LIMITE_SEM_VOLTAR_DIAS) {
+      adicionar('sem_voltar_6m', pacienteId, dataUltima)
     }
   }
 
   // -------- Retorno vencido: prontuário com retorno_data no passado e não cumprido
-  const hojeMs = new Date().getTime()
-  const pacientesComConsultaDepois = new Map<string, number>()
+  const ultimaVisitaPorData = new Map<string, number>()
   for (const [pacienteId, lista] of consultasPorPaciente) {
-    const realizadas = lista.filter((c) => c.status === 'realizada' || c.status === 'confirmada')
-    if (realizadas.length > 0) {
-      const ultima = realizadas[realizadas.length - 1]
-      const d = parseData(ultima.data)?.getTime()
-      if (d) pacientesComConsultaDepois.set(pacienteId, d)
+    const passadas = lista.filter((c) => {
+      const d = diaDaConsulta(c.data)
+      return d !== null && d <= hojeDia
+    })
+    if (passadas.length > 0) {
+      const d = diaDaConsulta(passadas[passadas.length - 1].data)
+      if (d !== null) ultimaVisitaPorData.set(pacienteId, d)
     }
   }
 
   for (const pront of prontuarios) {
     if (pront.retorno_cumprido) continue
-    if (!pront.retorno_data) continue
-    const dataRetorno = parseData(pront.retorno_data)
-    if (!dataRetorno) continue
-    if (dataRetorno.getTime() > hojeMs) continue // ainda não venceu
+    const dataRetorno = diaDaConsulta(pront.retorno_data)
+    if (dataRetorno === null) continue
+    if (dataRetorno > hojeDia) continue // ainda não venceu
 
     // Se o paciente já voltou depois da data marcada, o retorno está cumprido.
-    const ultimaVisita = pacientesComConsultaDepois.get(pront.paciente)
-    if (ultimaVisita && ultimaVisita > dataRetorno.getTime()) continue
+    const ultimaVisita = ultimaVisitaPorData.get(pront.paciente)
+    if (ultimaVisita !== undefined && ultimaVisita > dataRetorno) continue
 
     adicionar('retorno_vencido', pront.paciente, pront.retorno_data)
   }
