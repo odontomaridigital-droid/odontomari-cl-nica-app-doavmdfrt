@@ -4,23 +4,29 @@ import {
   pacientesService,
   consultasService,
   prontuariosService,
+  mensagensAutomaticasService,
+  configuracoesService,
 } from '@/services/clinica'
-import { Paciente, Consulta, Orcamento, Prontuario } from '@/types'
+import { Paciente, Consulta, Orcamento, Prontuario, MensagemAutomatica, ClinicaConfig } from '@/types'
 import {
   calcularOportunidades,
   TipoOportunidade,
   tituloLista,
   descricaoLista,
   totalOportunidades,
+  mensagensDasOportunidades,
+  TIPOS_OPORTUNIDADE,
 } from '@/lib/oportunidades'
 import { aniversarioDePaciente } from '@/lib/aniversario'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { OportunidadeColuna } from '@/components/oportunidades/OportunidadeColuna'
+import { MensagensOportunidadesDialog } from '@/components/oportunidades/MensagensOportunidadesDialog'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
+import { useAuth } from '@/contexts/AuthContext'
 import {
   Target,
-  TrendingUp,
   CalendarX,
   UserX,
   Clock,
@@ -28,6 +34,7 @@ import {
   PhoneOff,
   Cake,
   RotateCcw,
+  MessageSquare,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -42,30 +49,48 @@ const ICONE_POR_TIPO: Record<TipoOportunidade, React.ElementType> = {
 
 export const OportunidadesPage: React.FC = () => {
   const { toast } = useToast()
+  const { isLeitura } = useAuth()
 
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [consultas, setConsultas] = useState<Consulta[]>([])
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([])
   const [prontuarios, setProntuarios] = useState<Prontuario[]>([])
+  const [mensagens, setMensagens] = useState<MensagemAutomatica[]>([])
+  const [config, setConfig] = useState<ClinicaConfig | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
+  const [dialogAberto, setDialogAberto] = useState<boolean>(false)
+
+  const carregarDados = async () => {
+    const [pacs, cons, orcs, pronts] = await Promise.all([
+      pacientesService.getAll(),
+      consultasService.getAll(),
+      orcamentosService.getAll(),
+      prontuariosService.getAll(),
+    ])
+    setPacientes(pacs)
+    setConsultas(cons)
+    setOrcamentos(orcs)
+    setProntuarios(pronts)
+  }
+
+  /** Mensagens de contato e configuração: de onde saem {clinica}, {dentista}, {telefone}. */
+  const carregarMensagens = async () => {
+    const [msgs, cfg] = await Promise.all([
+      mensagensAutomaticasService.getAll(),
+      configuracoesService.getConfigs(),
+    ])
+    setMensagens(msgs)
+    setConfig(cfg)
+  }
 
   useEffect(() => {
     let alive = true
     const load = async () => {
       setLoading(true)
       try {
-        const [pacs, cons, orcs, pronts] = await Promise.all([
-          pacientesService.getAll(),
-          consultasService.getAll(),
-          orcamentosService.getAll(),
-          prontuariosService.getAll(),
-        ])
-        if (!alive) return
-        setPacientes(pacs)
-        setConsultas(cons)
-        setOrcamentos(orcs)
-        setProntuarios(pronts)
+        await Promise.all([carregarDados(), carregarMensagens()])
       } catch (err: any) {
+        if (!alive) return
         toast({
           title: 'Erro ao carregar oportunidades',
           description: err?.message || 'Tente novamente.',
@@ -79,6 +104,7 @@ export const OportunidadesPage: React.FC = () => {
     return () => {
       alive = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const funis = React.useMemo(
@@ -86,14 +112,13 @@ export const OportunidadesPage: React.FC = () => {
     [pacientes, consultas, orcamentos, prontuarios],
   )
   const total = totalOportunidades(funis)
-  const tiposOrdenados: TipoOportunidade[] = [
-    'planejamento_aberto',
-    'retorno_vencido',
-    'faltou',
-    'cancelou',
-    'sem_voltar_6m',
-    'sem_telefone',
-  ]
+  const tiposOrdenados = TIPOS_OPORTUNIDADE
+
+  /** Mensagem em uso de cada lista, lida da coleção. */
+  const mensagensPorTipo = React.useMemo(
+    () => mensagensDasOportunidades(mensagens),
+    [mensagens],
+  )
 
   // Aniversariantes da semana (7 dias), mais próximos primeiro
   const aniversariantes = React.useMemo(
@@ -124,16 +149,29 @@ export const OportunidadesPage: React.FC = () => {
             Oportunidades
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Listas de pacientes para a recepção retomar o contato — cada uma com mensagem pronta no
-            WhatsApp
+            Listas de pacientes para a recepção retomar o contato — cada lista com a sua mensagem
+            pronta no WhatsApp
           </p>
         </div>
-        <Badge
-          variant="outline"
-          className="text-xs px-3 py-1 border-marca-vermelho/40 text-marca-vermelho bg-marca-vermelho-claro w-fit"
-        >
-          {total} oportunidade{total === 1 ? '' : 's'}
-        </Badge>
+        <div className="flex items-center gap-2 shrink-0">
+          {!isLeitura && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs h-8 border-slate-300"
+              onClick={() => setDialogAberto(true)}
+            >
+              <MessageSquare className="w-3.5 h-3.5 mr-1" />
+              Mensagens
+            </Button>
+          )}
+          <Badge
+            variant="outline"
+            className="text-xs px-3 py-1 border-marca-vermelho/40 text-marca-vermelho bg-marca-vermelho-claro w-fit"
+          >
+            {total} oportunidade{total === 1 ? '' : 's'}
+          </Badge>
+        </div>
       </div>
 
       {/* Resumo — cartões clicáveis (no celular eles abrem a lista abaixo) */}
@@ -186,9 +224,7 @@ export const OportunidadesPage: React.FC = () => {
                   <PacienteAvatar paciente={p} className="w-6 h-6" textClassName="text-[9px]" />
                   <span className="text-xs font-semibold text-pink-900">{p.nome}</span>
                   <span className="text-[10px] text-pink-600">
-                    {aniv!.ehHoje
-                      ? '🎉 hoje!'
-                      : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
+                    {aniv!.ehHoje ? 'hoje!' : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
                   </span>
                 </a>
               ))}
@@ -206,6 +242,10 @@ export const OportunidadesPage: React.FC = () => {
               titulo={tituloLista(tipo)}
               descricao={descricaoLista(tipo)}
               lista={funis[tipo]}
+              mensagens={mensagensPorTipo}
+              config={config}
+              podeEditar={!isLeitura}
+              onEditarMensagem={() => setDialogAberto(true)}
             />
           </div>
         ))}
@@ -220,10 +260,23 @@ export const OportunidadesPage: React.FC = () => {
               titulo={tituloLista(tipo)}
               descricao={descricaoLista(tipo)}
               lista={funis[tipo]}
+              mensagens={mensagensPorTipo}
+              config={config}
+              podeEditar={!isLeitura}
+              onEditarMensagem={() => setDialogAberto(true)}
             />
           </div>
         ))}
       </div>
+
+      {/* Edição das mensagens — lê e grava em mensagens_automaticas */}
+      <MensagensOportunidadesDialog
+        open={dialogAberto}
+        onOpenChange={setDialogAberto}
+        mensagens={mensagens}
+        config={config}
+        onSalvo={carregarMensagens}
+      />
     </div>
   )
 }

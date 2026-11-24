@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from 'react'
-import { configuracoesService } from '@/services/clinica'
+import React, { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Oportunidade, resumoReferencia, mensagemWhatsApp } from '@/lib/oportunidades'
+import {
+  Oportunidade,
+  resumoReferencia,
+  textoDaOportunidade,
+  MensagensPorFinalidade,
+} from '@/lib/oportunidades'
 import { createWhatsAppUrl, formatCurrency, formatPhone } from '@/lib/formatters'
+import { ClinicaConfig, Paciente } from '@/types'
 import {
   MessageCircle,
   PhoneOff,
@@ -13,6 +18,8 @@ import {
   CalendarCheck,
   UserX,
   Copy,
+  Pencil,
+  AlertTriangle,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import type { TipoOportunidade } from '@/lib/oportunidades'
@@ -58,6 +65,13 @@ interface OportunidadeColunaProps {
   descricao: string
   tipo: TipoOportunidade
   lista: Oportunidade[]
+  /** Mensagem em uso de cada finalidade, vinda de mensagens_automaticas */
+  mensagens: MensagensPorFinalidade
+  config: ClinicaConfig | null
+  /** Abre a edição das mensagens (só para quem pode escrever) */
+  onEditarMensagem?: (tipo: TipoOportunidade) => void
+  /** Pode editar? Conta `leitura` só confere. */
+  podeEditar: boolean
 }
 
 export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
@@ -65,27 +79,42 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
   descricao,
   tipo,
   lista,
+  mensagens,
+  config,
+  onEditarMensagem,
+  podeEditar,
 }) => {
   const { toast } = useToast()
   const Icone = ICONES[tipo]
   const cor = CORES[tipo]
+  const [aberta, setAberta] = useState(false)
 
-  // Nome da clínica vem da configuração — o texto fixo mandava o nome antigo.
-  const [nomeClinica, setNomeClinica] = useState<string>('')
-  useEffect(() => {
-    configuracoesService
-      .getConfigs()
-      .then((c) => setNomeClinica(c.nome_clinica || ''))
-      .catch(() => {})
-  }, [])
+  const modelo = mensagens[tipo]
+  const temMensagem = !!(modelo?.texto || '').trim()
+
+  // Exemplo real: o primeiro paciente da lista. Sem paciente, um fictício.
+  const exemploNome = lista[0]?.pacienteNome || 'Maria Souza'
+  const textoExemplo = temMensagem ? textoDaOportunidade(tipo, exemploNome, mensagens, config) : ''
+
+  const textoDe = (op: Oportunidade) =>
+    textoDaOportunidade(tipo, op.pacienteNome, mensagens, config)
 
   const abrirWhatsApp = (op: Oportunidade) => {
-    const msg = mensagemWhatsApp(op.tipo, op.pacienteNome, nomeClinica)
+    const msg = textoDe(op)
+    if (!msg) {
+      toast({
+        title: 'Sem mensagem configurada',
+        description: 'Escreva a mensagem desta lista antes de enviar.',
+        variant: 'destructive',
+      })
+      return
+    }
     window.open(createWhatsAppUrl(op.telefone, msg), '_blank')
   }
 
   const copiarMensagem = (op: Oportunidade) => {
-    const msg = mensagemWhatsApp(op.tipo, op.pacienteNome, nomeClinica)
+    const msg = textoDe(op)
+    if (!msg) return
     navigator.clipboard
       .writeText(msg)
       .then(() =>
@@ -99,7 +128,7 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
 
   return (
     <Card className="border-slate-200 shadow-sm bg-white flex flex-col">
-      <div className="px-4 pt-4 pb-3 border-b border-slate-100 space-y-1">
+      <div className="px-4 pt-4 pb-3 border-b border-slate-100 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div
@@ -119,12 +148,56 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
             {lista.length}
           </Badge>
         </div>
+
+        {/* Mensagem da lista: renderizada, com o botão de editar */}
+        <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              Mensagem desta lista
+            </p>
+            {podeEditar && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5 text-[11px] text-marca-vermelho hover:text-marca-vermelho-escuro shrink-0"
+                onClick={() => onEditarMensagem?.(tipo)}
+                title="Editar a mensagem desta lista"
+              >
+                <Pencil className="w-3 h-3 mr-1" />
+                Editar
+              </Button>
+            )}
+          </div>
+          {temMensagem ? (
+            <>
+              <p
+                className={`text-[11px] text-slate-700 mt-1 whitespace-pre-wrap ${
+                  aberta ? '' : 'line-clamp-2'
+                }`}
+              >
+                {textoExemplo}
+              </p>
+              <button
+                type="button"
+                onClick={() => setAberta((v) => !v)}
+                className="text-[10px] text-slate-500 underline mt-0.5"
+              >
+                {aberta ? 'mostrar menos' : 'ver completa'}
+              </button>
+            </>
+          ) : (
+            <p className="text-[11px] text-amber-800 mt-1 flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              Sem mensagem configurada para esta lista.
+            </p>
+          )}
+        </div>
       </div>
 
       <CardContent className="p-3 space-y-2 flex-1">
         {lista.length === 0 ? (
           <div className="p-6 text-center">
-            <p className="text-xs text-slate-400">Nenhum paciente nesta lista por enquanto. 🎉</p>
+            <p className="text-xs text-slate-400">Nenhum paciente nesta lista por enquanto.</p>
           </div>
         ) : (
           lista.map((op) => (
@@ -153,6 +226,12 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
                     size="sm"
                     className="h-8 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
                     onClick={() => abrirWhatsApp(op)}
+                    disabled={!temMensagem}
+                    title={
+                      temMensagem
+                        ? 'Abrir o WhatsApp com a mensagem pronta'
+                        : 'Configure a mensagem desta lista'
+                    }
                   >
                     <MessageCircle className="w-3.5 h-3.5 mr-1" />
                     WhatsApp
@@ -162,6 +241,7 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
                     variant="outline"
                     className="h-8 text-[11px] text-slate-600 border-slate-200 px-2.5"
                     onClick={() => copiarMensagem(op)}
+                    disabled={!temMensagem}
                     title="Copiar mensagem pronta"
                   >
                     <Copy className="w-3.5 h-3.5" />
