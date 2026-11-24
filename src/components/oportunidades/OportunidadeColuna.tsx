@@ -93,11 +93,14 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
   const temMensagem = !!(modelo?.texto || '').trim()
 
   // Exemplo real: o primeiro paciente da lista. Sem paciente, um fictício.
-  const exemploNome = lista[0]?.pacienteNome || 'Maria Souza'
-  const textoExemplo = temMensagem ? textoDaOportunidade(tipo, exemploNome, mensagens, config) : ''
+  const exemplo = lista[0]
+  const exemploNome = exemplo?.pacienteNome || 'Maria Souza'
+  const textoExemplo = temMensagem
+    ? textoDaOportunidade(tipo, exemploNome, mensagens, config, exemplo?.dataReferencia)
+    : ''
 
   const textoDe = (op: Oportunidade) =>
-    textoDaOportunidade(tipo, op.pacienteNome, mensagens, config)
+    textoDaOportunidade(tipo, op.pacienteNome, mensagens, config, op.dataReferencia)
 
   const abrirWhatsApp = (op: Oportunidade) => {
     const msg = textoDe(op)
