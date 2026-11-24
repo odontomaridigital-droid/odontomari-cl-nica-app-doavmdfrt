@@ -53,7 +53,7 @@ export const ConfiguracoesPage: React.FC = () => {
   const [horarioFim, setHorarioFim] = useState('18:00')
   const [intervaloMinutos, setIntervaloMinutos] = useState(30)
   const [bloquearFds, setBloquearFds] = useState(true)
-  const [nomeClinica, setNomeClinica] = useState('Clínica Odontomari')
+  const [nomeClinica, setNomeClinica] = useState('Consultório Odontomari')
   const [telefoneClinica, setTelefoneClinica] = useState('(11) 98765-4321')
   const [mensagemLembrete, setMensagemLembrete] = useState('')
   const [dentistaNome, setDentistaNome] = useState('')

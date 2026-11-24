@@ -9,7 +9,7 @@ import {
   MensagensPorFinalidade,
 } from '@/lib/oportunidades'
 import { createWhatsAppUrl, formatCurrency, formatPhone } from '@/lib/formatters'
-import { ClinicaConfig, Paciente } from '@/types'
+import type { ClinicaConfig } from '@/types'
 import {
   MessageCircle,
   PhoneOff,

@@ -7,7 +7,14 @@ import {
   mensagensAutomaticasService,
   configuracoesService,
 } from '@/services/clinica'
-import { Paciente, Consulta, Orcamento, Prontuario, MensagemAutomatica, ClinicaConfig } from '@/types'
+import {
+  Paciente,
+  Consulta,
+  Orcamento,
+  Prontuario,
+  MensagemAutomatica,
+  ClinicaConfig,
+} from '@/types'
 import {
   calcularOportunidades,
   TipoOportunidade,
@@ -115,10 +122,7 @@ export const OportunidadesPage: React.FC = () => {
   const tiposOrdenados = TIPOS_OPORTUNIDADE
 
   /** Mensagem em uso de cada lista, lida da coleção. */
-  const mensagensPorTipo = React.useMemo(
-    () => mensagensDasOportunidades(mensagens),
-    [mensagens],
-  )
+  const mensagensPorTipo = React.useMemo(() => mensagensDasOportunidades(mensagens), [mensagens])
 
   // Aniversariantes da semana (7 dias), mais próximos primeiro
   const aniversariantes = React.useMemo(
@@ -224,7 +228,9 @@ export const OportunidadesPage: React.FC = () => {
                   <PacienteAvatar paciente={p} className="w-6 h-6" textClassName="text-[9px]" />
                   <span className="text-xs font-semibold text-pink-900">{p.nome}</span>
                   <span className="text-[10px] text-pink-600">
-                    {aniv!.ehHoje ? 'hoje!' : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
+                    {aniv!.ehHoje
+                      ? 'hoje!'
+                      : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
                   </span>
                 </a>
               ))}
