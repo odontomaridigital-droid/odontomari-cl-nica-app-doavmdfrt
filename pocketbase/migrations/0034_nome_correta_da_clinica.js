@@ -62,10 +62,14 @@ migrate(
       var v = rec.get('valor')
       if (typeof v === 'string') {
         try {
-          return JSON.parse(v)
+          v = JSON.parse(v)
         } catch (e) {
-          return v
+          // fica o texto cru
         }
+      }
+      if (typeof v === 'string') {
+        // A leitura pode devolver o texto JSON com as aspas em volta.
+        v = v.replace(/^"+/, '').replace(/"+$/, '')
       }
       return v
     }
