@@ -1,10 +1,12 @@
 /**
  * Versão atual do app Odontomari.
  *
- * Exibida no rodapé da tela de login (e discretamente no menu lateral)
- * para diagnóstico de cache: se a versão que a pessoa vê aqui difere
- * da última publicada, o navegador está servindo um build antigo.
- *
- * Manter sincronizado com "version" no package.json.
+ * Lida DIRETAMENTE do package.json: antes era uma constante escrita à mão e
+ * vivia ficando atrás do package.json (cada publicação do Skip incrementa a
+ * versão do package.json, então o rodapé sempre mentia por uma versão). Quem
+ * usa este número é a recepção, para diagnosticar cache: se o rodapé mostra
+ * versão diferente da última publicada, o navegador está com build antigo.
  */
-export const VERSAO_APP = 'v0.0.156'
+import pkg from '../../package.json'
+
+export const VERSAO_APP = 'v' + pkg.version
