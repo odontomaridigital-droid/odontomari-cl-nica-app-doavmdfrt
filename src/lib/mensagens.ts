@@ -117,3 +117,21 @@ export function textoOportunidade(
     dataReferencia: opcoes.dataReferencia,
   })
 }
+
+/**
+ * Nomes usados pelo resto do app (services/clinica, Lembretes, Agenda).
+ * `preencherMensagem` é o mesmo `preencherTexto`; existe com este nome porque
+ * quem já importava de `@/services/clinica` continua funcionando.
+ */
+export const VARIAVEIS_MENSAGEM: { tag: string; descricao: string }[] = [
+  { tag: '{primeiro_nome}', descricao: 'Primeiro nome do paciente' },
+  { tag: '{paciente}', descricao: 'Nome completo do paciente' },
+  { tag: '{idade}', descricao: 'Idade que ele está completando' },
+  { tag: '{clinica}', descricao: 'Nome da clínica' },
+  { tag: '{dentista}', descricao: 'Nome da dentista' },
+  { tag: '{telefone}', descricao: 'Telefone da clínica' },
+]
+
+export function preencherMensagem(texto: string, dados: DadosMensagem = {}): string {
+  return preencherTexto(texto, dados)
+}

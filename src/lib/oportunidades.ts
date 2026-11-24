@@ -140,12 +140,16 @@ export function mensagensDasOportunidades(todas: MensagemAutomatica[]): Mensagen
   return mapa
 }
 
-/** Texto pronto para o WhatsApp, com as variáveis já trocadas pelos dados. */
+/**
+ * Texto pronto para o WhatsApp, com as variáveis já trocadas pelos dados.
+ * `dataReferencia` alimenta {mes_ano} ("sem voltar há 6 meses").
+ */
 export function textoDaOportunidade(
   tipo: TipoOportunidade,
   pacienteNome: string,
   mensagens: MensagensPorFinalidade,
   config?: ClinicaConfig | null,
+  dataReferencia?: string,
 ): string {
   const modelo = mensagens[tipo]
   if (!modelo || !(modelo.texto || '').trim()) return ''
@@ -154,6 +158,7 @@ export function textoDaOportunidade(
     clinica: config?.nome_clinica,
     dentista: config?.dentista_nome,
     telefone: config?.telefone_clinica,
+    dataReferencia,
   })
 }
 
