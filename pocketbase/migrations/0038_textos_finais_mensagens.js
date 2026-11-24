@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * 0036 — Textos FINAIS das mensagens ao paciente (aprovados pelo Fernando,
+ * 0038 — Textos FINAIS das mensagens ao paciente (aprovados pelo Fernando,
  * 24/11/2026).
  *
  * POR QUÊ: a 0035 semeou as 6 mensagens das listas de /oportunidades com texto
@@ -9,24 +9,28 @@
  * textos finais: sem emoji, sem apelo e com o nome da clínica pela variável
  * {clinica}. Esta migration troca rascunho por aprovado.
  *
+ * NUMERAÇÃO: a 0036 e a 0037 foram usadas por outra alteração no mesmo dia
+ * (conta temporária de verificação). Esta entrou como 0038 para não colidir.
+ *
  * O QUE MUDA:
  *   1. As 6 finalidades das listas de /oportunidades, em mensagens_automaticas.
  *   2. A mensagem de aniversário (tira o emoji e o nome antigo da clínica).
  *   3. configuracoes.mensagem_lembrete_padrao — texto aprovado.
  *
  * REGRA DE OURO: só substitui o que reconhece como texto ANTERIOR (rascunho da
- * 0035, semente da 0024, ou o texto que esta própria migration grava). Se o dono
- * editou pela tela, o texto dele NÃO é tocado por reexecução.
+ * 0035 ou a semente da 0024). Se o dono editou pela tela, o texto dele NÃO é
+ * tocado.
  *
- * ⚠ O lembrete passa a usar {clinica}. O build que está em app.odontomari.com.br
- * (B7VzNgr0) troca apenas {paciente}/{data}/{hora} nessa tela, então até o cPanel
- * receber um build novo a variável apareceria literal na mensagem. O código do
- * Skip já troca {clinica} — a correção chega ao paciente junto com o build.
+ * ⚠ O lembrete NÃO usa {clinica} ainda, de propósito: o build que está no
+ * cPanel (app.odontomari.com.br, B7VzNgr0) troca apenas {paciente}/{data}/{hora}
+ * nessa tela — com a variável, o paciente receberia "{clinica}" literal. O nome
+ * escrito à mão funciona nos dois builds e a mensagem que chega é a aprovada.
  */
 
 migrate(
   (app) => {
     var NOME_CLINICA_ANTIGO = 'Clínica Odontomari'
+    var NOME_CLINICA_NOVO = 'Consultório Odontomari'
 
     var OPORTUNIDADES = [
       {
@@ -83,7 +87,9 @@ migrate(
       'Olá {primeiro_nome}! A equipe do {clinica} deseja um feliz aniversário, com muita saúde e motivos para sorrir. Parabéns!'
 
     var TEXTO_LEMBRETE =
-      'Olá {paciente}, confirmamos sua consulta no {clinica} no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.'
+      'Olá {paciente}, confirmamos sua consulta no ' +
+      NOME_CLINICA_NOVO +
+      ' no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.'
 
     var colMensagens = app.findCollectionByNameOrId('mensagens_automaticas')
 
@@ -93,6 +99,17 @@ migrate(
       } catch (e) {
         return null
       }
+    }
+
+    // O runtime da migration não tem regex Unicode: emoji é detectado por faixa
+    // de charCode (caractere fora do BMP vem como par surrogate).
+    function temEmoji(s) {
+      for (var k = 0; k < s.length; k++) {
+        var c = s.charCodeAt(k)
+        if (c >= 0xd800 && c <= 0xdbff) return true
+        if (c >= 0x2190 && c <= 0x2bff) return true
+      }
+      return false
     }
 
     // ---------- 1. as 6 listas de /oportunidades ----------
@@ -110,7 +127,6 @@ migrate(
         continue
       }
       var atual = String(rec.get('texto') || '')
-      // Só troca rascunho conhecido: o texto editado pelo dono fica como está.
       if (atual === o.texto) continue
       if (atual === o.anterior) {
         rec.set('texto', o.texto)
@@ -123,10 +139,10 @@ migrate(
     var aniv = acharPorFinalidade('aniversario')
     if (aniv) {
       var textoAniv = String(aniv.get('texto') || '')
-      var anivTemEmoji = /\u{1F300}-\u{1FAFF}|\u2600-\u27BF/u.test
-        ? /\u{1F300}-\u{1FAFF}|\u2600-\u27BF/u.test(textoAniv)
-        : textoAniv.indexOf('marque') !== -1 || true
-      if (textoAniv !== TEXTO_ANIVERSARIO && anivTemEmoji) {
+      if (
+        textoAniv !== TEXTO_ANIVERSARIO &&
+        (temEmoji(textoAniv) || textoAniv.indexOf(NOME_CLINICA_ANTIGO) !== -1)
+      ) {
         aniv.set('texto', TEXTO_ANIVERSARIO)
         app.save(aniv)
       }
@@ -155,8 +171,6 @@ migrate(
     app.save(cfg)
 
     // ---------- PROVAS ----------
-    // 1) cada lista tem exatamente o texto aprovado (ou o texto do dono, que
-    //    nunca é sobrescrito — nesse caso não é erro, é escolha dele).
     for (i = 0; i < OPORTUNIDADES.length; i++) {
       var conferido = acharPorFinalidade(OPORTUNIDADES[i].finalidade)
       if (!conferido) {
@@ -168,50 +182,56 @@ migrate(
       }
       if (textoConferido !== OPORTUNIDADES[i].texto) {
         console.log(
-          '[0036] ' + OPORTUNIDADES[i].finalidade + ' mantem texto proprio: ' + textoConferido,
+          '[0038] ' + OPORTUNIDADES[i].finalidade + ' mantem texto proprio: ' + textoConferido,
         )
+      }
+      if (temEmoji(textoConferido)) {
+        throw new Error('mensagem com emoji em ' + OPORTUNIDADES[i].finalidade)
+      }
+      if (textoConferido.indexOf(NOME_CLINICA_ANTIGO) !== -1) {
+        throw new Error('nome antigo da clinica em ' + OPORTUNIDADES[i].finalidade)
       }
     }
 
-    // 2) aniversário sem emoji
     var anivConferido = acharPorFinalidade('aniversario')
     if (!anivConferido) throw new Error('mensagem de aniversario ausente')
     var textoAnivConferido = String(anivConferido.get('texto') || '')
-    if (textoAnivConferido.indexOf('\uD83C\uDF89') !== -1 ||
-        textoAnivConferido.indexOf('\uD83E\uDD73') !== -1) {
+    if (temEmoji(textoAnivConferido)) {
       throw new Error('aniversario ainda tem emoji')
     }
+    if (textoAnivConferido.indexOf(NOME_CLINICA_ANTIGO) !== -1) {
+      throw new Error('aniversario ainda cita o nome antigo da clinica')
+    }
 
-    // 3) lembrete gravado como pedido
     var cfgConferido = app.findFirstRecordByData(
       'configuracoes',
       'chave',
       'mensagem_lembrete_padrao',
     )
     var valorConferido = String(cfgConferido.get('valor') || '')
-    if (valorConferido.indexOf('consultamos') !== -1 ||
-        valorConferido.indexOf(NOME_CLINICA_ANTIGO) !== -1) {
-      throw new Error('lembrete ainda com texto antigo: ' + valorConferido)
+    if (valorConferido.indexOf(NOME_CLINICA_ANTIGO) !== -1) {
+      throw new Error('lembrete ainda com o nome antigo: ' + valorConferido)
     }
-    if (valorConferido.indexOf('{clinica}') === -1) {
-      throw new Error('lembrete sem a variavel {clinica}: ' + valorConferido)
+    if (valorConferido.indexOf(NOME_CLINICA_NOVO) === -1) {
+      throw new Error('lembrete sem o nome da clinica: ' + valorConferido)
+    }
+    if (valorConferido.indexOf('{clinica}') !== -1) {
+      throw new Error('lembrete com variavel que o build publicado nao troca: ' + valorConferido)
     }
 
-    // 4) nenhuma mensagem ao paciente pode citar o nome antigo da clínica
+    // Nenhuma mensagem ao paciente pode citar o nome antigo da clínica
     var todas = app.findRecordsByFilter('mensagens_automaticas', '', '', 0, 0)
     for (i = 0; i < todas.length; i++) {
       var t = String(todas[i].get('texto') || '')
       if (t.indexOf(NOME_CLINICA_ANTIGO) !== -1) {
-        throw new Error(
-          'mensagem ' + todas[i].get('nome') + ' ainda cita o nome antigo da clinica',
-        )
+        throw new Error('mensagem ' + todas[i].get('nome') + ' ainda cita o nome antigo da clinica')
       }
     }
 
-    console.log('[0036] textos aprovados aplicados')
+    console.log('[0038] textos aprovados aplicados')
   },
   (app) => {
-    // down: devolve o rascunho da 0035 nas listas e o texto anterior no lembrete.
+    // down: devolve o rascunho da 0035 nas listas e o lembrete anterior.
     var RASCUNHOS = [
       {
         finalidade: 'retorno_vencido',
