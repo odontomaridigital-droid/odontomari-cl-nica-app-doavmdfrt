@@ -10,31 +10,43 @@
  * resolveria aquela mensagem.
  *
  * O QUE MUDA (coleção `configuracoes`):
- *   1. nome_clinica:  "Clínica Odontomari"          -> "Consultório Odontomari"
- *   2. dentista_nome: nome civil completo            -> "Dra. Marinalva Cordeiro"
+ *   1. nome_clinica:  "Clínica Odontomari"  -> "Consultório Odontomari"
+ *   2. dentista_nome: nome civil completo    -> "Dra. Marinalva Cordeiro"
  *      O nome civil completo não deve aparecer em mensagem ao paciente.
  *   3. mensagem_lembrete_padrao: nome correto no texto e passa a oferecer
  *      remarcar (o texto anterior não oferecia).
  *
- * ⚠ POR QUE O TEXTO DO LEMBRETE NÃO USA {clinica} AINDA: o app que está no ar
- * (app.odontomari.com.br) é o build anterior à correção da tela de Lembretes,
- * e aquela tela substituía apenas {paciente}, {data} e {hora}. Com {clinica} no
- * texto, o paciente receberia a palavra "{clinica}" literal. O código já foi
- * corrigido (a tela passou a usar a mesma substituição do resto do app); a
- * variável entra no texto na mesma publicação em que o build novo subir.
- * Até lá o nome correto vai escrito no texto — funciona nos dois builds.
+ * ⚠ POR QUE O TEXTO DO LEMBRETE NÃO USA {clinica} AINDA: o build que está no ar
+ * em app.odontomari.com.br é anterior à correção da tela de Lembretes, e aquela
+ * tela substituía só {paciente}, {data} e {hora} — com {clinica} no texto o
+ * paciente receberia a palavra "{clinica}" literal. O código já foi corrigido;
+ * a variável entra no texto na mesma publicação em que o build novo subir. Até
+ * lá o nome correto vai escrito no texto, que funciona nos dois builds.
  *
  * REVERSÍVEL: o down volta os três valores anteriores.
  */
-
-var NOME_CLINICA = 'Consultório Odontomari'
-var DENTISTA_NOME = 'Dra. Marinalva Cordeiro'
-var TEXTO_LEMBRETE =
-  'Olá {paciente}, confirmamos sua consulta no Consultório Odontomari no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.'
-
 migrate(
   (app) => {
+    // Constantes dentro do callback: no runtime do PocketBase o que é declarado
+    // no topo do arquivo não é visível dentro do migrate.
+    var NOME_CLINICA = 'Consultório Odontomari'
+    var DENTISTA_NOME = 'Dra. Marinalva Cordeiro'
+    var TEXTO_LEMBRETE =
+      'Olá {paciente}, confirmamos sua consulta no Consultório Odontomari no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.'
+
     var col = app.findCollectionByNameOrId('configuracoes')
+
+    // O `valor` é campo JSON gravado pelo app como string serializada. Dependendo
+    // de como o runtime devolve, pode vir com as aspas do JSON em volta — daí a
+    // normalização: serve para gravar e para conferir.
+    function normalizar(v) {
+      var s = String(v === null || v === undefined ? '' : v)
+      s = s.replace(/^\s+/, '').replace(/\s+$/, '')
+      if (s.length > 1 && s.charAt(0) === '"' && s.charAt(s.length - 1) === '"') {
+        s = s.substring(1, s.length - 1)
+      }
+      return s
+    }
 
     function gravar(chave, valor) {
       var rec = null
@@ -47,70 +59,68 @@ migrate(
         rec = new Record(col)
         rec.set('chave', chave)
       }
-      // O campo `valor` é JSON e o app grava a string serializada.
       rec.set('valor', JSON.stringify(valor))
       app.save(rec)
+    }
+
+    function ler(chave) {
+      var rec = app.findFirstRecordByData('configuracoes', 'chave', chave)
+      return normalizar(rec.get('valor'))
     }
 
     gravar('nome_clinica', NOME_CLINICA)
     gravar('dentista_nome', DENTISTA_NOME)
     gravar('mensagem_lembrete_padrao', TEXTO_LEMBRETE)
 
-    // ---- Leitura de volta: o que ficou gravado é o que foi pedido ----
-    function ler(chave) {
-      var rec = app.findFirstRecordByData('configuracoes', 'chave', chave)
-      var v = rec.get('valor')
-      if (typeof v === 'string') {
-        try {
-          v = JSON.parse(v)
-        } catch (e) {
-          // fica o texto cru
-        }
-      }
-      if (typeof v === 'string') {
-        // A leitura pode devolver o texto JSON com as aspas em volta.
-        v = v.replace(/^"+/, '').replace(/"+$/, '')
-      }
-      return v
-    }
-
+    // ---- PROVA 1: o que ficou gravado é o que foi pedido ----
     if (ler('nome_clinica') !== NOME_CLINICA) {
-      throw new Error('nome_clinica nao ficou como esperado: ' + ler('nome_clinica'))
+      throw new Error('nome_clinica nao ficou como esperado: [' + ler('nome_clinica') + ']')
     }
     if (ler('dentista_nome') !== DENTISTA_NOME) {
-      throw new Error('dentista_nome nao ficou como esperado: ' + ler('dentista_nome'))
+      throw new Error('dentista_nome nao ficou como esperado: [' + ler('dentista_nome') + ']')
     }
     if (ler('mensagem_lembrete_padrao') !== TEXTO_LEMBRETE) {
-      throw new Error('mensagem_lembrete_padrao nao ficou como esperado')
+      throw new Error(
+        'mensagem_lembrete_padrao nao ficou como esperado: [' +
+          ler('mensagem_lembrete_padrao') +
+          ']',
+      )
     }
 
-    // ---- PROVA: a mensagem renderiza com o nome certo ----
-    // Mesma substituição que o app faz. Se o nome antigo voltar, isto quebra.
-    var texteLembrete = String(ler('mensagem_lembrete_padrao'))
-      .replace(/\{paciente\}/g, 'Maria Souza')
-      .replace(/\{primeiro_nome\}/g, 'Maria')
-      .replace(/\{data\}/g, '25/11/2026')
-      .replace(/\{hora\}/g, '09:00')
+    // ---- PROVA 2: a mensagem do lembrete renderiza com o nome certo ----
+    var lembrete = ler('mensagem_lembrete_padrao')
+      .split('{paciente}')
+      .join('Maria Souza')
+      .split('{primeiro_nome}')
+      .join('Maria')
+      .split('{data}')
+      .join('25/11/2026')
+      .split('{hora}')
+      .join('09:00')
 
     var esperadoLembrete =
       'Olá Maria Souza, confirmamos sua consulta no Consultório Odontomari no dia 25/11/2026 às 09:00. Para confirmar ou remarcar, responda esta mensagem.'
-    if (texteLembrete !== esperadoLembrete) {
-      throw new Error('lembrete renderizou diferente do esperado: ' + texteLembrete)
+    if (lembrete !== esperadoLembrete) {
+      throw new Error('lembrete renderizou diferente do esperado: [' + lembrete + ']')
     }
 
-    // {primeiro_nome} + {clinica} + {dentista} juntos, como pedido para conferir.
+    // ---- PROVA 3: {primeiro_nome} + {clinica} + {dentista} juntos ----
     var teste = 'Olá {primeiro_nome}! Aqui é da equipe do {clinica}, falando em nome de {dentista}.'
-      .replace(/\{primeiro_nome\}/g, 'Maria')
-      .replace(/\{clinica\}/g, ler('nome_clinica'))
-      .replace(/\{dentista\}/g, ler('dentista_nome'))
+      .split('{primeiro_nome}')
+      .join('Maria')
+      .split('{clinica}')
+      .join(ler('nome_clinica'))
+      .split('{dentista}')
+      .join(ler('dentista_nome'))
+
     var testeEsperado =
       'Olá Maria! Aqui é da equipe do Consultório Odontomari, falando em nome de Dra. Marinalva Cordeiro.'
     if (teste !== testeEsperado) {
-      throw new Error('teste de variaveis renderizou diferente: ' + teste)
+      throw new Error('teste de variaveis renderizou diferente: [' + teste + ']')
     }
 
-    // Nada de nome antigo nem do nome civil completo em mensagem ao paciente.
-    var tudo = texteLembrete + ' | ' + teste
+    // ---- PROVA 4: sem nome antigo e sem nome civil completo ----
+    var tudo = lembrete + ' | ' + teste
     if (tudo.indexOf('Clínica Odontomari') !== -1) {
       throw new Error('ainda ha o nome antigo da clinica em mensagem ao paciente')
     }
@@ -120,8 +130,8 @@ migrate(
 
     console.log('[0034] nome_clinica=' + ler('nome_clinica'))
     console.log('[0034] dentista_nome=' + ler('dentista_nome'))
-    console.log('[0034] lembrete=' + texteLembrete)
-    console.log('[0034] teste={primeiro_nome}+{clinica}+{dentista}=' + teste)
+    console.log('[0034] lembrete=' + lembrete)
+    console.log('[0034] teste_variaveis=' + teste)
   },
   (app) => {
     var col = app.findCollectionByNameOrId('configuracoes')
