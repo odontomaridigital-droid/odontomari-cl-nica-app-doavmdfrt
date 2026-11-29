@@ -41,7 +41,9 @@ function quebrarPalavra(doc: jsPDF, texto: string, largura: number): string[] {
     let atual = ''
     for (const palavra of bruta.split(/\s+/).filter(Boolean)) {
       const tentativa = atual ? `${atual} ${palavra}` : palavra
-      if (doc.getStringUnitWidth(tentativa) * doc.getFontSize() <= largura) {
+      // getTextWidth devolve milímetros na unidade do documento; multiplicar
+      // por getFontSize (como era feito aqui) quebra a linha cedo demais.
+      if (doc.getTextWidth(tentativa) <= largura) {
         atual = tentativa
       } else if (atual) {
         linhas.push(atual)
@@ -50,7 +52,7 @@ function quebrarPalavra(doc: jsPDF, texto: string, largura: number): string[] {
         // palavra maior que a linha: corta caractere a caractere
         let pedaco = ''
         for (const ch of palavra) {
-          if (doc.getStringUnitWidth(pedaco + ch) * doc.getFontSize() <= largura) {
+          if (doc.getTextWidth(pedaco + ch) <= largura) {
             pedaco += ch
           } else {
             linhas.push(pedaco)
