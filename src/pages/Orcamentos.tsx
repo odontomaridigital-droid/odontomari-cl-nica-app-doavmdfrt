@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/dialog'
 import {
   FileText,
+  FileDown,
   Plus,
   Trash2,
   CheckCircle2,
@@ -59,6 +60,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { useDebounce } from '@/hooks/use-debounce'
+import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
 
 export const OrcamentosPage: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -373,6 +375,30 @@ export const OrcamentosPage: React.FC = () => {
     window.open(createWhatsAppUrl(pac.telefone, msg), '_blank')
   }
 
+  /**
+   * PDF do planejamento: é a proposta que o paciente leva e assina no aceite.
+   * Usa as configurações da clínica para o rodapé; se a leitura falhar, o PDF
+   * sai mesmo assim com o nome padrão.
+   */
+  const [gerandoPdfId, setGerandoPdfId] = useState<string>('')
+
+  const handleGerarPdf = async (orc: Orcamento) => {
+    setGerandoPdfId(orc.id)
+    try {
+      const cfg = await configuracoesService.getConfigs().catch(() => null)
+      await gerarPdfPlanejamento(orc, orc.expand?.paciente?.nome || '', cfg || undefined)
+      toast({ title: 'PDF do planejamento gerado', description: 'O arquivo foi baixado.' })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao gerar o PDF do planejamento',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGerandoPdfId('')
+    }
+  }
+
   const filteredOrcamentos = orcamentos.filter((orc) => {
     if (filterStatus !== 'todos' && orc.status !== filterStatus) return false
     const termo = buscaComAtraso.trim().toLowerCase()
@@ -580,6 +606,19 @@ export const OrcamentosPage: React.FC = () => {
                         <Eye className="w-3 h-3 mr-1" />
                         Ver Detalhes
                       </Button>
+
+                      {!isLeitura && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs h-7 px-2 text-marca-vermelho border-red-200 hover:bg-red-50"
+                          onClick={() => handleGerarPdf(orc)}
+                          disabled={gerandoPdfId === orc.id}
+                        >
+                          <FileDown className="w-3 h-3 mr-1" />
+                          {gerandoPdfId === orc.id ? 'Gerando...' : 'PDF'}
+                        </Button>
+                      )}
 
                       {!isLeitura && pac?.telefone && (
                         <Button
@@ -1073,6 +1112,17 @@ export const OrcamentosPage: React.FC = () => {
               <Button type="button" variant="outline" onClick={() => setViewDialogOpen(false)}>
                 Fechar
               </Button>
+              {!isLeitura && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleGerarPdf(activeOrcamento)}
+                  disabled={gerandoPdfId === activeOrcamento.id}
+                >
+                  <FileDown className="w-4 h-4 mr-1.5" />
+                  {gerandoPdfId === activeOrcamento.id ? 'Gerando...' : 'Baixar PDF'}
+                </Button>
+              )}
               {!isLeitura && activeOrcamento.expand?.paciente?.telefone && (
                 <Button
                   type="button"
