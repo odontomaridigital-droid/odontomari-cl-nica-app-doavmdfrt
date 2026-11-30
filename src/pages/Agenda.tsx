@@ -552,28 +552,40 @@ export const AgendaPage: React.FC = () => {
         />
       )}
 
-      {/* Legenda */}
+      {/*
+        Legenda da agenda: cada item mostra o MESMO desenho do bloco real
+        (fundo + borda da cor do status em AgendaGrade/blockStyle), para a cor
+        da legenda não voltar a divergir da cor do bloco na grade.
+      */}
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-500">
         <span className="flex items-center gap-1">
           <Clock className="w-3.5 h-3.5 text-marca-vermelho" />
           Horário da clínica: {config?.horario_inicio || '08:00'} às{' '}
           {config?.horario_fim || '18:00'}
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-marca-vermelho inline-block" />
-          Consulta agendada
+        <span className="flex items-center gap-1.5">
+          <span className="w-3.5 h-2.5 rounded-sm border bg-amber-50 border-amber-400 inline-block" />
+          Agendada
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+        <span className="flex items-center gap-1.5">
+          <span className="w-3.5 h-2.5 rounded-sm border bg-emerald-50 border-emerald-400 inline-block" />
           Confirmada
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
+        <span className="flex items-center gap-1.5">
+          <span className="w-3.5 h-2.5 rounded-sm border bg-blue-50 border-blue-400 inline-block" />
           Realizada
         </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-3.5 h-2.5 rounded-sm border bg-rose-50 border-rose-400 inline-block" />
+          Faltou
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-3.5 h-2.5 rounded-sm border bg-slate-50 border-slate-200 inline-block" />
+          Cancelada
+        </span>
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
-          Faltou / Bloqueado
+          <span className="w-3.5 h-2.5 rounded-sm bg-slate-100 inline-block" />
+          Dia bloqueado
         </span>
       </div>
 
