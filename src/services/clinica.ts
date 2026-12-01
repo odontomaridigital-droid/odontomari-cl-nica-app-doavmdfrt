@@ -364,6 +364,14 @@ export const prontuariosService = {
     })
   },
 
+  /** Prontuário(s) vinculado(s) a uma consulta específica ("a consulta como foi"). */
+  async getByConsulta(consultaId: string): Promise<Prontuario[]> {
+    return await pb.collection('prontuarios').getFullList<Prontuario>({
+      filter: `consulta = "${consultaId}"`,
+      sort: '-data,-created',
+    })
+  },
+
   async getByPaciente(pacienteId: string): Promise<Prontuario[]> {
     return await pb.collection('prontuarios').getFullList<Prontuario>({
       filter: `paciente = "${pacienteId}"`,

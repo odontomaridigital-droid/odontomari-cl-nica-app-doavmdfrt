@@ -61,17 +61,17 @@ export async function criarCorrecao(
 
 export async function atualizarCorrecao(
   id: string,
-  dados: { texto_dido: string; entendimento_correto: string; ativo: boolean },
+  dados: { texto_dito: string; entendimento_correto: string; ativo: boolean },
 ): Promise<CorrecaoIA> {
   const rec = await pb.collection(colecao).update(id, {
-    texto_dido: dados.texto_dido.trim(),
+    texto_dito: dados.texto_dito.trim(),
     entendimento_correto: dados.entendimento_correto.trim(),
     ativo: dados.ativo,
   })
   await registrarLog(
     'editou',
     'configuracao',
-    `Correção da IA atualizada: "${dados.texto_dido.trim()}" → "${dados.entendimento_correto.trim()}"${
+    `Correção da IA atualizada: "${dados.texto_dito.trim()}" → "${dados.entendimento_correto.trim()}"${
       dados.ativo ? '' : ' (desativada)'
     }`,
     id,
@@ -85,7 +85,7 @@ export async function alternarCorrecao(id: string, ativo: boolean): Promise<void
   await registrarLog(
     ativo ? 'editou' : 'desativou',
     'configuracao',
-    `Correção da IA ${ativo ? 'reativada' : 'desativada'} (${rec?.texto_dido || id})`,
+    `Correção da IA ${ativo ? 'reativada' : 'desativada'} (${rec?.texto_dito || id})`,
     id,
   )
 }

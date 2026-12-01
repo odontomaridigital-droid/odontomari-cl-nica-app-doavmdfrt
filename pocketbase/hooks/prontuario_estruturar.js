@@ -36,6 +36,10 @@ routerAdd(
       '- O dentista precisa reconhecer na tela o que ele falou. Apagar o ditado é pior do que registrar algo fora de contexto.',
     ].join('\n')
 
+    // Correções cadastradas pela dentista ("quando ouvir X, entenda Y")
+    // entram nas instruções, com prioridade sobre o conhecimento geral.
+    instrucoes += correcoesIaParaPrompt()
+
     const resposta = $ai.chat({
       model: 'fast',
       messages: [

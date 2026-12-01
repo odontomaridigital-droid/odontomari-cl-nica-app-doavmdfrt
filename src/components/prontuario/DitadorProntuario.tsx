@@ -41,6 +41,9 @@ export const DitadorProntuario: React.FC<DitadorProntuarioProps> = ({
   const [organizando, setOrganizando] = useState(false)
   const [temVoz, setTemVoz] = useState(false)
   const [interim, setInterim] = useState('')
+  const [textoUltimaEstruturacao, setTextoUltimaEstruturacao] = useState<DitadoEstruturado | null>(
+    null,
+  )
 
   const recRef = useRef<any>(null)
   const textoRef = useRef(texto)
@@ -133,6 +136,23 @@ export const DitadorProntuario: React.FC<DitadorProntuarioProps> = ({
     onTextoChange?.('')
   }
 
+  // ---------- corrigir interpretação ----------
+  const [correcaoAberta, setCorrecaoAberta] = useState(false)
+  const [ultimaInterpretacao, setUltimaInterpretacao] = useState('')
+
+  const registrarCorrecao = () => {
+    setUltimaInterpretacao(
+      [
+        textoUltimaEstruturacao.procedimentos,
+        textoUltimaEstruturacao.dente_regiao,
+        textoUltimaEstruturacao.anotacoes,
+      ]
+        .filter(Boolean)
+        .join(' | '),
+    )
+    setCorrecaoAberta(true)
+  }
+
   // ---------- organiza com IA ----------
   const organizar = async () => {
     const conteudo = transcrito.trim()
@@ -149,12 +169,14 @@ export const DitadorProntuario: React.FC<DitadorProntuarioProps> = ({
       })
 
       if (resposta?.ok && resposta?.estruturado) {
-        onEstruturado({
+        const estruturado: DitadoEstruturado = {
           procedimentos: resposta.procedimentos || '',
           dente_regiao: resposta.dente_regiao || '',
           anotacoes: resposta.anotacoes || '',
           retorno_dias: resposta.retorno_dias ?? null,
-        })
+        }
+        setTextoUltimaEstruturacao(estruturado)
+        onEstruturado(estruturado)
       } else {
         onTextoCru?.(resposta?.anotacoes || conteudo)
       }
@@ -188,6 +210,20 @@ export const DitadorProntuario: React.FC<DitadorProntuarioProps> = ({
           Organizar com IA
         </>
       )}
+    </Button>
+  )
+
+  const botaoCorrigir = (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      onClick={registrarCorrecao}
+      disabled={organizando}
+      className="h-8 text-[11px] text-slate-500"
+    >
+      <MessageSquareQuote className="w-3.5 h-3.5 mr-1" />
+      Corrigir interpretação
     </Button>
   )
 
@@ -228,10 +264,17 @@ export const DitadorProntuario: React.FC<DitadorProntuarioProps> = ({
           placeholder="Ex.: restauração em resina no dente 16 face oclusal, paciente relatou sensibilidade ao frio, retorno em 7 dias"
           className="w-full rounded-md border border-slate-300 bg-white p-2 text-[11px] leading-relaxed text-slate-700 outline-none focus:border-marca-vermelho"
         />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {botaoOrganizar}
+          {botaoCorrigir}
           {botaoLimpar}
         </div>
+        <CorrigirInterpretacaoDialog
+          aberto={correcaoAberta}
+          onFechar={() => setCorrecaoAberta(false)}
+          textoDito={transcrito}
+          interpretacaoIA={ultimaInterpretacao}
+        />
       </div>
     )
   }

@@ -42,6 +42,10 @@ routerAdd(
       '- NUNCA devolva vazio. Se o ditado não tiver sentido clínico, devolva o texto original apenas corrigido.',
     ].join('\n')
 
+    // Correções cadastradas pela dentista ("quando ouvir X, entenda Y")
+    // entram nas instruções, com prioridade sobre o conhecimento geral.
+    instrucoes += correcoesIaParaPrompt()
+
     const resposta = $ai.chat({
       model: 'fast',
       messages: [

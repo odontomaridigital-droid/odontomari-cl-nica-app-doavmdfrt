@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CatalogoMedicamentos } from '@/components/config/CatalogoMedicamentos'
 import { ModelosReceita } from '@/components/config/ModelosReceita'
 import { ModelosDocumento } from '@/components/config/ModelosDocumento'
+import { CorrecoesIAPainel } from '@/components/config/CorrecoesIAPainel'
 import {
   Dialog,
   DialogContent,
@@ -322,6 +323,11 @@ export const ConfiguracoesPage: React.FC = () => {
           <TabsTrigger value="documentos" className="text-xs sm:text-sm">
             Modelos de Documento
           </TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger value="correcoes_ia" className="text-xs sm:text-sm">
+              Correções da IA
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* Tab 1: Horários & Geral */}
@@ -573,6 +579,13 @@ export const ConfiguracoesPage: React.FC = () => {
         <TabsContent value="documentos" className="space-y-4 pt-2">
           <ModelosDocumento />
         </TabsContent>
+
+        {/* Correções da IA de ditado (só admin) */}
+        {isAdmin && (
+          <TabsContent value="correcoes_ia" className="space-y-4 pt-2">
+            <CorrecoesIAPainel />
+          </TabsContent>
+        )}
 
         {/* Tab 3: Bloqueios de Agenda */}
         <TabsContent value="bloqueios" className="space-y-4 pt-2">
