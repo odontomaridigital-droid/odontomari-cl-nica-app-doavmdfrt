@@ -1,5 +1,5 @@
 import { Consulta } from '@/types'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 /**
  * Último atendimento de cada paciente, calculado com UMA busca só
