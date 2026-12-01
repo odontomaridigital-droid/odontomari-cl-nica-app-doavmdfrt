@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T08:59:34.874Z",
+  "generatedAt": "2026-12-01T09:30:47.479Z",
   "collections": [
     {
       "name": "users",
@@ -2432,6 +2432,62 @@
       "indexes": [
         "CREATE INDEX idx_anexos_paciente ON anexos (paciente)",
         "CREATE INDEX idx_anexos_data ON anexos (data)"
+      ]
+    },
+    {
+      "name": "correcoes_ia",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "texto_dito",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "entendimento_correto",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "autor",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_correcoes_ia_ativo ON correcoes_ia (ativo)",
+        "CREATE INDEX idx_correcoes_ia_created ON correcoes_ia (created)"
       ]
     }
   ]

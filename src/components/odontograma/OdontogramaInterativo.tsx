@@ -14,6 +14,7 @@ import {
   ROTULO_ESTADO,
   EstadoDente,
   EventoDente,
+  estadoDoDente,
   rotuloOrigem,
   rotuloStatus,
 } from '@/lib/odontogramaHistorico'
@@ -146,7 +147,7 @@ export const OdontogramaInterativo: React.FC<OdontogramaInterativoProps> = ({
   const estados = useMemo(() => {
     const out: Record<string, EstadoDente> = {}
     for (const d of Object.keys(eventosPorDente)) {
-      out[d] = estadoDe(eventosPorDente[d])
+      out[d] = estadoDoDente(eventosPorDente[d])
     }
     return out
   }, [eventosPorDente])
@@ -374,14 +375,4 @@ export const OdontogramaInterativo: React.FC<OdontogramaInterativoProps> = ({
       </Dialog>
     </div>
   )
-}
-
-// helper local (evita import circular com a lib)
-function estadoDe(eventos: EventoDente[]): EstadoDente {
-  if (!eventos || eventos.length === 0) return 'saudavel'
-  const temPendente = eventos.some((e) => e.status === 'pendente')
-  const temConcluido = eventos.some((e) => e.status === 'concluido')
-  if (temPendente && temConcluido) return 'em_tratamento'
-  if (temPendente) return 'pendente'
-  return 'concluido'
 }

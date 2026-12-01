@@ -14,6 +14,8 @@ export type CondicaoDente =
   | 'ausente'
   | 'extrair'
   | 'selante'
+  | 'preparo'
+  | 'provisorio'
   | 'em_tratamento'
 
 export type FaceDente = 'oclusal' | 'mesial' | 'distal' | 'vestibular' | 'lingual'
@@ -47,6 +49,14 @@ export const CONDICOES: CondicaoInfo[] = [
   { id: 'ausente', label: 'Ausente / extraído', cor: '#94a3b8', texto: '#ffffff', sigla: 'X' },
   { id: 'extrair', label: 'Indicado para extração', cor: '#b91c1c', texto: '#ffffff', sigla: 'EX' },
   { id: 'selante', label: 'Selante', cor: '#0d9488', texto: '#ffffff', sigla: 'S' },
+  { id: 'preparo', label: 'Preparo', cor: '#f472b6', texto: '#1f2937', sigla: 'PRE' },
+  {
+    id: 'provisorio',
+    label: 'Provisório / em validação',
+    cor: '#c084fc',
+    texto: '#1f2937',
+    sigla: 'PV',
+  },
   { id: 'em_tratamento', label: 'Em tratamento', cor: '#eab308', texto: '#1f2937', sigla: 'ET' },
 ]
 

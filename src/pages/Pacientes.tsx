@@ -12,6 +12,9 @@ import {
   textoOrigem,
 } from '@/lib/pacienteCampos'
 import { comprimirImagem } from '@/lib/imagemUpload'
+import { ultimoAtendimentoPorPaciente } from '@/lib/ultimoAtendimento'
+import { consultasService } from '@/services/clinica'
+import { DialogConsultaRealizada } from '@/components/DialogConsultaRealizada'
 import { useDebounce } from '@/hooks/use-debounce'
 import { pacienteFotoUrl } from '@/lib/pacienteFoto'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
@@ -88,6 +91,12 @@ export const PacientesPage: React.FC = () => {
   const fotoFileRef = useRef<File | null>(null)
   const fotoInputRef = useRef<HTMLInputElement>(null)
   const [saving, setSaving] = useState<boolean>(false)
+
+  // Último atendimento de cada paciente — 1 busca única de consultas realizadas,
+  // derivada em memória (mesmo padrão de src/lib/oportunidades.ts), sem N+1.
+  const [ultimos, setUltimos] = useState<Record<string, Consulta>>({})
+  const [consultaAberta, setConsultaAberta] = useState<Consulta | null>(null)
+  const [carregandoUltimos, setCarregandoUltimos] = useState<boolean>(true)
 
   const handleFotoEscolhida = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -184,6 +193,25 @@ export const PacientesPage: React.FC = () => {
     loadPacientes(buscaComAtraso)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buscaComAtraso])
+
+  // Consultas realizadas — busca ÚNICA (sem N+1); a "última" de cada paciente é
+  // derivada em memória. Recarrega junto com a lista (ex.: após nova consulta).
+  const carregarUltimos = async () => {
+    setCarregandoUltimos(true)
+    try {
+      const realizadas = await consultasService.getUltimasRealizadas()
+      setUltimos(ultimoAtendimentoPorPaciente(realizadas))
+    } catch {
+      // A coluna de último atendimento simplesmente não aparece.
+    } finally {
+      setCarregandoUltimos(false)
+    }
+  }
+
+  useEffect(() => {
+    carregarUltimos()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -283,6 +311,7 @@ export const PacientesPage: React.FC = () => {
 
       setDialogOpen(false)
       loadPacientes(searchQuery)
+      carregarUltimos()
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
@@ -488,8 +517,41 @@ export const PacientesPage: React.FC = () => {
                     </p>
                   )}
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-marca-vermelho font-medium flex items-center gap-1">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
+                    {(() => {
+                      const ultima = ultimos[p.id]
+                      if (carregandoUltimos && !ultima) {
+                        return (
+                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" />
+                            Último atendimento: carregando...
+                          </span>
+                        )
+                      }
+                      if (!ultima) {
+                        return (
+                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" />
+                            Último atendimento: —
+                          </span>
+                        )
+                      }
+                      return (
+                        <button
+                          type="button"
+                          title={ultima.procedimentos || 'Ver a consulta registrada'}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setConsultaAberta(ultima)
+                          }}
+                          className="text-[11px] text-left text-marca-vermelho font-medium flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          Último atendimento: {formatDateBr(ultima.data)}
+                        </button>
+                      )
+                    })()}
+                    <span className="text-marca-vermelho font-medium flex items-center gap-1 shrink-0">
                       <FileText className="w-3.5 h-3.5" />
                       Abrir Prontuário & Histórico →
                     </span>
@@ -514,6 +576,9 @@ export const PacientesPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Consulta realizada aberta "como foi" (toque no último atendimento) */}
+      <DialogConsultaRealizada consulta={consultaAberta} onFechar={() => setConsultaAberta(null)} />
 
       {/* Dialog de exclusão com motivo obrigatório */}
       <Dialog open={!!excluirAlvo} onOpenChange={(open) => !open && setExcluirAlvo(null)}>
@@ -572,6 +637,30 @@ export const PacientesPage: React.FC = () => {
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4 py-2">
+            {editingPaciente && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                {(() => {
+                  const ultima = ultimos[editingPaciente.id]
+                  return (
+                    <p className="text-xs text-slate-700 flex items-center gap-1.5 flex-wrap">
+                      <Clock className="w-3.5 h-3.5 text-marca-vermelho" />
+                      <span className="font-semibold text-slate-600">Último atendimento:</span>
+                      {!ultima ? (
+                        <span className="text-slate-400">— (nenhum ainda)</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConsultaAberta(ultima)}
+                          className="text-marca-vermelho font-medium hover:underline focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
+                        >
+                          {formatDateBr(ultima.data)} — ver a consulta como foi
+                        </button>
+                      )}
+                    </p>
+                  )
+                })()}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
                 <Label htmlFor="nome" className="text-xs">

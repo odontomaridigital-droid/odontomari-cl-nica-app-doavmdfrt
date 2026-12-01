@@ -5,8 +5,8 @@ export interface EventoDente {
   id: string
   /** Registro direto do odontograma (evolução com dente) | item de planejamento */
   origem: 'odontograma' | 'planejamento'
-  /** Concluído/executado ou pendente (planejado) */
-  status: 'concluido' | 'pendente'
+  /** Concluído | pendente (planejado) | preparo | provisorio (em validação) */
+  status: 'concluido' | 'pendente' | 'preparo' | 'provisorio'
   titulo: string
   data?: string
   /** data em ms para ordenar (mais recente primeiro); sem data vai pro fim */
@@ -17,11 +17,21 @@ export interface EventoDente {
   orcamentoId?: string
 }
 
-export type EstadoDente = 'saudavel' | 'pendente' | 'em_tratamento' | 'concluido'
+export type StatusEventoDente = EventoDente['status']
+
+export type EstadoDente =
+  | 'saudavel'
+  | 'pendente'
+  | 'preparo'
+  | 'provisorio'
+  | 'em_tratamento'
+  | 'concluido'
 
 export const ROTULO_ESTADO: Record<EstadoDente, string> = {
   saudavel: 'Sem intervenção',
   pendente: 'Pendente (planejado)',
+  preparo: 'Preparo',
+  provisorio: 'Provisório / em validação',
   em_tratamento: 'Pendente + concluído',
   concluido: 'Concluído',
 }
@@ -29,8 +39,27 @@ export const ROTULO_ESTADO: Record<EstadoDente, string> = {
 export const CORES_DENTE: Record<EstadoDente, { fill: string; stroke: string }> = {
   saudavel: { fill: '#ffffff', stroke: '#cbd5e1' },
   pendente: { fill: '#fef3c7', stroke: '#d97706' },
+  preparo: { fill: '#fbcfe8', stroke: '#db2777' },
+  provisorio: { fill: '#e9d5ff', stroke: '#7c3aed' },
   em_tratamento: { fill: '#bfdbfe', stroke: '#2563eb' },
   concluido: { fill: '#bbf7d0', stroke: '#16a34a' },
+}
+
+/**
+ * Estado inferido do TEXTO do registro (procedimentos + observação), por
+ * palavra-chave — simples e previsível, e a dentista pode ajustar à mão depois.
+ * Ordem importa: provisório antes de concluído ("restauração provisória" não
+ * é concluído); preparo é o termo mais específico do registro.
+ */
+export function inferirEstadoDoTexto(texto?: string): EventoDente['status'] | null {
+  if (!texto) return null
+  const t = String(texto).toLowerCase()
+  if (!t) return null
+  if (t.includes('provisóri') || t.includes('provisori') || t.includes('validação'))
+    return 'provisorio'
+  if (t.includes('preparo') || t.includes('desgaste')) return 'preparo'
+  if (t.includes('provisori')) return 'provisorio' // sem acento ("provisorio")
+  return null
 }
 
 /** Extrai números FDI (11–48) de um texto de dente/região ("16", "dente 36"...). */
@@ -73,10 +102,12 @@ export function construirHistoricoDentes(
   for (const p of prontuarios) {
     const dentes = dentesDeTexto(p.dente_regiao)
     if (dentes.length === 0) continue
+    const texto = `${p.procedimentos || ''} ${p.anotacoes || ''}`
+    const inferido = inferirEstadoDoTexto(texto)
     const ev: EventoDente = {
       id: `pront-${p.id}`,
       origem: 'odontograma',
-      status: 'concluido',
+      status: inferido || 'concluido',
       titulo:
         (p.procedimentos || '').split('\n')[0]?.trim().slice(0, 120) || 'Procedimento registrado',
       data: p.data,
@@ -117,16 +148,32 @@ export function rotuloOrigem(ev: EventoDente): string {
   return ev.origem === 'planejamento' ? 'Planejamento' : 'Registro clínico'
 }
 
-/** Rótulo do status do evento, para a linha do tempo do dente. */
-export function rotuloStatus(status: EventoDente['status']): string {
-  return status === 'pendente' ? 'Pendente' : 'Concluído'
+export const ROTULO_STATUS_EVENTO: Record<StatusEventoDente, string> = {
+  pendente: 'Pendente',
+  preparo: 'Preparo',
+  provisorio: 'Provisório / em validação',
+  concluido: 'Concluído',
 }
+
+/** Rótulo do status do evento, para a linha do tempo do dente. */
+export function rotuloStatus(status: StatusEventoDente): string {
+  return ROTULO_STATUS_EVENTO[status]
+}
+
+/** Estados que a dentista pode escolher ao registrar num dente. */
+export const STATUS_EVENTO_EDITAVEIS: StatusEventoDente[] = ['concluido', 'preparo', 'provisorio']
 
 /** Cor do dente dado o conjunto de eventos dele. */
 export function estadoDoDente(eventos: EventoDente[] | undefined): EstadoDente {
   if (!eventos || eventos.length === 0) return 'saudavel'
   const temPendente = eventos.some((e) => e.status === 'pendente')
+  const temPreparo = eventos.some((e) => e.status === 'preparo')
+  const temProvisorio = eventos.some((e) => e.status === 'provisorio')
   const temConcluido = eventos.some((e) => e.status === 'concluido')
+  // Estados intermediários "ganham" do pendente e do concluído: o que aconteceu
+  // por último no dente é o que a dentista precisa ver de relance.
+  if (temProvisorio) return 'provisorio'
+  if (temPreparo) return 'preparo'
   if (temPendente && temConcluido) return 'em_tratamento'
   if (temPendente) return 'pendente'
   return 'concluido'

@@ -10,8 +10,21 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Loader2 } from 'lucide-react'
 import { prontuariosService, orcamentosService, procedimentosService } from '@/services/clinica'
+import type { StatusEventoDente } from '@/lib/odontogramaHistorico'
+import {
+  inferirEstadoDoTexto,
+  ROTULO_STATUS_EVENTO,
+  STATUS_EVENTO_EDITAVEIS,
+} from '@/lib/odontogramaHistorico'
 import { registrarLog } from '@/services/logsAuditoria'
 import { useToast } from '@/hooks/use-toast'
 import { hojeIso } from '@/lib/datas'
@@ -51,6 +64,10 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
   const [valorTexto, setValorTexto] = useState('')
   const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
   const [salvando, setSalvando] = useState(false)
+  // Estado do dente neste registro: inferido do texto (provisório/preparo) e
+  // ajustável à mão; em "Planejar" o item nasce pendente, então não se pergunta.
+  const [estadoEscolhido, setEstadoEscolhido] = useState<StatusEventoDente>('concluido')
+  const [estadoAjustado, setEstadoAjustado] = useState(false)
 
   const modo = abertura?.modo || 'registrar'
   const dente = abertura?.dente || ''
@@ -61,6 +78,8 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
     setData(hojeIso())
     setObservacao('')
     setValorTexto('')
+    setEstadoEscolhido('concluido')
+    setEstadoAjustado(false)
     let ativo = true
     procedimentosService
       .getAll()
@@ -78,6 +97,12 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
       toast({ title: 'Informe o procedimento', variant: 'destructive' })
       return
     }
+    const infere = inferirEstadoDoTexto(`${procedimento} ${observacao}`)
+    const estadoFinal = estadoAjustado ? estadoEscolhido : infere || 'concluido'
+    const sufixo =
+      estadoFinal === 'concluido'
+        ? ''
+        : ` [estado: ${ROTULO_STATUS_EVENTO[estadoFinal].toLowerCase()}]`
     setSalvando(true)
     try {
       if (modo === 'registrar') {
@@ -85,7 +110,7 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
           paciente: pacienteId,
           data,
           dente_regiao: dente,
-          procedimentos: procedimento.trim(),
+          procedimentos: (procedimento.trim() + sufixo).trim(),
           anotacoes: observacao.trim(),
         } as never)
         await registrarLog(
@@ -150,6 +175,42 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
               ))}
             </datalist>
           </div>
+
+          {modo === 'registrar' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="dente-estado">Estado do dente neste registro</Label>
+              <Select
+                value={estadoAjustado ? estadoEscolhido : 'auto'}
+                onValueChange={(v) => {
+                  if (v === 'auto') {
+                    setEstadoAjustado(false)
+                    setEstadoEscolhido('concluido')
+                  } else {
+                    setEstadoAjustado(true)
+                    setEstadoEscolhido(v as StatusEventoDente)
+                  }
+                }}
+              >
+                <SelectTrigger id="dente-estado">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">
+                    {inferirEstadoDoTexto(`${procedimento} ${observacao}`) || 'Concluído'}{' '}
+                    (automático pelo texto)
+                  </SelectItem>
+                  {STATUS_EVENTO_EDITAVEIS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {ROTULO_STATUS_EVENTO[s]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                O odontograma usa este estado na cor do dente (ex.: provisório, preparo).
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="dente-data">
