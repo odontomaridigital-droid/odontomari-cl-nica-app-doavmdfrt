@@ -127,6 +127,8 @@ interface OdontogramaInterativoProps {
   eventosPorDente: Record<string, EventoDente[]>
   /** abrir no modo de registro/admin (o toque continua abrindo o histórico) */
   podeEditar?: boolean
+  /** "historico" (padrão): toque abre a linha do tempo; "registrar": toque abre o registro direto (aba do prontuário) */
+  modo?: 'historico' | 'registrar'
   onRegistrar?: (dente: string) => void
   onPlanejar?: (dente: string) => void
   onAbrirPlanejamento?: (orcamentoId: string) => void
@@ -136,6 +138,7 @@ interface OdontogramaInterativoProps {
 export const OdontogramaInterativo: React.FC<OdontogramaInterativoProps> = ({
   eventosPorDente,
   podeEditar = false,
+  modo = 'historico',
   onRegistrar,
   onPlanejar,
   onAbrirPlanejamento,
@@ -175,11 +178,14 @@ export const OdontogramaInterativo: React.FC<OdontogramaInterativoProps> = ({
           tabIndex={0}
           aria-label={`Dente ${dente} — ${destacado ? ROTULO_ESTADO[estado] : 'sem intervenção'}. Ver histórico.`}
           transform={`translate(${x} ${y}) rotate(${rot})`}
-          onClick={() => tocarDente(String(dente))}
+          onClick={() =>
+            modo === 'registrar' ? onRegistrar?.(String(dente)) : tocarDente(String(dente))
+          }
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
-              tocarDente(String(dente))
+              if (modo === 'registrar') onRegistrar?.(String(dente))
+              else tocarDente(String(dente))
             }
           }}
           className="cursor-pointer focus-visible:outline-2 focus-visible:outline-marca-vermelho focus-visible:outline-offset-2 rounded-md"

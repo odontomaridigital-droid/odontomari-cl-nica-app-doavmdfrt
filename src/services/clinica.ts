@@ -222,6 +222,19 @@ export const consultasService = {
     })
   },
 
+  /**
+   * Consultas realizadas, da mais recente para a mais antiga — alimenta a
+   * coluna "último atendimento" da lista de pacientes (1 busca só, sem N+1).
+   */
+  async getUltimasRealizadas(): Promise<Consulta[]> {
+    return await pb.collection('consultas').getFullList<Consulta>({
+      filter: "status = 'realizada'",
+      sort: '-data,-hora_inicio',
+      fields:
+        'id,paciente,data,hora_inicio,hora_fim,duracao_minutos,status,observacoes,tipo_atendimento',
+    })
+  },
+
   async getByDate(dateStr: string): Promise<Consulta[]> {
     // dateStr format: YYYY-MM-DD
     const startOfDay = `${dateStr} 00:00:00.000Z`

@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { registrarLog } from '@/services/logsAuditoria'
 
 /**
@@ -52,7 +52,7 @@ export async function criarCorrecao(
   })
   await registrarLog(
     'criou',
-    'configuracao',
+    'configuracoes',
     `Correção da IA: quando ouvir "${texto_dito.trim()}", entender "${entendimento_correto.trim()}"`,
     rec.id,
   )
@@ -70,7 +70,7 @@ export async function atualizarCorrecao(
   })
   await registrarLog(
     'editou',
-    'configuracao',
+    'configuracoes',
     `Correção da IA atualizada: "${dados.texto_dito.trim()}" → "${dados.entendimento_correto.trim()}"${
       dados.ativo ? '' : ' (desativada)'
     }`,
@@ -83,8 +83,8 @@ export async function atualizarCorrecao(
 export async function alternarCorrecao(id: string, ativo: boolean): Promise<void> {
   const rec = await pb.collection(colecao).update(id, { ativo })
   await registrarLog(
-    ativo ? 'editou' : 'desativou',
-    'configuracao',
+    'editou',
+    'configuracoes',
     `Correção da IA ${ativo ? 'reativada' : 'desativada'} (${rec?.texto_dito || id})`,
     id,
   )
@@ -92,7 +92,7 @@ export async function alternarCorrecao(id: string, ativo: boolean): Promise<void
 
 export async function excluirCorrecao(id: string, resumo: string): Promise<void> {
   await pb.collection(colecao).delete(id)
-  await registrarLog('excluiu', 'configuracao', `Correção da IA excluída (${resumo})`, id)
+  await registrarLog('excluiu', 'configuracoes', `Correção da IA excluída (${resumo})`, id)
 }
 
 export const LIMITE_CORRECOES_PROMPT = LIMITE_ATIVAS

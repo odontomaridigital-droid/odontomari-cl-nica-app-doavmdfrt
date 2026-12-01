@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { pacientesService } from '@/services/clinica'
-import { Paciente, PreferenciaHorarioTipo } from '@/types'
+import { Consulta, Paciente, PreferenciaHorarioTipo } from '@/types'
 import { HORAS_OPCOES } from '@/lib/pacienteCampos'
 import { formatDateBr, formatPhone } from '@/lib/formatters'
 import { useAuth } from '@/contexts/AuthContext'
@@ -539,7 +539,7 @@ export const PacientesPage: React.FC = () => {
                       return (
                         <button
                           type="button"
-                          title={ultima.procedimentos || 'Ver a consulta registrada'}
+                          title="Ver a consulta como foi registrada"
                           onClick={(e) => {
                             e.stopPropagation()
                             setConsultaAberta(ultima)

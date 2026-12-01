@@ -43,6 +43,8 @@ import {
   AlertCircle,
   Compass,
 } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconeDente } from '@/components/odontograma/IconeDente'
 import { useToast } from '@/hooks/use-toast'
 import { montarEnderecoTexto, enderecoDeRegistro } from '@/lib/endereco'
 import { textoPreferenciaHorario, textoOrigem } from '@/lib/pacienteCampos'
@@ -251,6 +253,25 @@ export const ProntuarioPage: React.FC = () => {
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">{paciente.nome}</p>
           </div>
+          <TooltipProvider delayDuration={200}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Abrir odontograma em tela própria"
+                  title="Odontograma"
+                  className="h-9 w-9 shrink-0"
+                  onClick={() => navigate(`/pacientes/${paciente!.id}/odontograma`)}
+                >
+                  <IconeDente className="w-5 h-5 text-marca-vermelho" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="text-xs">Odontograma (análise geral da boca)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
 
         <div className="flex items-center gap-2">
@@ -529,29 +550,38 @@ export const ProntuarioPage: React.FC = () => {
           )}
         </TabsContent>
 
-        {/* Tab: Odontograma interativo — 32 dentes (FDI), toque num dente abre
-            o histórico dele em 1 toque, sem formulário no meio, também na
-            leitura. Registrar/Planejar só para admin, pelo diálogo próprio. */}
+        {/* Tab: Odontograma — aqui é só para CRIAR registros (a análise geral
+            fica em tela própria, pelo ícone de dente no cabeçalho). Toque num
+            dente abre o diálogo de registrar/planejar, só para admin. */}
         <TabsContent value="odontograma" className="pt-2">
           <Card className="border-slate-200 shadow-sm bg-white">
             <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-base text-slate-900">Odontograma</CardTitle>
+              <CardTitle className="text-base text-slate-900">Registrar no dente</CardTitle>
               <CardDescription className="text-xs">
-                Toque num dente para ver o histórico dele (procedimento, data e observação).
-                {isAdmin && ' Use "Registrar" ou "Planejar" dentro do histórico para atualizar.'}
+                Toque num dente para registrar um procedimento ou planejar um tratamento.
+                {isAdmin
+                  ? ''
+                  : ' A recepção não registra no odontograma; a análise geral fica na tela própria (ícone de dente acima).'}
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 pt-0 overflow-x-auto">
+            <CardContent className="p-4 pt-0 space-y-2 overflow-x-auto">
               <OdontogramaInterativo
                 eventosPorDente={eventosPorDente}
                 podeEditar={isAdmin}
+                modo={isAdmin ? 'registrar' : 'historico'}
                 className="min-w-[640px]"
                 onRegistrar={(dente) => setDenteAbertura({ dente, modo: 'registrar' })}
                 onPlanejar={(dente) => setDenteAbertura({ dente, modo: 'planejar' })}
-                onAbrirPlanejamento={(orcamentoId) =>
-                  navigate(`/orcamentos?pacienteId=${paciente.id}&abrir=${orcamentoId}`)
-                }
               />
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="text-[11px] text-marca-vermelho hover:underline"
+                  onClick={() => navigate(`/pacientes/${paciente.id}/odontograma`)}
+                >
+                  Ver análise geral da boca em tela própria
+                </button>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

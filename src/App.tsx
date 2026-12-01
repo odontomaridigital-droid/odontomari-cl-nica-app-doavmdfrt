@@ -10,6 +10,7 @@ import { AgendaPage } from './pages/Agenda'
 import { NovoAgendamentoPage } from './pages/NovoAgendamento'
 import { PacientesPage } from './pages/Pacientes'
 import { ProntuarioPage } from './pages/Prontuario'
+import { OdontogramaPage } from './pages/Odontograma'
 import { OrcamentosPage } from './pages/Orcamentos'
 import { LembretesPage } from './pages/Lembretes'
 import { OportunidadesPage } from './pages/Oportunidades'
@@ -49,6 +50,7 @@ const App = () => (
             <Route path="/novo-agendamento" element={<NovoAgendamentoPage />} />
             <Route path="/pacientes" element={<PacientesPage />} />
             <Route path="/pacientes/:id/prontuario" element={<ProntuarioPage />} />
+            <Route path="/pacientes/:id/odontograma" element={<OdontogramaPage />} />
             <Route path="/orcamentos" element={<OrcamentosPage />} />
             <Route path="/lembretes" element={<LembretesPage />} />
             <Route path="/oportunidades" element={<OportunidadesPage />} />

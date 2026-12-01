@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Mic, MicOff, Loader2, Sparkles, Square } from 'lucide-react'
+import { Mic, MicOff, Loader2, Sparkles, Square, MessageSquareQuote } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
+import { CorrigirInterpretacaoDialog } from '@/components/prontuario/CorrigirInterpretacaoDialog'
 
 /** Resultado da estruturação feita pela IA no backend */
 export interface DitadoEstruturado {
@@ -343,6 +344,15 @@ export const DitadorProntuario: React.FC<DitadorProntuarioProps> = ({
           sensibilidade ao frio, retorno em sete dias".
         </p>
       )}
+
+      <div className="flex items-center gap-1.5 flex-wrap">{botaoCorrigir}</div>
+
+      <CorrigirInterpretacaoDialog
+        aberto={correcaoAberta}
+        onFechar={() => setCorrecaoAberta(false)}
+        textoDito={transcrito}
+        interpretacaoIA={ultimaInterpretacao}
+      />
     </div>
   )
 }
