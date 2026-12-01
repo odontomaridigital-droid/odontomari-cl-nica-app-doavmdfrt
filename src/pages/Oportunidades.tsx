@@ -25,9 +25,19 @@ import {
   TIPOS_OPORTUNIDADE,
 } from '@/lib/oportunidades'
 import { aniversarioDePaciente } from '@/lib/aniversario'
+import { preencherMensagem, TEXTO_ANIVERSARIO_PADRAO } from '@/lib/mensagens'
+import { createWhatsAppUrl } from '@/lib/formatters'
+import { Copy, MessageCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { OportunidadeColuna } from '@/components/oportunidades/OportunidadeColuna'
 import { MensagensOportunidadesDialog } from '@/components/oportunidades/MensagensOportunidadesDialog'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
@@ -42,6 +52,7 @@ import {
   Cake,
   RotateCcw,
   MessageSquare,
+  ChevronRight,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -52,6 +63,47 @@ const ICONE_POR_TIPO: Record<TipoOportunidade, React.ElementType> = {
   cancelou: CalendarX,
   sem_voltar_6m: Clock,
   sem_telefone: PhoneOff,
+}
+
+/** Cartão de resumo de uma lista: no celular abre o painel da lista, no desktop rola até a coluna. */
+const CardResumo: React.FC<{
+  tipo: TipoOportunidade
+  quantidade: number
+  onAbrir: () => void
+}> = ({ tipo, quantidade, onAbrir }) => {
+  const Icone = ICONE_POR_TIPO[tipo]
+  const rotulo = tituloLista(tipo)
+  const corpo = (
+    <Card className="border-slate-200 shadow-sm bg-white hover:border-marca-vermelho/50 transition-colors h-full">
+      <CardContent className="p-4 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] leading-tight text-slate-500 font-medium">{rotulo}</p>
+          <h3 className="text-xl font-bold text-slate-900 mt-0.5">{quantidade}</h3>
+        </div>
+        <div className="w-9 h-9 rounded-lg bg-marca-vermelho-claro flex items-center justify-center text-marca-vermelho shrink-0">
+          <Icone className="w-5 h-5" />
+        </div>
+        <ChevronRight className="w-4 h-4 text-slate-400 lg:hidden" />
+      </CardContent>
+    </Card>
+  )
+  return (
+    <>
+      {/* Celular: abre o painel sobreposto com a lista de pacientes */}
+      <button
+        type="button"
+        onClick={onAbrir}
+        aria-label={`Abrir a lista ${rotulo} — ${quantidade} paciente${quantidade === 1 ? '' : 's'}`}
+        className="w-full text-left lg:hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho"
+      >
+        {corpo}
+      </button>
+      {/* Desktop: rola até a coluna correspondente */}
+      <a href={`#lista-${tipo}`} className="hidden lg:block" title={`Ir para a lista: ${rotulo}`}>
+        {corpo}
+      </a>
+    </>
+  )
 }
 
 export const OportunidadesPage: React.FC = () => {
@@ -66,6 +118,10 @@ export const OportunidadesPage: React.FC = () => {
   const [config, setConfig] = useState<ClinicaConfig | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [dialogAberto, setDialogAberto] = useState<boolean>(false)
+  /** Lista aberta no painel sobreposto do celular (null = fechado) */
+  const [tipoAberto, setTipoAberto] = useState<TipoOportunidade | null>(null)
+  /** Painel de aniversariantes da semana (celular) */
+  const [painelAniversariantes, setPainelAniversariantes] = useState<boolean>(false)
 
   const carregarDados = async () => {
     const [pacs, cons, orcs, pronts] = await Promise.all([
@@ -134,6 +190,12 @@ export const OportunidadesPage: React.FC = () => {
     [pacientes],
   )
 
+  /** Mensagem de aniversário em uso (a ativa de mensagens_automaticas, ou o texto aprovado) */
+  const textoAniversarioEmUso = React.useMemo(() => {
+    const ativa = mensagens.find((m) => m.finalidade === 'aniversario' && m.ativo)
+    return (ativa?.texto || '').trim() || TEXTO_ANIVERSARIO_PADRAO
+  }, [mensagens])
+
   if (loading) {
     return (
       <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
@@ -178,65 +240,72 @@ export const OportunidadesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Resumo — cartões clicáveis (no celular eles abrem a lista abaixo) */}
+      {/* Resumo — no celular cada cartão abre o painel da lista; no desktop rola até a coluna */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         {tiposOrdenados.map((tipo) => {
-          const Icone = ICONE_POR_TIPO[tipo]
           return (
-            <a
+            <CardResumo
               key={tipo}
-              href={`#lista-${tipo}`}
-              className="text-left"
-              title={`Ir para a lista: ${tituloLista(tipo)}`}
-            >
-              <Card className="border-slate-200 shadow-sm bg-white hover:border-marca-vermelho/50 transition-colors h-full">
-                <CardContent className="p-4 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] leading-tight text-slate-500 font-medium">
-                      {tituloLista(tipo)}
-                    </p>
-                    <h3 className="text-xl font-bold text-slate-900 mt-0.5">
-                      {funis[tipo].length}
-                    </h3>
-                  </div>
-                  <div className="w-9 h-9 rounded-lg bg-marca-vermelho-claro flex items-center justify-center text-marca-vermelho shrink-0">
-                    <Icone className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
-            </a>
+              tipo={tipo}
+              quantidade={funis[tipo].length}
+              onAbrir={() => setTipoAberto(tipo)}
+            />
           )
         })}
       </div>
 
-      {/* Aniversariantes da semana */}
+      {/* Aniversariantes da semana — no celular, o cartão abre o painel com a lista */}
       {aniversariantes.length > 0 && (
-        <Card className="border-pink-200 bg-pink-50/60 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-sm font-bold text-pink-900 flex items-center gap-2">
-              <Cake className="w-4 h-4 text-pink-600" />
-              Aniversariantes da semana
-            </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {aniversariantes.map(({ p, aniv }) => (
-                <a
-                  key={p.id}
-                  href={`/pacientes/${p.id}/prontuario`}
-                  className="flex items-center gap-2 rounded-full bg-white border border-pink-200 pl-1 pr-3 py-1 hover:border-pink-400 transition-colors"
-                  title={`Abrir prontuário de ${p.nome}`}
-                >
-                  <PacienteAvatar paciente={p} className="w-6 h-6" textClassName="text-[9px]" />
-                  <span className="text-xs font-semibold text-pink-900">{p.nome}</span>
-                  <span className="text-[10px] text-pink-600">
-                    {aniv!.ehHoje
-                      ? 'hoje!'
-                      : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
-                  </span>
-                </a>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <>
+          <button
+            type="button"
+            onClick={() => setPainelAniversariantes(true)}
+            aria-label="Abrir a lista Aniversariantes da semana"
+            className="w-full text-left lg:hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho"
+          >
+            <Card className="border-pink-200 bg-pink-50/60 shadow-sm hover:border-pink-400 transition-colors">
+              <CardContent className="p-4 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] leading-tight text-pink-700 font-medium">
+                    Aniversariantes da semana
+                  </p>
+                  <h3 className="text-xl font-bold text-pink-900 mt-0.5">
+                    {aniversariantes.length}
+                  </h3>
+                </div>
+                <Cake className="w-5 h-5 text-pink-600 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-pink-400" />
+              </CardContent>
+            </Card>
+          </button>
+
+          <Card className="hidden lg:block border-pink-200 bg-pink-50/60 shadow-sm">
+            <CardContent className="p-4">
+              <p className="text-sm font-bold text-pink-900 flex items-center gap-2">
+                <Cake className="w-4 h-4 text-pink-600" />
+                Aniversariantes da semana
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {aniversariantes.map(({ p, aniv }) => (
+                  <a
+                    key={p.id}
+                    href={`/pacientes/${p.id}/prontuario`}
+                    className="flex items-center gap-2 rounded-full bg-white border border-pink-200 pl-1 pr-3 py-1 hover:border-pink-400 transition-colors"
+                    title={`Abrir prontuário de ${p.nome}`}
+                  >
+                    <PacienteAvatar paciente={p} className="w-6 h-6" textClassName="text-[9px]" />
+                    <span className="text-xs font-semibold text-pink-900">{p.nome}</span>
+                    <span className="text-[10px] text-pink-600">
+                      {aniv!.ehHoje
+                        ? 'hoje!'
+                        : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </>
       )}
 
       {/* Desktop: colunas lado a lado */}
@@ -257,23 +326,139 @@ export const OportunidadesPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Celular: listas empilhadas */}
-      <div className="lg:hidden space-y-4">
-        {tiposOrdenados.map((tipo) => (
-          <div key={tipo} id={`lista-${tipo}`} className="scroll-mt-4">
-            <OportunidadeColuna
-              tipo={tipo}
-              titulo={tituloLista(tipo)}
-              descricao={descricaoLista(tipo)}
-              lista={funis[tipo]}
-              mensagens={mensagensPorTipo}
-              config={config}
-              podeEditar={!isLeitura}
-              onEditarMensagem={() => setDialogAberto(true)}
-            />
+      {/* Celular: painel sobreposto com a lista do card tocado */}
+      <Sheet
+        open={tipoAberto !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setTipoAberto(null)
+        }}
+      >
+        <SheetContent side="bottom" className="h-[88dvh] p-0 rounded-t-2xl flex flex-col">
+          {tipoAberto && (
+            <div className="flex flex-col h-full min-h-0">
+              <SheetTitle className="sr-only">{tituloLista(tipoAberto)}</SheetTitle>
+              <SheetDescription className="sr-only">{descricaoLista(tipoAberto)}</SheetDescription>
+              <div className="flex-1 min-h-0 overflow-y-auto p-3">
+                <OportunidadeColuna
+                  tipo={tipoAberto}
+                  titulo={tituloLista(tipoAberto)}
+                  descricao={descricaoLista(tipoAberto)}
+                  lista={funis[tipoAberto]}
+                  mensagens={mensagensPorTipo}
+                  config={config}
+                  podeEditar={!isLeitura}
+                  onEditarMensagem={() => setDialogAberto(true)}
+                />
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* Celular: painel dos aniversariantes da semana */}
+      <Sheet open={painelAniversariantes} onOpenChange={setPainelAniversariantes}>
+        <SheetContent side="bottom" className="h-[88dvh] p-0 rounded-t-2xl flex flex-col">
+          <div className="flex flex-col h-full min-h-0">
+            <SheetTitle className="sr-only">Aniversariantes da semana</SheetTitle>
+            <SheetDescription className="sr-only">
+              Pacientes que fazem aniversário nos próximos 7 dias
+            </SheetDescription>
+            <div className="px-4 pt-4 pb-3 border-b border-slate-100 bg-pink-50/70 rounded-t-2xl">
+              <p className="text-sm font-bold text-pink-900 flex items-center gap-2">
+                <Cake className="w-4 h-4 text-pink-600" />
+                Aniversariantes da semana
+              </p>
+              <p className="text-[11px] text-pink-700/80 mt-0.5">
+                Toque em um paciente para abrir o WhatsApp com a mensagem pronta
+              </p>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <div className="space-y-2">
+                {aniversariantes.map(({ p, aniv }) => {
+                  const msg = preencherMensagem(textoAniversarioEmUso, {
+                    pacienteNome: p.nome,
+                    clinica: config?.nome_clinica,
+                    dentista: config?.dentista_nome,
+                    telefone: config?.telefone_clinica,
+                    idade: aniv!.idade,
+                  })
+                  const podeWhatsApp = p.telefone && msg.trim() !== ''
+                  return (
+                    <div
+                      key={p.id}
+                      className="rounded-xl border border-pink-100 bg-white p-3 space-y-2"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <PacienteAvatar paciente={p} className="w-9 h-9" textClassName="text-xs" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-slate-900 truncate">{p.nome}</p>
+                          <p className="text-[11px] text-pink-600">
+                            {aniv!.ehHoje
+                              ? 'é hoje!'
+                              : `em ${aniv!.diasAte} dia${aniv!.diasAte === 1 ? '' : 's'}`}
+                          </p>
+                        </div>
+                      </div>
+                      {podeWhatsApp ? (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            className="h-8 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
+                            onClick={() => {
+                              window.open(
+                                createWhatsAppUrl(p.telefone, msg),
+                                '_blank',
+                                'noopener,noreferrer',
+                              )
+                            }}
+                            title="Abrir o WhatsApp com a mensagem pronta"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 mr-1" />
+                            WhatsApp
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-[11px] text-slate-600 border-slate-200 px-2.5"
+                            onClick={() => {
+                              navigator.clipboard
+                                .writeText(msg)
+                                .then(() =>
+                                  toast({
+                                    title: 'Mensagem copiada!',
+                                    description: `Mensagem de ${p.nome} copiada.`,
+                                  }),
+                                )
+                                .catch(() =>
+                                  toast({
+                                    title: 'Não foi possível copiar',
+                                    variant: 'destructive',
+                                  }),
+                                )
+                            }}
+                            title="Copiar mensagem pronta"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <a
+                          href={`/pacientes/${p.id}/prontuario`}
+                          className="flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2 hover:bg-slate-100 transition-colors"
+                          title={`Abrir prontuário de ${p.nome}`}
+                        >
+                          <PhoneOff className="w-3.5 h-3.5 shrink-0" />
+                          Sem telefone cadastrado — atualize no cadastro do paciente.
+                        </a>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
           </div>
-        ))}
-      </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Edição das mensagens — lê e grava em mensagens_automaticas */}
       <MensagensOportunidadesDialog
