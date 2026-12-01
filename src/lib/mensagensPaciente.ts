@@ -1,6 +1,6 @@
 /**
  * Dados das variáveis novas de mensagem (por paciente), calculados a partir de
- * consultas + planejamentos + prontuários já carregados na memória.
+ * consultas + planejamentos já carregados na memória.
  *
  * Nada consulta o banco aqui: recebe as listas completas e devolve, para cada
  * paciente, o que as variáveis {ultimo_tratamento}, {plano_procedimentos},
@@ -149,7 +149,6 @@ export function dadosMensagemDe(
   return {
     pacienteId: paciente.id,
     pacienteNome: paciente.nome,
-    primeiroNome: (paciente.nome || '').trim().split(/\s+/)[0] || '',
     idade: porPaciente.idadeDe?.(paciente) ?? null,
     aniversarioData: aniversarioDataDe(paciente),
     ultimoTratamento: nomeTipoAtendimento(ultima, porPaciente.tiposPorId),
@@ -192,7 +191,9 @@ export function agruparOrcamentosPorPaciente(orcamentos: Orcamento[]): Map<strin
 export function diasDesde(dataIso: string, hoje = new Date()): number {
   const d = diaDaConsulta(dataIso)
   if (d === null) return 0
-  return Math.round((d - diaDeHoje(hoje).getTime()) / MS_POR_DIA)
+  // mesmo cálculo de diaDeHoje() (meia-noite UTC), mas sobre a data passada
+  const base = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
+  return Math.round((d - base) / MS_POR_DIA)
 }
 
 /** dd/mm/aaaa a partir de AAAA-MM-DD ou ISO completo. */
