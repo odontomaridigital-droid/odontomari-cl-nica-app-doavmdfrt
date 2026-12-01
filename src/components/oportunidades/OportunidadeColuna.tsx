@@ -2,14 +2,8 @@ import React, { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Oportunidade,
-  resumoReferencia,
-  textoDaOportunidade,
-  MensagensPorFinalidade,
-} from '@/lib/oportunidades'
+import { Oportunidade, resumoReferencia, MensagensPorFinalidade } from '@/lib/oportunidades'
 import { createWhatsAppUrl, formatCurrency, formatPhone } from '@/lib/formatters'
-import type { ClinicaConfig } from '@/types'
 import {
   MessageCircle,
   PhoneOff,
@@ -67,7 +61,8 @@ interface OportunidadeColunaProps {
   lista: Oportunidade[]
   /** Mensagem em uso de cada finalidade, vinda de mensagens_automaticas */
   mensagens: MensagensPorFinalidade
-  config: ClinicaConfig | null
+  /** Texto já preenchido por paciente (dadosMensagemDe), vindo da página */
+  textosPreenchidos?: Map<string, string>
   /** Abre a edição das mensagens (só para quem pode escrever) */
   onEditarMensagem?: (tipo: TipoOportunidade) => void
   /** Pode editar? Conta `leitura` só confere. */
@@ -80,7 +75,7 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
   tipo,
   lista,
   mensagens,
-  config,
+  textosPreenchidos,
   onEditarMensagem,
   podeEditar,
 }) => {
@@ -92,15 +87,12 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
   const modelo = mensagens[tipo]
   const temMensagem = !!(modelo?.texto || '').trim()
 
-  // Exemplo real: o primeiro paciente da lista. Sem paciente, um fictício.
+  // Exemplo real: o primeiro paciente da lista, já preenchido pela página.
   const exemplo = lista[0]
-  const exemploNome = exemplo?.pacienteNome || 'Maria Souza'
-  const textoExemplo = temMensagem
-    ? textoDaOportunidade(tipo, exemploNome, mensagens, config, exemplo?.dataReferencia)
-    : ''
+  const textoExemplo = (temMensagem && textosPreenchidos?.get(exemplo?.pacienteId)) || ''
 
-  const textoDe = (op: Oportunidade) =>
-    textoDaOportunidade(tipo, op.pacienteNome, mensagens, config, op.dataReferencia)
+  /** Texto enviado de verdade: preenchido com os dados reais do paciente. */
+  const textoDe = (op: Oportunidade) => textosPreenchidos?.get(op.pacienteId) || ''
 
   /** Lista "Sem telefone cadastrado": não é para contactar, é para completar o cadastro. */
   const ehListaSemTelefone = tipo === 'sem_telefone'
@@ -120,7 +112,14 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
 
   const copiarMensagem = (op: Oportunidade) => {
     const msg = textoDe(op)
-    if (!msg) return
+    if (!msg) {
+      toast({
+        title: 'Mensagem indisponível',
+        description: 'Tente de novo em instantes: os dados do paciente ainda estão carregando.',
+        variant: 'destructive',
+      })
+      return
+    }
     navigator.clipboard
       .writeText(msg)
       .then(() =>

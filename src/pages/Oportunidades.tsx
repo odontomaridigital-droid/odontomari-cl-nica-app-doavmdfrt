@@ -12,6 +12,7 @@ import {
 import {
   agruparConsultasPorPaciente,
   agruparOrcamentosPorPaciente,
+  dadosMensagemDe,
   textoOportunidadePreenchido,
   type IndiceMensagens,
 } from '@/lib/mensagensPaciente'
@@ -42,7 +43,6 @@ import { Copy, MessageCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Sheet,
   SheetContent,
@@ -128,6 +128,8 @@ export const OportunidadesPage: React.FC = () => {
   const [prontuarios, setProntuarios] = useState<Prontuario[]>([])
   const [mensagens, setMensagens] = useState<MensagemAutomatica[]>([])
   const [config, setConfig] = useState<ClinicaConfig | null>(null)
+  const [tipos, setTipos] = useState<TipoAtendimento[]>([])
+  const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [dialogAberto, setDialogAberto] = useState<boolean>(false)
   /** Lista aberta no painel sobreposto do celular (null = fechado) */
@@ -136,16 +138,22 @@ export const OportunidadesPage: React.FC = () => {
   const [painelAniversariantes, setPainelAniversariantes] = useState<boolean>(false)
 
   const carregarDados = async () => {
-    const [pacs, cons, orcs, pronts] = await Promise.all([
-      pacientesService.getAll(),
-      consultasService.getAll(),
-      orcamentosService.getAll(),
-      prontuariosService.getAll(),
+    // Carga enxuta: só os campos que as listas usam, sem expand (os nomes saem
+    // de pacientes/tipos/procedimentos já carregados aqui ao lado).
+    const [pacs, cons, orcs, pronts, tps, procs] = await Promise.all([
+      pacientesService.getAllParaOportunidades(),
+      consultasService.getAllParaOportunidades(),
+      orcamentosService.getAllParaOportunidades(),
+      prontuariosService.getAllParaOportunidades(),
+      tiposAtendimentoService.getAll(),
+      procedimentosService.getAll(),
     ])
     setPacientes(pacs)
     setConsultas(cons)
     setOrcamentos(orcs)
     setProntuarios(pronts)
+    setTipos(tps)
+    setProcedimentos(procs)
   }
 
   /** Mensagens de contato e configuração: de onde saem {clinica}, {dentista}, {telefone}. */
@@ -192,6 +200,79 @@ export const OportunidadesPage: React.FC = () => {
   /** Mensagem em uso de cada lista, lida da coleção. */
   const mensagensPorTipo = React.useMemo(() => mensagensDasOportunidades(mensagens), [mensagens])
 
+  /** Índices O(1) uma vez por tela: dados das variáveis novas sem N+1. */
+  const indiceMensagens = React.useMemo<IndiceMensagens>(() => {
+    const { passadasPorPaciente, futurasPorPaciente } = agruparConsultasPorPaciente(consultas)
+    const tiposPorId = new Map(tipos.map((t) => [t.id, t.nome]))
+    return {
+      passadasPorPaciente,
+      futurasPorPaciente,
+      orcamentosPorPaciente: agruparOrcamentosPorPaciente(orcamentos),
+      tiposPorId,
+      procedimentosPorId: new Map(procedimentos.map((p) => [p.id, p.nome])),
+      idadeDe: (p) => aniversarioDePaciente(p.data_nascimento)?.idade ?? null,
+    }
+  }, [consultas, orcamentos, tipos, procedimentos])
+
+  const pacientesPorId = React.useMemo(() => {
+    const mapa = new Map<string, Paciente>()
+    for (const p of pacientes) mapa.set(p.id, p)
+    return mapa
+  }, [pacientes])
+
+  /** Clínica/dentista/CRO/telefone: de onde saem {clinica}, {dentista}, {dentista_cro}, {telefone}. */
+  const extrasMensagem = React.useMemo(
+    () => ({
+      clinica: config?.nome_clinica,
+      dentista: config?.dentista_nome,
+      dentistaCro: config?.dentista_cro,
+      telefone: config?.telefone_clinica,
+    }),
+    [config],
+  )
+
+  /** Paciente real para a prévia do diálogo de edição (o 1º de Planejamentos em aberto). */
+  const pacienteExemplo = React.useMemo(() => {
+    for (const tipo of TIPOS_OPORTUNIDADE) {
+      const id = funis[tipo][0]?.pacienteId
+      if (id) return pacientesPorId.get(id) || null
+    }
+    return null
+  }, [funis, pacientesPorId])
+
+  /**
+   * Texto de cada oportunidade com TODAS as variáveis preenchidas — o mesmo
+   * caminho da prévia do diálogo (dadosMensagemDe), agora também no envio real
+   * (WhatsApp e copiar) e na mensagem de exemplo do cabeçalho da coluna.
+   */
+  const textosPreenchidos = React.useMemo(() => {
+    const porTipo: Record<TipoOportunidade, Map<string, string>> = {
+      planejamento_aberto: new Map(),
+      retorno_vencido: new Map(),
+      faltou: new Map(),
+      cancelou: new Map(),
+      sem_voltar_6m: new Map(),
+      sem_telefone: new Map(),
+    }
+    for (const tipo of TIPOS_OPORTUNIDADE) {
+      const modelo = mensagensPorTipo[tipo]
+      if (!modelo || !(modelo.texto || '').trim()) continue
+      for (const op of funis[tipo]) {
+        porTipo[tipo].set(
+          op.pacienteId,
+          textoOportunidadePreenchido(
+            op,
+            modelo.texto,
+            pacientesPorId,
+            indiceMensagens,
+            extrasMensagem,
+          ),
+        )
+      }
+    }
+    return porTipo
+  }, [funis, mensagensPorTipo, pacientesPorId, indiceMensagens, extrasMensagem])
+
   // Aniversariantes da semana (7 dias), mais próximos primeiro
   const aniversariantes = React.useMemo(
     () =>
@@ -208,11 +289,39 @@ export const OportunidadesPage: React.FC = () => {
     return (ativa?.texto || '').trim() || TEXTO_ANIVERSARIO_PADRAO
   }, [mensagens])
 
+  // Esqueleto: a tela fica usável na hora, as listas preenchem em seguida.
   if (loading) {
     return (
-      <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
-        <div className="w-8 h-8 border-4 border-marca-vermelho border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-        <p className="text-xs text-slate-500">Carregando oportunidades...</p>
+      <div className="space-y-6 pb-16 md:pb-8" aria-busy="true" aria-live="polite">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <div>
+            <div className="h-6 w-44 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3 w-72 mt-2 rounded bg-slate-100 animate-pulse" />
+          </div>
+          <div className="h-8 w-40 rounded bg-slate-100 animate-pulse" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="h-3 w-24 rounded bg-slate-100 animate-pulse" />
+              <div className="h-7 w-12 mt-2 rounded bg-slate-200 animate-pulse" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 items-start">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="hidden lg:block rounded-xl border border-slate-200 bg-white p-4"
+            >
+              <div className="h-3 w-32 rounded bg-slate-100 animate-pulse" />
+              {[0, 1, 2].map((j) => (
+                <div key={j} className="mt-3 h-16 rounded bg-slate-100 animate-pulse" />
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="sr-only">Carregando oportunidades...</p>
       </div>
     )
   }
@@ -330,7 +439,7 @@ export const OportunidadesPage: React.FC = () => {
               descricao={descricaoLista(tipo)}
               lista={funis[tipo]}
               mensagens={mensagensPorTipo}
-              config={config}
+              textosPreenchidos={textosPreenchidos[tipo]}
               podeEditar={!isLeitura}
               onEditarMensagem={() => setDialogAberto(true)}
             />
@@ -357,7 +466,7 @@ export const OportunidadesPage: React.FC = () => {
                   descricao={descricaoLista(tipoAberto)}
                   lista={funis[tipoAberto]}
                   mensagens={mensagensPorTipo}
-                  config={config}
+                  textosPreenchidos={textosPreenchidos[tipoAberto]}
                   podeEditar={!isLeitura}
                   onEditarMensagem={() => setDialogAberto(true)}
                 />
@@ -387,13 +496,10 @@ export const OportunidadesPage: React.FC = () => {
             <div className="flex-1 min-h-0 overflow-y-auto p-3">
               <div className="space-y-2">
                 {aniversariantes.map(({ p, aniv }) => {
-                  const msg = preencherMensagem(textoAniversarioEmUso, {
-                    pacienteNome: p.nome,
-                    clinica: config?.nome_clinica,
-                    dentista: config?.dentista_nome,
-                    telefone: config?.telefone_clinica,
-                    idade: aniv!.idade,
-                  })
+                  // Mesmo caminho da prévia: dados reais do paciente + idade que completa.
+                  const dados = dadosMensagemDe(p, indiceMensagens, extrasMensagem)
+                  dados.idade = aniv!.idade
+                  const msg = preencherMensagem(textoAniversarioEmUso, dados)
                   const podeWhatsApp = p.telefone && msg.trim() !== ''
                   return (
                     <div
@@ -479,6 +585,8 @@ export const OportunidadesPage: React.FC = () => {
         mensagens={mensagens}
         config={config}
         onSalvo={carregarMensagens}
+        pacienteExemplo={pacienteExemplo}
+        indice={indiceMensagens}
       />
     </div>
   )
