@@ -263,6 +263,24 @@ export interface DocumentoEmitido {
   }
 }
 
+/** Anexo do prontuário (RX, foto ou PDF), por paciente */
+export interface AnexoPaciente {
+  id: string
+  paciente: string
+  titulo: string
+  tipo: 'imagem' | 'pdf'
+  arquivo: string
+  data: string
+  observacao?: string
+  autor?: string
+  created?: string
+  updated?: string
+  expand?: {
+    paciente?: Paciente
+    autor?: User
+  }
+}
+
 export interface ItemOrcamento {
   procedimento: string
   valor: number

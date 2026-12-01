@@ -25,6 +25,7 @@ import {
   ContaReceber,
   MensagemAutomatica,
   EnvioMensagem,
+  AnexoPaciente,
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
 import { somenteData } from '@/lib/datas'
@@ -1581,5 +1582,66 @@ export const configuracoesService = {
         await this.saveConfig(key as keyof ClinicaConfig, value)
       }
     }
+  },
+}
+
+// =================== ANEXOS DO PRONTUÁRIO (RX / fotos / PDFs) ===================
+export const anexosService = {
+  async getByPaciente(pacienteId: string): Promise<AnexoPaciente[]> {
+    return await pb.collection('anexos').getFullList<AnexoPaciente>({
+      filter: `paciente = "${pacienteId}"`,
+      sort: '-data,-created',
+    })
+  },
+
+  async create(data: {
+    paciente: string
+    titulo: string
+    tipo: 'imagem' | 'pdf'
+    arquivo: File
+    data: string
+    observacao?: string
+    autor?: string
+  }): Promise<AnexoPaciente> {
+    const isoDate = data.data.includes('T') ? data.data : `${data.data} 00:00:00.000Z`
+    const corpo = new FormData()
+    corpo.append('paciente', data.paciente)
+    corpo.append('titulo', data.titulo)
+    corpo.append('tipo', data.tipo)
+    corpo.append('arquivo', data.arquivo)
+    corpo.append('data', isoDate)
+    if (data.observacao) corpo.append('observacao', data.observacao)
+    if (data.autor) corpo.append('autor', data.autor)
+    const criado = await pb.collection('anexos').create<AnexoPaciente>(corpo)
+    registrarLog(
+      'criou',
+      'consulta',
+      `Anexou ${data.tipo} "${data.titulo}" ao prontuário`,
+      criado.id,
+    )
+    return criado
+  },
+
+  async update(
+    id: string,
+    data: { titulo?: string; data?: string; observacao?: string },
+  ): Promise<AnexoPaciente> {
+    return await pb.collection('anexos').update<AnexoPaciente>(id, data)
+  },
+
+  async delete(id: string, info?: string): Promise<boolean> {
+    const ok = await pb.collection('anexos').delete(id)
+    registrarLog(
+      'excluiu',
+      'consulta',
+      `Excluiu anexo do prontuário${info ? ` - ${info}` : ''}`,
+      id,
+    )
+    return ok
+  },
+
+  /** URL pública (autenticada por token não é preciso: regra é por auth no PB). */
+  url(anexo: AnexoPaciente): string {
+    return pb.files.getURL(anexo as any, anexo.arquivo)
   },
 }
