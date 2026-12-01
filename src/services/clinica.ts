@@ -26,6 +26,7 @@ import {
   MensagemAutomatica,
   EnvioMensagem,
   AnexoPaciente,
+  ItemOrcamento,
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
 import { somenteData } from '@/lib/datas'
@@ -525,6 +526,66 @@ export const orcamentosService = {
       updated.id,
     )
     return updated
+  },
+
+  /**
+   * Cria (ou reusa) um Planejamento em aberto do paciente e acrescenta um item
+   * nele — caminho do "Planejar procedimento" pelo odontograma do prontuário.
+   */
+  async adicionarItemEmAberto(
+    pacienteId: string,
+    item: { dente?: string; procedimento: string; valor: number; observacao?: string },
+  ): Promise<Orcamento> {
+    // Planejamento em aberto mais recente do paciente: o item entra nele.
+    let alvo: Orcamento | undefined
+    try {
+      const existentes = await pb.collection('orcamentos').getFullList<Orcamento>({
+        filter: `paciente = "${pacienteId}" && status = "aberto"`,
+        sort: '-data,-created',
+        fields: 'id,data,status,itens,valor_total,observacoes',
+      })
+      alvo = existentes[0]
+    } catch {
+      alvo = undefined
+    }
+
+    const novoItem: ItemOrcamento = {
+      procedimento: item.procedimento,
+      valor: item.valor,
+      ...(item.dente ? { dente: item.dente } : {}),
+    }
+
+    if (alvo) {
+      const itensAtuais = (alvo.itens || []) as ItemOrcamento[]
+      const valorTotal = (alvo.valor_total || 0) + item.valor
+      const updated = await pb.collection('orcamentos').update<Orcamento>(alvo.id, {
+        itens: [...itensAtuais, novoItem],
+        valor_total: valorTotal,
+      })
+      registrarLog(
+        'editou',
+        'planejamento',
+        `Item "${item.procedimento}" planejado no dente ${item.dente || '—'} no Planejamento aberto de ${formatarDataCurta(updated.data)}`,
+        updated.id,
+      )
+      return updated
+    }
+
+    const created = await pb.collection('orcamentos').create<Orcamento>({
+      paciente: pacienteId,
+      data: new Date().toISOString(),
+      status: 'aberto',
+      itens: [novoItem],
+      valor_total: item.valor,
+      ...(item.observacao ? { observacoes: item.observacao } : {}),
+    })
+    registrarLog(
+      'criou',
+      'planejamento',
+      `Criou Planejamento aberto com item "${item.procedimento}" no dente ${item.dente || '—'}`,
+      created.id,
+    )
+    return created
   },
 
   async delete(id: string, info?: string): Promise<boolean> {
@@ -1587,61 +1648,50 @@ export const configuracoesService = {
 
 // =================== ANEXOS DO PRONTUÁRIO (RX / fotos / PDFs) ===================
 export const anexosService = {
-  async getByPaciente(pacienteId: string): Promise<AnexoPaciente[]> {
+  async listar(pacienteId: string): Promise<AnexoPaciente[]> {
     return await pb.collection('anexos').getFullList<AnexoPaciente>({
       filter: `paciente = "${pacienteId}"`,
       sort: '-data,-created',
     })
   },
 
-  async create(data: {
-    paciente: string
-    titulo: string
-    tipo: 'imagem' | 'pdf'
-    arquivo: File
-    data: string
-    observacao?: string
-    autor?: string
-  }): Promise<AnexoPaciente> {
+  async criar(
+    data: { paciente: string; titulo: string; data: string; observacao?: string; autor?: string },
+    arquivo: File,
+  ): Promise<AnexoPaciente> {
     const isoDate = data.data.includes('T') ? data.data : `${data.data} 00:00:00.000Z`
+    const tipo: 'imagem' | 'pdf' = /^image\//i.test(arquivo.type) ? 'imagem' : 'pdf'
     const corpo = new FormData()
     corpo.append('paciente', data.paciente)
     corpo.append('titulo', data.titulo)
-    corpo.append('tipo', data.tipo)
-    corpo.append('arquivo', data.arquivo)
+    corpo.append('tipo', tipo)
+    corpo.append('arquivo', arquivo)
     corpo.append('data', isoDate)
     if (data.observacao) corpo.append('observacao', data.observacao)
     if (data.autor) corpo.append('autor', data.autor)
     const criado = await pb.collection('anexos').create<AnexoPaciente>(corpo)
     registrarLog(
       'criou',
-      'consulta',
-      `Anexou ${data.tipo} "${data.titulo}" ao prontuário`,
+      'prontuario',
+      `Anexou ${tipo === 'imagem' ? 'imagem' : 'PDF'} "${data.titulo || arquivo.name}" ao prontuário`,
       criado.id,
     )
     return criado
   },
 
-  async update(
-    id: string,
-    data: { titulo?: string; data?: string; observacao?: string },
-  ): Promise<AnexoPaciente> {
-    return await pb.collection('anexos').update<AnexoPaciente>(id, data)
-  },
-
-  async delete(id: string, info?: string): Promise<boolean> {
+  async excluir(id: string, info?: string): Promise<boolean> {
     const ok = await pb.collection('anexos').delete(id)
     registrarLog(
       'excluiu',
-      'consulta',
+      'prontuario',
       `Excluiu anexo do prontuário${info ? ` - ${info}` : ''}`,
       id,
     )
     return ok
   },
 
-  /** URL pública (autenticada por token não é preciso: regra é por auth no PB). */
-  url(anexo: AnexoPaciente): string {
-    return pb.files.getURL(anexo as any, anexo.arquivo)
+  /** URL do arquivo no PocketBase (mesmo padrão da foto do paciente). */
+  urlArquivo(anexo: AnexoPaciente): string {
+    return pb.files.getURL(anexo as never, anexo.arquivo)
   },
 }

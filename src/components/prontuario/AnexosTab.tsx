@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { pb } from '@/lib/pocketbase/client'
-import { anexosService, AnexoPaciente } from '@/services/clinica'
-import { registrarLog } from '@/services/logsAuditoria'
+import { AnexoPaciente } from '@/types'
+import { anexosService } from '@/services/clinica'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
@@ -93,12 +92,6 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
     setEnviando(true)
     try {
       await anexosService.criar({ paciente: pacienteId, titulo, data, observacao }, arquivo)
-      await registrarLog({
-        acao: 'criar',
-        entidade: 'anexo_paciente',
-        entidade_id: pacienteId,
-        detalhes: `Anexo "${titulo || arquivo.name}" adicionado ao prontuário`,
-      })
       toast({ title: 'Anexo salvo' })
       resetForm()
       setDialogoAberto(false)
@@ -113,13 +106,7 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
   const excluir = async (item: AnexoPaciente) => {
     if (!confirm(`Excluir o anexo "${item.titulo}"? Esta ação não pode ser desfeita.`)) return
     try {
-      await anexosService.excluir(item.id)
-      await registrarLog({
-        acao: 'excluir',
-        entidade: 'anexo_paciente',
-        entidade_id: item.id,
-        detalhes: `Anexo "${item.titulo}" excluído do prontuário`,
-      })
+      await anexosService.excluir(item.id, item.titulo)
       setVisualizado(null)
       await carregar()
       toast({ title: 'Anexo excluído' })

@@ -112,6 +112,16 @@ export function construirHistoricoDentes(
   return porDente
 }
 
+/** Rótulo da origem do evento, para a linha do tempo do dente. */
+export function rotuloOrigem(ev: EventoDente): string {
+  return ev.origem === 'planejamento' ? 'Planejamento' : 'Registro clínico'
+}
+
+/** Rótulo do status do evento, para a linha do tempo do dente. */
+export function rotuloStatus(status: EventoDente['status']): string {
+  return status === 'pendente' ? 'Pendente' : 'Concluído'
+}
+
 /** Cor do dente dado o conjunto de eventos dele. */
 export function estadoDoDente(eventos: EventoDente[] | undefined): EstadoDente {
   if (!eventos || eventos.length === 0) return 'saudavel'

@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Loader2 } from 'lucide-react'
-import { prontuariosService, orcamentosService } from '@/services/clinica'
+import { prontuariosService, orcamentosService, procedimentosService } from '@/services/clinica'
 import { registrarLog } from '@/services/logsAuditoria'
 import { useToast } from '@/hooks/use-toast'
 import { hojeIso } from '@/lib/datas'
@@ -88,12 +88,12 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
           procedimentos: procedimento.trim(),
           anotacoes: observacao.trim(),
         } as never)
-        await registrarLog({
-          acao: 'criar',
-          entidade: 'odontograma_registro',
-          entidade_id: criado?.id || '',
-          detalhes: `Registro no dente ${dente} (${procedimento.trim()}) — ${pacienteNome}`,
-        })
+        await registrarLog(
+          'criou',
+          'prontuario',
+          `Registro no dente ${dente} (${procedimento.trim()}) — ${pacienteNome}`,
+          criado?.id || '',
+        )
         toast({ title: `Registrado no dente ${dente}` })
       } else {
         const valor = parseValorInput(valorTexto)
@@ -103,12 +103,11 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
           valor,
           observacao: observacao.trim(),
         })
-        await registrarLog({
-          acao: 'criar',
-          entidade: 'planejamento_item',
-          entidade_id: '',
-          detalhes: `Item planejado no dente ${dente} (${procedimento.trim()}) — ${pacienteNome}`,
-        })
+        await registrarLog(
+          'criou',
+          'planejamento',
+          `Item planejado no dente ${dente} (${procedimento.trim()}) — ${pacienteNome}`,
+        )
         toast({ title: `Procedimento planejado no dente ${dente}` })
       }
       onSalvo()
@@ -171,7 +170,7 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
                 id="dente-valor"
                 inputMode="decimal"
                 value={valorTexto}
-                onChange={(e) => setValorTexto(formatValorInput(e.target.value))}
+                onChange={(e) => setValorTexto(e.target.value)}
                 placeholder="0,00"
                 autoComplete="off"
               />

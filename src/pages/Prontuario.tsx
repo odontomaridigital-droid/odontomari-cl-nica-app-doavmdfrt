@@ -51,6 +51,13 @@ import { aniversarioDePaciente, textoAniversario } from '@/lib/aniversario'
 import { AnamneseTab } from '@/components/anamnese/AnamneseTab'
 import { ReceitasTab } from '@/components/receitas/ReceitasTab'
 import { OdontogramaTab } from '@/components/odontograma/OdontogramaTab'
+import { OdontogramaInterativo } from '@/components/odontograma/OdontogramaInterativo'
+import {
+  RegistrarDenteAbertura,
+  RegistrarDenteDialog,
+} from '@/components/odontograma/RegistrarDenteDialog'
+import { AnexosTab } from '@/components/prontuario/AnexosTab'
+import { construirHistoricoDentes } from '@/lib/odontogramaHistorico'
 import { DitadorProntuario } from '@/components/prontuario/DitadorProntuario'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { OdontogramaMapa } from '@/components/odontograma/OdontogramaMapa'
@@ -78,6 +85,16 @@ export const ProntuarioPage: React.FC = () => {
   >({})
   const [documentos, setDocumentos] = useState<DocumentoEmitido[]>([])
   const [loading, setLoading] = useState<boolean>(true)
+
+  // Odontograma interativo: registrar/planejar em um dente específico (só admin)
+  const [denteAbertura, setDenteAbertura] = useState<RegistrarDenteAbertura | null>(null)
+
+  /** Histórico por dente (FDI) a partir do que já existe: evoluções com dente
+      + itens de planejamento. Calculado em memória, sem consulta extra. */
+  const eventosPorDente = React.useMemo(
+    () => construirHistoricoDentes(prontuarios, orcamentos),
+    [prontuarios, orcamentos],
+  )
 
   // New Prontuário Dialog (Admin only)
   const [dialogOpen, setDialogOpen] = useState<boolean>(false)
@@ -395,6 +412,9 @@ export const ProntuarioPage: React.FC = () => {
           <TabsTrigger value="prontuario" className="text-xs sm:text-sm">
             Evolução Clínica ({prontuarios.length})
           </TabsTrigger>
+          <TabsTrigger value="odontograma" className="text-xs sm:text-sm">
+            Odontograma
+          </TabsTrigger>
           <TabsTrigger value="consultas" className="text-xs sm:text-sm">
             Histórico de Consultas ({consultas.length})
           </TabsTrigger>
@@ -409,6 +429,9 @@ export const ProntuarioPage: React.FC = () => {
           </TabsTrigger>
           <TabsTrigger value="documentos" className="text-xs sm:text-sm">
             Documentos ({documentos.length})
+          </TabsTrigger>
+          <TabsTrigger value="anexos" className="text-xs sm:text-sm">
+            Anexos
           </TabsTrigger>
         </TabsList>
 
@@ -504,6 +527,33 @@ export const ProntuarioPage: React.FC = () => {
               )}
             </div>
           )}
+        </TabsContent>
+
+        {/* Tab: Odontograma interativo — 32 dentes (FDI), toque num dente abre
+            o histórico dele em 1 toque, sem formulário no meio, também na
+            leitura. Registrar/Planejar só para admin, pelo diálogo próprio. */}
+        <TabsContent value="odontograma" className="pt-2">
+          <Card className="border-slate-200 shadow-sm bg-white">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="text-base text-slate-900">Odontograma</CardTitle>
+              <CardDescription className="text-xs">
+                Toque num dente para ver o histórico dele (procedimento, data e observação).
+                {isAdmin && ' Use "Registrar" ou "Planejar" dentro do histórico para atualizar.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 overflow-x-auto">
+              <OdontogramaInterativo
+                eventosPorDente={eventosPorDente}
+                podeEditar={isAdmin}
+                className="min-w-[640px]"
+                onRegistrar={(dente) => setDenteAbertura({ dente, modo: 'registrar' })}
+                onPlanejar={(dente) => setDenteAbertura({ dente, modo: 'planejar' })}
+                onAbrirPlanejamento={(orcamentoId) =>
+                  navigate(`/orcamentos?pacienteId=${paciente.id}&abrir=${orcamentoId}`)
+                }
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Tab 2: Histórico de Consultas */}
@@ -723,7 +773,21 @@ export const ProntuarioPage: React.FC = () => {
             onError={(title, description) => toast({ title, description, variant: 'destructive' })}
           />
         </TabsContent>
+
+        {/* Tab: Anexos — RX/fotos/PDFs. Upload e exclusão só admin; recepção vê. */}
+        <TabsContent value="anexos" className="pt-2">
+          <AnexosTab pacienteId={paciente.id} />
+        </TabsContent>
       </Tabs>
+
+      {/* Registrar / Planejar num dente do odontograma (só admin abre) */}
+      <RegistrarDenteDialog
+        abertura={denteAbertura}
+        pacienteId={paciente.id}
+        pacienteNome={paciente.nome}
+        onFechar={() => setDenteAbertura(null)}
+        onSalvo={() => loadData()}
+      />
 
       {/* Add Prontuário Dialog (Admin only) */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
