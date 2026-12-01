@@ -82,18 +82,68 @@ export const TEXTO_LEMBRETE_PADRAO =
 
 /**
  * Variáveis que o app sabe trocar. Qualquer outra coisa entre chaves aparece
- * literalmente na mensagem — daí a lista ser mostrada na tela de edição.
+ * literalmente na mensagem — daí a lista ser mostrada na tela de edição (e o
+ * botão "?" de ajuda abrir o catálogo com explicações e exemplos).
  */
-export const VARIAVEIS_MENSAGEM: { tag: string; descricao: string }[] = [
-  { tag: '{primeiro_nome}', descricao: 'Primeiro nome do paciente' },
-  { tag: '{paciente}', descricao: 'Nome completo do paciente' },
-  { tag: '{clinica}', descricao: 'Nome da clínica (Configurações)' },
-  { tag: '{mes_ano}', descricao: 'Mês e ano da última consulta, ex.: março/2025' },
-  { tag: '{idade}', descricao: 'Idade que ele está completando' },
-  { tag: '{dentista}', descricao: 'Nome da dentista' },
-  { tag: '{telefone}', descricao: 'Telefone da clínica' },
-  { tag: '{data}', descricao: 'Data da consulta (lembrete)' },
-  { tag: '{hora}', descricao: 'Hora da consulta (lembrete)' },
+export const VARIAVEIS_MENSAGEM: { tag: string; descricao: string; exemplo: string }[] = [
+  { tag: '{primeiro_nome}', descricao: 'Primeiro nome do paciente', exemplo: 'Maria' },
+  { tag: '{paciente}', descricao: 'Nome completo do paciente', exemplo: 'Maria Souza' },
+  {
+    tag: '{clinica}',
+    descricao: 'Nome da clínica (Configurações)',
+    exemplo: 'Consultório Odontomari',
+  },
+  { tag: '{mes_ano}', descricao: 'Mês e ano da última consulta', exemplo: 'março/2025' },
+  { tag: '{idade}', descricao: 'Idade que ele está completando', exemplo: '42' },
+  { tag: '{dentista}', descricao: 'Nome da dentista', exemplo: 'Dra. Marinalva Cordeiro' },
+  {
+    tag: '{dentista_cro}',
+    descricao: 'Nome da dentista + CRO, como na assinatura da receita',
+    exemplo: 'Dra. Marinalva Cordeiro · CRO-SP 12345',
+  },
+  { tag: '{telefone}', descricao: 'Telefone da clínica', exemplo: '(19) 97171-4344' },
+  { tag: '{data}', descricao: 'Data da consulta (lembrete)', exemplo: '10/03/2025' },
+  { tag: '{hora}', descricao: 'Hora da consulta (lembrete)', exemplo: '14:00' },
+  {
+    tag: '{tipo}',
+    descricao: 'Tipo do atendimento da consulta/planejamento (ex.: Limpeza)',
+    exemplo: 'Limpeza',
+  },
+  {
+    tag: '{ultimo_tratamento}',
+    descricao: 'Tipo de atendimento da última consulta realizada do paciente',
+    exemplo: 'Restauração',
+  },
+  {
+    tag: '{plano_procedimentos}',
+    descricao: 'Procedimentos do planejamento em aberto, separados por vírgula',
+    exemplo: 'Limpeza, Restauração em resina',
+  },
+  {
+    tag: '{plano_valor}',
+    descricao: 'Valor total do planejamento em aberto, formatado em reais',
+    exemplo: 'R$ 1.250,00',
+  },
+  {
+    tag: '{dias_sem_voltar}',
+    descricao: 'Número de dias desde a última consulta realizada',
+    exemplo: '193',
+  },
+  {
+    tag: '{aniversario_data}',
+    descricao: 'Data do aniversário do paciente (dia/mês)',
+    exemplo: '12/03',
+  },
+  {
+    tag: '{proximo_dia}',
+    descricao: 'Data da próxima consulta agendada do paciente (vazio se não houver)',
+    exemplo: '15/04/2025',
+  },
+  {
+    tag: '{proximo_horario}',
+    descricao: 'Hora da próxima consulta agendada do paciente (vazio se não houver)',
+    exemplo: '09:00',
+  },
 ]
 
 const MESES = [
@@ -138,6 +188,22 @@ export interface DadosMensagem {
   data?: string
   hora?: string
   tipo?: string
+  /** Tipo de atendimento da última consulta realizada ({ultimo_tratamento}) */
+  ultimoTratamento?: string
+  /** Procedimentos do planejamento em aberto, separados por vírgula */
+  planoProcedimentos?: string
+  /** Valor total do planejamento em aberto, formatado em reais */
+  planoValor?: string
+  /** Nome da dentista + CRO, o mesmo par da assinatura da receita */
+  dentistaCro?: string
+  /** Dias desde a última consulta realizada */
+  diasSemVoltar?: number | string | null
+  /** Data do aniversário do paciente (dd/mm) */
+  aniversarioData?: string
+  /** Data da próxima consulta agendada (vazio se não houver) */
+  proximoDia?: string
+  /** Hora da próxima consulta agendada */
+  proximoHorario?: string
 }
 
 /**
@@ -157,6 +223,14 @@ export function preencherMensagem(texto: string, dados: DadosMensagem = {}): str
     .replace(/\{data\}/g, dados.data || '')
     .replace(/\{hora\}/g, dados.hora || '')
     .replace(/\{tipo\}/g, dados.tipo || '')
+    .replace(/\{ultimo_tratamento\}/g, dados.ultimoTratamento || '')
+    .replace(/\{plano_procedimentos\}/g, dados.planoProcedimentos || '')
+    .replace(/\{plano_valor\}/g, dados.planoValor || '')
+    .replace(/\{dentista_cro\}/g, dados.dentistaCro || '')
+    .replace(/\{dias_sem_voltar\}/g, dados.diasSemVoltar != null ? String(dados.diasSemVoltar) : '')
+    .replace(/\{aniversario_data\}/g, dados.aniversarioData || '')
+    .replace(/\{proximo_dia\}/g, dados.proximoDia || '')
+    .replace(/\{proximo_horario\}/g, dados.proximoHorario || '')
 }
 
 /** Nome antigo do preenchimento, mantido para quem já importava assim. */
