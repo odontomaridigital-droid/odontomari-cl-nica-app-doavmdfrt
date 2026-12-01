@@ -102,6 +102,9 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
   const textoDe = (op: Oportunidade) =>
     textoDaOportunidade(tipo, op.pacienteNome, mensagens, config, op.dataReferencia)
 
+  /** Lista "Sem telefone cadastrado": não é para contactar, é para completar o cadastro. */
+  const ehListaSemTelefone = tipo === 'sem_telefone'
+
   const abrirWhatsApp = (op: Oportunidade) => {
     const msg = textoDe(op)
     if (!msg) {
@@ -223,7 +226,7 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
                 )}
               </div>
 
-              {op.telefone ? (
+              {op.telefone && !ehListaSemTelefone ? (
                 <div className="flex items-center gap-1.5">
                   <Button
                     size="sm"
@@ -251,10 +254,14 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
                   </Button>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2">
+                <a
+                  href={`/pacientes/${op.pacienteId}/prontuario`}
+                  className="flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2 hover:bg-slate-100 transition-colors"
+                  title={`Abrir cadastro de ${op.pacienteNome} para atualizar o telefone`}
+                >
                   <PhoneOff className="w-3.5 h-3.5 shrink-0" />
                   Sem telefone cadastrado — atualize no cadastro do paciente.
-                </div>
+                </a>
               )}
             </div>
           ))

@@ -235,7 +235,10 @@ export function calcularOportunidades(
   }
 
   const nomeDe = (id: string) => pacientes.find((p) => p.id === id)?.nome || ''
-  const telefoneDe = (id: string) => pacientes.find((p) => p.id === id)?.telefone || ''
+  // Trim: a lista "Sem telefone" é montada por trim(), então um telefone só de
+  // espaços entra nela — e aqui precisa sair vazio também, para a tela mostrar
+  // o aviso em vez de um botão de WhatsApp sem número.
+  const telefoneDe = (id: string) => (pacientes.find((p) => p.id === id)?.telefone || '').trim()
 
   const adicionar = (
     tipo: TipoOportunidade,
