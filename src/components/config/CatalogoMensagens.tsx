@@ -14,12 +14,9 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { Plus, MessageSquare, Pencil, Trash2, Save, CheckCircle2, Info } from 'lucide-react'
-import {
-  mensagensAutomaticasService,
-  VARIAVEIS_MENSAGEM,
-  preencherMensagem,
-} from '@/services/clinica'
+import { Plus, MessageSquare, Pencil, Trash2, Save, CheckCircle2 } from 'lucide-react'
+import { mensagensAutomaticasService, preencherMensagem } from '@/services/clinica'
+import { AjudaVariaveis } from '@/components/AjudaVariaveis'
 import { MensagemAutomatica } from '@/types'
 import { useToast } from '@/hooks/use-toast'
 
@@ -302,33 +299,11 @@ export const CatalogoMensagens: React.FC = () => {
               </div>
             </div>
 
-            {/* ---------------- Variáveis ---------------- */}
-            <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5">
-              <p className="text-[11px] font-semibold text-sky-900 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5" />
-                Variáveis disponíveis — clique para inserir no texto
-              </p>
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
-                {VARIAVEIS_MENSAGEM.map((v) => (
-                  <button
-                    key={v.tag}
-                    type="button"
-                    onClick={() => inserirVariavel(v.tag)}
-                    title={v.descricao}
-                    className="px-2 py-1 rounded-md border border-sky-300 bg-white text-[11px] font-mono text-sky-800 hover:bg-sky-100 hover:border-sky-400"
-                  >
-                    {v.tag}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[10px] text-sky-800 mt-1.5">
-                Só estas funcionam. Texto entre chaves que não esteja aqui aparece literalmente na
-                mensagem.
-              </p>
-            </div>
-
             <div>
-              <Label className="text-xs">Texto da mensagem</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs">Texto da mensagem</Label>
+                <AjudaVariaveis aoInserir={inserirVariavel} />
+              </div>
               <Textarea
                 ref={areaTexto}
                 rows={5}
@@ -352,6 +327,10 @@ export const CatalogoMensagens: React.FC = () => {
                 placeholder="Olá {primeiro_nome}! A equipe da {clinica} deseja um feliz aniversário..."
                 className="mt-1 text-xs sm:text-sm"
               />
+              <p className="text-[10px] text-slate-400 mt-1">
+                Toque no ? ao lado para ver as variáveis. Texto entre chaves que não esteja na lista
+                aparece literalmente na mensagem.
+              </p>
             </div>
 
             {/* Prévia */}

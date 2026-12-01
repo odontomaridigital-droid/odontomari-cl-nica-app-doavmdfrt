@@ -19,7 +19,7 @@ const MS_POR_DIA = 86400000
 /** Próxima consulta futura de cada paciente: data e hora já resolvidas. */
 export interface ProximaConsulta {
   data: string
-  hora: string
+  hora_inicio: string
 }
 
 /** Dados por paciente para preencher TODAS as variáveis (velhas e novas). */
@@ -156,7 +156,7 @@ export function dadosMensagemDe(
     planoProcedimentos: plano.procedimentos,
     planoValor: plano.valor,
     proximoDia: proxima ? formatarDia(proxima.data) : '',
-    proximoHorario: proxima ? proxima.hora || '' : '',
+    proximoHorario: proxima ? proxima.hora_inicio || '' : '',
     clinica: extras.clinica || '',
     dentista: extras.dentista || '',
     dentistaCro: extras.dentistaCro || '',

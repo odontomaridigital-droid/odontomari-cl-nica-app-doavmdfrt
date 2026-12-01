@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -11,8 +11,11 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { Save, Info, MessageSquare, RotateCcw } from 'lucide-react'
-import { VARIAVEIS_MENSAGEM, preencherMensagem } from '@/lib/mensagens'
+import { Save, MessageSquare, RotateCcw } from 'lucide-react'
+import { preencherMensagem } from '@/lib/mensagens'
+import { AjudaVariaveis } from '@/components/AjudaVariaveis'
+import { dadosMensagemDe, type IndiceMensagens } from '@/lib/mensagensPaciente'
+import type { Paciente } from '@/types'
 import { mensagensAutomaticasService } from '@/services/clinica'
 import type { ClinicaConfig, MensagemAutomatica } from '@/types'
 import type { TipoOportunidade } from '@/lib/oportunidades'
@@ -36,6 +39,10 @@ interface Props {
   config: ClinicaConfig | null
   /** Recarrega a lista na tela depois de salvar. */
   onSalvo: () => Promise<void> | void
+  /** Paciente real para a prévia "Como chega no celular" (opcional). */
+  pacienteExemplo?: Paciente | null
+  /** Índice O(1) com os dados por paciente (opcional; sem ele, prévia fictícia). */
+  indice?: IndiceMensagens | null
 }
 
 /**
@@ -50,11 +57,14 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
   mensagens,
   config,
   onSalvo,
+  pacienteExemplo,
+  indice,
 }) => {
   const { toast } = useToast()
   const [tipoAtual, setTipoAtual] = useState<TipoOportunidade>('planejamento_aberto')
   const [texto, setTexto] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const areaTexto = useRef<HTMLTextAreaElement | null>(null)
 
   /** O registro em uso de cada finalidade (a ativa ganha). */
   const registroDe = useMemo(() => {
@@ -73,14 +83,41 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
     setTexto(registro?.texto || '')
   }, [tipoAtual, registro?.id, registro?.texto])
 
-  const exemplo = preencherMensagem(texto, {
-    pacienteNome: 'Maria Souza',
-    clinica: config?.nome_clinica,
-    dentista: config?.dentista_nome,
-    telefone: config?.telefone_clinica,
-  })
+  const exemplo = useMemo(() => {
+    if (pacienteExemplo && indice) {
+      return preencherMensagem(
+        texto,
+        dadosMensagemDe(pacienteExemplo, indice, {
+          clinica: config?.nome_clinica,
+          dentista: config?.dentista_nome,
+          dentistaCro: config?.dentista_cro,
+          telefone: config?.telefone_clinica,
+        }),
+      )
+    }
+    return preencherMensagem(texto, {
+      pacienteNome: 'Maria Souza',
+      clinica: config?.nome_clinica,
+      dentista: config?.dentista_nome,
+      telefone: config?.telefone_clinica,
+    })
+  }, [texto, pacienteExemplo, indice, config])
 
-  const inserir = (tag: string) => setTexto((t) => `${t}${t.endsWith(' ') || !t ? '' : ' '}${tag}`)
+  /** Insere a variável na posição do cursor do campo de texto. */
+  const inserir = (tag: string) => {
+    const campo = areaTexto.current
+    const posicaoViva = campo && document.activeElement === campo ? campo.selectionStart : null
+    setTexto((t) => {
+      const posicao = posicaoViva ?? t.length
+      return `${t.slice(0, posicao)}${tag}${t.slice(posicao)}`
+    })
+    const depois = (posicaoViva ?? texto.length) + tag.length
+    requestAnimationFrame(() => {
+      if (!campo) return
+      campo.focus()
+      campo.setSelectionRange(depois, depois)
+    })
+  }
 
   const salvar = async () => {
     const limpo = texto.trim()
@@ -160,29 +197,13 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
 
           {/* Editor da finalidade escolhida */}
           <div className="space-y-3 min-w-0">
-            <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5">
-              <p className="text-[11px] font-semibold text-sky-900 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5" />
-                Variáveis — clique para inserir no fim do texto
-              </p>
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
-                {VARIAVEIS_MENSAGEM.map((v) => (
-                  <button
-                    key={v.tag}
-                    type="button"
-                    onClick={() => inserir(v.tag)}
-                    title={v.descricao}
-                    className="px-2 py-1 rounded-md border border-sky-300 bg-white text-[11px] font-mono text-sky-800 hover:bg-sky-100"
-                  >
-                    {v.tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <div>
-              <Label className="text-xs">Texto da mensagem</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs">Texto da mensagem</Label>
+                <AjudaVariaveis aoInserir={inserir} />
+              </div>
               <Textarea
+                ref={areaTexto}
                 rows={6}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
@@ -190,8 +211,8 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
                 className="mt-1 text-xs sm:text-sm"
               />
               <p className="text-[10px] text-slate-400 mt-1">
-                {texto.length} caracteres. Texto entre chaves que não esteja na lista acima aparece
-                literalmente.
+                {texto.length} caracteres. Toque no ? ao lado para ver as variáveis; texto entre
+                chaves que não esteja na lista aparece literalmente.
               </p>
             </div>
 
@@ -201,8 +222,9 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
               </p>
               <p className="text-xs text-slate-700 mt-1 whitespace-pre-wrap">{exemplo || '—'}</p>
               <p className="text-[10px] text-slate-400 mt-1">
-                Paciente fictício: Maria Souza. Nome da clínica, dentista e telefone vêm de
-                Configurações.
+                {pacienteExemplo
+                  ? 'Prévia com dados do primeiro paciente da lista (sem dado, a variável fica em branco).'
+                  : 'Paciente fictício: Maria Souza. Nome da clínica, dentista e telefone vêm de Configurações.'}
               </p>
             </div>
 

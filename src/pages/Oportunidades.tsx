@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   orcamentosService,
   pacientesService,
@@ -6,7 +6,16 @@ import {
   prontuariosService,
   mensagensAutomaticasService,
   configuracoesService,
+  tiposAtendimentoService,
 } from '@/services/clinica'
+import {
+  agruparConsultasPorPaciente,
+  agruparOrcamentosPorPaciente,
+  dadosMensagemDe,
+  type IndiceMensagens,
+} from '@/lib/mensagensPaciente'
+import { diaDeHoje } from '@/lib/oportunidades'
+import { preencherMensagem, type DadosMensagem, TEXTO_ANIVERSARIO_PADRAO } from '@/lib/mensagens'
 import {
   Paciente,
   Consulta,
@@ -25,7 +34,6 @@ import {
   TIPOS_OPORTUNIDADE,
 } from '@/lib/oportunidades'
 import { aniversarioDePaciente } from '@/lib/aniversario'
-import { preencherMensagem, TEXTO_ANIVERSARIO_PADRAO } from '@/lib/mensagens'
 import { createWhatsAppUrl } from '@/lib/formatters'
 import { Copy, MessageCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
