@@ -55,6 +55,14 @@ export const pacientesService = {
     })
   },
 
+  /** Somente os campos que as listas de Oportunidades usam: payload menor, tela mais rápida. */
+  async getAllParaOportunidades(): Promise<Paciente[]> {
+    return await pb.collection('pacientes').getFullList<Paciente>({
+      fields: 'id,nome,telefone,data_nascimento,foto',
+      sort: 'nome',
+    })
+  },
+
   async search(query: string): Promise<Paciente[]> {
     const q = query.trim()
     if (!q) return this.getAll()
@@ -200,6 +208,18 @@ export const consultasService = {
     })
   },
 
+  /**
+   * Somente os campos que o painel de Oportunidades usa — sem expand (os nomes
+   * vêm da lista de pacientes/tipos já carregada). Typed como Consulta[] para
+   * reuso direto; campos fora da lista chegam undefined.
+   */
+  async getAllParaOportunidades(): Promise<Consulta[]> {
+    return await pb.collection('consultas').getFullList<Consulta>({
+      fields: 'id,paciente,tipo_atendimento,data,hora_inicio,status',
+      sort: 'data,hora_inicio',
+    })
+  },
+
   async getByDate(dateStr: string): Promise<Consulta[]> {
     // dateStr format: YYYY-MM-DD
     const startOfDay = `${dateStr} 00:00:00.000Z`
@@ -333,6 +353,15 @@ export const prontuariosService = {
     })
   },
 
+  /** Somente o que a lista "Retornos vencidos" precisa: payload mínimo. */
+  async getAllParaOportunidades(): Promise<Prontuario[]> {
+    return await pb.collection('prontuarios').getFullList<Prontuario>({
+      fields: 'id,paciente,retorno_data,retorno_cumprido',
+      filter: 'retorno_data != ""',
+      sort: '-data',
+    })
+  },
+
   async getByPaciente(pacienteId: string): Promise<Prontuario[]> {
     return await pb.collection('prontuarios').getFullList<Prontuario>({
       filter: `paciente = "${pacienteId}"`,
@@ -398,6 +427,14 @@ export const orcamentosService = {
   async getAll(): Promise<Orcamento[]> {
     return await pb.collection('orcamentos').getFullList<Orcamento>({
       expand: 'paciente',
+      sort: '-data,-created',
+    })
+  },
+
+  /** Somente o que o painel de Oportunidades usa (sem expand — nome vem de pacientes). */
+  async getAllParaOportunidades(): Promise<Orcamento[]> {
+    return await pb.collection('orcamentos').getFullList<Orcamento>({
+      fields: 'id,paciente,data,created,status,itens,valor_total',
       sort: '-data,-created',
     })
   },

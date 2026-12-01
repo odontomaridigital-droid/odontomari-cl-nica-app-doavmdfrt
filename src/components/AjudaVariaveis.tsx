@@ -14,14 +14,14 @@ import { VARIAVEIS_MENSAGEM } from '@/lib/mensagens'
  * Botão de interrogação "?" que abre a lista completa de variáveis de mensagem
  * ({primeiro_nome}, {clinica}, {plano_valor}...) com descrição e exemplo.
  *
- * `onInserir(tag)` recebe a variável escolhida e é quem decide onde colocá-la
+ * `aoInserir(tag)` recebe a variável escolhida e é quem decide onde colocá-la
  * — nos dois editores, na posição do cursor do campo de texto.
  */
 export const AjudaVariaveis: React.FC<{
-  onInserir: (tag: string) => void
+  aoInserir: (tag: string) => void
   /** Classes extra para o botão redondo (tamanho, cor de fundo). */
   className?: string
-}> = ({ onInserir, className }) => {
+}> = ({ aoInserir, className }) => {
   const [aberto, setAberto] = useState(false)
   // De onde o diálogo veio: ao fechar, o foco volta para o botão "?".
   const botaoRef = useRef<HTMLButtonElement | null>(null)
@@ -60,7 +60,7 @@ export const AjudaVariaveis: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    onInserir(v.tag)
+                    aoInserir(v.tag)
                     setAberto(false)
                   }}
                   className="w-full text-left px-1 py-2 flex items-start gap-2.5 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-md transition-colors"

@@ -7,20 +7,22 @@ import {
   mensagensAutomaticasService,
   configuracoesService,
   tiposAtendimentoService,
+  procedimentosService,
 } from '@/services/clinica'
 import {
   agruparConsultasPorPaciente,
   agruparOrcamentosPorPaciente,
-  dadosMensagemDe,
+  textoOportunidadePreenchido,
   type IndiceMensagens,
 } from '@/lib/mensagensPaciente'
-import { diaDeHoje } from '@/lib/oportunidades'
-import { preencherMensagem, type DadosMensagem, TEXTO_ANIVERSARIO_PADRAO } from '@/lib/mensagens'
+import { preencherMensagem, TEXTO_ANIVERSARIO_PADRAO } from '@/lib/mensagens'
 import {
   Paciente,
   Consulta,
   Orcamento,
   Prontuario,
+  TipoAtendimento,
+  Procedimento,
   MensagemAutomatica,
   ClinicaConfig,
 } from '@/types'
@@ -32,6 +34,7 @@ import {
   totalOportunidades,
   mensagensDasOportunidades,
   TIPOS_OPORTUNIDADE,
+  type Oportunidade,
 } from '@/lib/oportunidades'
 import { aniversarioDePaciente } from '@/lib/aniversario'
 import { createWhatsAppUrl } from '@/lib/formatters'
@@ -39,6 +42,7 @@ import { Copy, MessageCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Sheet,
   SheetContent,

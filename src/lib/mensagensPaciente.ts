@@ -11,8 +11,8 @@
 import type { Consulta, Orcamento, Paciente } from '@/types'
 import { aniversarioDePaciente } from '@/lib/aniversario'
 import { formatCurrency } from '@/lib/formatters'
-import { diaDaConsulta, diaDeHoje } from '@/lib/oportunidades'
-import type { DadosMensagem } from '@/lib/mensagens'
+import { diaDaConsulta, diaDeHoje, type Oportunidade } from '@/lib/oportunidades'
+import { preencherMensagem, type DadosMensagem } from '@/lib/mensagens'
 
 const MS_POR_DIA = 86400000
 
@@ -185,6 +185,36 @@ export function agruparOrcamentosPorPaciente(orcamentos: Orcamento[]): Map<strin
     else mapa.set(orc.paciente, [orc])
   }
   return mapa
+}
+
+/**
+ * Mensagem pronta de UMA oportunidade, com os dados reais do paciente.
+ *
+ * É aqui que o botão WhatsApp e o copiar das listas preenchem as variáveis:
+ * {ultimo_tratamento}, {plano_procedimentos}, {plano_valor}, {dias_sem_voltar},
+ * {aniversario_data}, {proximo_dia}, {proximo_horario} saem do índice em
+ * memória (dadosMensagemDe), e {mes_ano} da data de referência da lista.
+ * Variável sem dado vira texto vazio — nunca "{plano_valor}" cru na mensagem.
+ */
+export function textoOportunidadePreenchido(
+  op: Oportunidade,
+  textoModelo: string,
+  pacientesPorId: Map<string, Paciente>,
+  porPaciente: IndiceMensagens,
+  extras: { clinica?: string; dentista?: string; dentistaCro?: string; telefone?: string },
+): string {
+  const paciente = pacientesPorId.get(op.pacienteId)
+  if (!paciente) {
+    // Paciente não veio no mapa (raríssimo): cai para nome + dados da clínica.
+    return preencherMensagem(textoModelo, {
+      pacienteNome: op.pacienteNome,
+      dataReferencia: op.dataReferencia,
+      ...extras,
+    })
+  }
+  const dados = dadosMensagemDe(paciente, porPaciente, extras)
+  dados.dataReferencia = op.dataReferencia
+  return preencherMensagem(textoModelo, dados)
 }
 
 /** Dias inteiros desde uma data ISO/AAAA-MM-DD até hoje (negativo se futura). */
