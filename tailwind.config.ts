@@ -3,6 +3,20 @@ import type { Config } from 'tailwindcss'
 import animatePlugin from 'tailwindcss-animate'
 import typographyPlugin from '@tailwindcss/typography'
 import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
+import { gerarIcones } from './scripts/gerar-icones-odontomari.mjs'
+import { gerarSW } from './scripts/gerar-sw-odontomari.mjs'
+import { VERSAO_APP } from './src/lib/versao'
+
+// PWA Odontomari no build: ícones da marca (favicon, 192/512/maskable,
+// apple-touch e favicon.ico) gerados a partir da logo oficial + sw.js
+// versionado. O vite.config é gerenciado pela plataforma, então este é o
+// gancho de build disponível.
+gerarIcones(
+  'src/assets/odontomari-logo-novo-87a22.png',
+  ['public/icons', 'dev-dist/icons', 'dist/icons'],
+  'public/favicon.ico',
+)
+gerarSW(VERSAO_APP.replace(/^v/, ''), ['public/sw.js', 'dev-dist/sw.js', 'dist/sw.js'])
 
 export default {
   darkMode: ['class'],
