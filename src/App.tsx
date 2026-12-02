@@ -22,6 +22,9 @@ import { ImportacaoPage } from './pages/Importacao'
 import { EsterilizacaoPage } from './pages/Esterilizacao'
 import { RecibosPage } from './pages/Recibos'
 import { FinanceiroReceberPage } from './pages/FinanceiroReceber'
+import { FinanceiroPagarPage } from './pages/FinanceiroPagar'
+import { FinanceiroFluxoPage } from './pages/FinanceiroFluxo'
+import { FinanceiroDashboardPage } from './pages/FinanceiroDashboard'
 import { MinhaContaPage } from './pages/MinhaConta'
 import { ResetPasswordPage } from './pages/ResetPassword'
 import NotFound from './pages/NotFound'
@@ -55,7 +58,10 @@ const App = () => (
             <Route path="/pacientes/:id/prontuario" element={<ProntuarioPage />} />
             <Route path="/pacientes/:id/odontograma" element={<OdontogramaPage />} />
             <Route path="/orcamentos" element={<OrcamentosPage />} />
+            <Route path="/financeiro" element={<FinanceiroDashboardPage />} />
             <Route path="/financeiro/receber" element={<FinanceiroReceberPage />} />
+            <Route path="/financeiro/pagar" element={<FinanceiroPagarPage />} />
+            <Route path="/financeiro/fluxo" element={<FinanceiroFluxoPage />} />
             <Route path="/lembretes" element={<LembretesPage />} />
             <Route path="/oportunidades" element={<OportunidadesPage />} />
             <Route path="/marketing" element={<MarketingPage />} />

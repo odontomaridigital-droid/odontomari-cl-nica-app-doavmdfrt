@@ -78,7 +78,7 @@ export default function Layout() {
     },
     {
       title: 'Financeiro',
-      href: '/financeiro/receber',
+      href: '/financeiro',
       icon: Wallet,
       role: 'all',
     },
