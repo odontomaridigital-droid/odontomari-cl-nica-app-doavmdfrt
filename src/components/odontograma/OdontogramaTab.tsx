@@ -76,7 +76,6 @@ export const OdontogramaTab: React.FC<OdontogramaTabProps> = ({
 
   const abrirDente = (dente: number) => {
     if (!isAdmin) {
->>>>>>>
       onAviso(
         'Acesso Restrito',
         'Apenas o dentista / administrador pode registrar o odontograma. A recepção tem acesso somente de leitura.',

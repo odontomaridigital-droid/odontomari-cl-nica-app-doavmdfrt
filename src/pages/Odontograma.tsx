@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
+import { IconeDente } from '@/components/odontograma/IconeDente'
 import { OdontogramaInterativo } from '@/components/odontograma/OdontogramaInterativo'
 import { construirHistoricoDentes } from '@/lib/odontogramaHistorico'
 import { prontuariosService, orcamentosService } from '@/services/clinica'
@@ -90,7 +91,10 @@ export const OdontogramaPage: React.FC = () => {
         </Button>
         <PacienteAvatar paciente={paciente} className="w-10 h-10" textClassName="text-sm" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900">Odontograma</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+            <IconeDente className="w-5 h-5 sm:w-6 sm:h-6 text-marca-vermelho shrink-0" />
+            Odontograma
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500 truncate">{paciente.nome}</p>
         </div>
       </div>
