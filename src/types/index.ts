@@ -562,6 +562,13 @@ export const ROTULO_MEIO_PAGAMENTO: Record<MeioPagamento, string> = {
   boleto: 'Boleto',
 }
 
+/** Usuário expandido (nome para auditoria: quem lançou / quem deu a baixa) */
+export interface UsuarioExpandido {
+  id: string
+  name?: string
+  email?: string
+}
+
 /** Área de recebimento do contas a receber (Cirurgia, Prótese, Endodontia...) */
 export interface AreaReceita {
   id: string
@@ -585,10 +592,13 @@ export interface ParcelaFinanceira {
   status: 'aberta' | 'paga'
   data_pagamento?: string
   meio_pagamento?: MeioPagamento
+  /** Quem deu a baixa (auditoria — migração 0055) */
+  pago_por?: string
   created?: string
   updated?: string
   expand?: {
     receita?: ReceitaFinanceira
+    pago_por?: UsuarioExpandido
   }
 }
 
@@ -607,12 +617,15 @@ export interface ReceitaFinanceira {
   num_parcelas?: number
   meio_pagamento?: MeioPagamento
   observacoes?: string
+  /** Quem lançou o recebimento (auditoria — migração 0055) */
+  lancado_por?: string
   created?: string
   updated?: string
   expand?: {
     paciente?: Paciente
     orcamento?: Orcamento
     area?: AreaReceita
+    lancado_por?: UsuarioExpandido
   }
 }
 
@@ -639,10 +652,14 @@ export interface Despesa {
   recorrente_mensal?: boolean
   fornecedor?: string
   num_parcelas?: number
+  lancado_por?: string
+  pago_por?: string
   created?: string
   updated?: string
   expand?: {
     categoria?: CategoriaDespesa
+    lancado_por?: UsuarioExpandido
+    pago_por?: UsuarioExpandido
   }
 }
 
@@ -661,5 +678,6 @@ export interface ParcelaDespesa {
   updated?: string
   expand?: {
     despesa?: Despesa
+    pago_por?: UsuarioExpandido
   }
 }

@@ -11,6 +11,9 @@ import {
 import { addDays, hojeIso, somenteData } from '@/lib/datas'
 import { registrarLog } from '@/services/logsAuditoria'
 
+/** Id do usuário logado, para os campos de auditoria (quem lançou / quem deu a baixa). */
+const usuarioAtualId = (): string => pb.authStore.record?.id || ''
+
 // =================== FINANCEIRO ===================
 // Contas a Receber (recebimentos com parcelas), Contas a Pagar (despesas) e
 // seus cadastros (áreas de recebimento, categorias de despesa). O status do
@@ -115,7 +118,7 @@ export const receitasService = {
   async getByPaciente(pacienteId: string): Promise<ReceitaFinanceira[]> {
     return await pb.collection('financeiro_receitas').getFullList<ReceitaFinanceira>({
       filter: `paciente = "${pacienteId}"`,
-      expand: 'paciente,area,orcamento',
+      expand: 'paciente,area,orcamento,lancado_por',
       sort: '-created',
     })
   },
@@ -143,6 +146,7 @@ export const receitasService = {
       num_parcelas: numParcelas,
       meio_pagamento: dados.meio_pagamento,
       observacoes: dados.observacoes || '',
+      lancado_por: usuarioAtualId(),
     })
     registrarLog(
       'criou',
@@ -190,7 +194,7 @@ export const parcelasService = {
 
   async getAll(): Promise<ParcelaFinanceira[]> {
     return await pb.collection('financeiro_parcelas').getFullList<ParcelaFinanceira>({
-      expand: 'receita,receita.paciente,receita.area,receita.orcamento',
+      expand: 'receita,receita.paciente,receita.area,receita.orcamento,pago_por',
       sort: 'vencimento,-created',
     })
   },
@@ -209,6 +213,7 @@ export const parcelasService = {
       status: 'paga',
       meio_pagamento: meio,
       data_pagamento: dataPagamento.includes('T') ? dataPagamento : dataPagamentoDe(dataPagamento),
+      pago_por: usuarioAtualId(),
     })
     registrarLog(
       'editou',
@@ -245,7 +250,7 @@ export const parcelasService = {
 export const parcelasDespesaService = {
   async getAll(): Promise<ParcelaDespesa[]> {
     return await pb.collection('financeiro_parcelas_despesa').getFullList<ParcelaDespesa>({
-      expand: 'despesa,despesa.categoria',
+      expand: 'despesa,despesa.categoria,despesa.lancado_por,pago_por',
       sort: 'vencimento,-created',
     })
   },
@@ -336,7 +341,7 @@ export const categoriasDespesaService = {
 export const despesasService = {
   async getAll(): Promise<Despesa[]> {
     return await pb.collection('financeiro_despesas').getFullList<Despesa>({
-      expand: 'categoria',
+      expand: 'categoria,lancado_por,pago_por',
       sort: 'vencimento,-created',
     })
   },
@@ -362,6 +367,7 @@ export const despesasService = {
       meio_pagamento: data.meio_pagamento || '',
       num_parcelas: numParcelas,
       recorrente_mensal: data.recorrente_mensal ?? false,
+      lancado_por: usuarioAtualId(),
     })
     registrarLog(
       'criou',
@@ -407,6 +413,7 @@ export const despesasService = {
       status: 'paga',
       meio_pagamento: meio,
       data_pagamento: dataPagamento.includes('T') ? dataPagamento : dataPagamentoDe(dataPagamento),
+      pago_por: usuarioAtualId(),
     })
     registrarLog(
       'editou',

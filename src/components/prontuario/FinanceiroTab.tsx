@@ -7,10 +7,13 @@ import { useToast } from '@/hooks/use-toast'
 import { NovaReceitaDialog } from '@/components/financeiro/NovaReceitaDialog'
 import { DialogBaixa } from '@/components/financeiro/DialogBaixa'
 import { areasReceitaService, parcelasService, receitasService } from '@/services/financeiro'
-import { AreaReceita, ParcelaFinanceira } from '@/types'
+import { AreaReceita, ParcelaFinanceira, ReceitaFinanceira, ROTULO_MEIO_PAGAMENTO } from '@/types'
 import { BadgeStatusParcela, BadgeMeioPagamento, corAreaClasse } from '@/lib/financeiroRotulos'
+import { origemDoRecebimento, rotuloParcelaComOrigem } from '@/lib/financeiroOrigem'
 import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { hojeIso } from '@/lib/datas'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Wallet, Plus, Undo2, Loader2 } from 'lucide-react'
@@ -26,9 +29,24 @@ interface Props {
 
 interface LinhaRecebimento {
   parcela: ParcelaFinanceira
+  rec: ReceitaFinanceira | undefined
   descricao: string
   area: AreaReceita | undefined
 }
+
+/** Uma linha "rótulo: valor" dos detalhes do pagamento. */
+const Detalhe: React.FC<{ rotulo: string; valor: string; forte?: boolean }> = ({
+  rotulo,
+  valor,
+  forte,
+}) => (
+  <div className="min-w-0">
+    <dt className="text-[10px] uppercase tracking-wide text-slate-400">{rotulo}</dt>
+    <dd className={cn('text-xs truncate', forte ? 'font-medium text-slate-800' : 'text-slate-600')}>
+      {valor}
+    </dd>
+  </div>
+)
 
 export const ProntuarioFinanceiroTab: React.FC<Props> = ({
   pacienteId,
@@ -37,6 +55,7 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
   onLancou,
 }) => {
   const { toast } = useToast()
+  const navigate = useNavigate()
   const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [areas, setAreas] = useState<AreaReceita[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -72,13 +91,12 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
 
   const linhas: LinhaRecebimento[] = useMemo(() => {
     const areaPorId = new Map(areas.map((a) => [a.id, a]))
-    const recPorId = new Map<string, string>()
-    void recPorId
     return parcelas
       .map((p) => {
         const rec = p.expand?.receita
         return {
           parcela: p,
+          rec,
           descricao: rec?.descricao || 'Recebimento',
           area: rec?.area ? areaPorId.get(rec.area) : undefined,
         }
@@ -193,63 +211,126 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
         {linhas.map((l) => {
           const atrasada =
             l.parcela.status === 'aberta' && (l.parcela.vencimento || '').slice(0, 10) < hoje
+          const origem = origemDoRecebimento(l.rec, l.area?.nome)
+          const rotuloTitulo = rotuloParcelaComOrigem(
+            { numero: l.parcela.numero, total: l.parcela.total_parcelas },
+            origem,
+          )
+          const abrePlanejamento = origem.doPlanejamento && !!l.rec?.orcamento
+          const nomeLancou = l.rec?.expand?.lancado_por?.name || '—'
+          const nomeBaixa = l.parcela.expand?.pago_por?.name || '—'
           return (
             <Card key={l.parcela.id} className="border-slate-200 bg-white shadow-sm">
-              <CardContent className="p-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  {l.area && (
-                    <span
-                      className={cn('w-3 h-3 rounded-full shrink-0', corAreaClasse(l.area.cor))}
-                      aria-hidden
-                      title={l.area.nome}
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 truncate">{l.descricao}</p>
-                    <p className="text-xs text-slate-500">
-                      Parcela {l.parcela.numero}/{l.parcela.total_parcelas} — venc.{' '}
-                      {formatDateBr(l.parcela.vencimento)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-slate-900">
-                      {formatCurrency(l.parcela.valor || 0)}
-                    </p>
-                    <div className="flex items-center gap-1.5 justify-end mt-0.5">
-                      {atrasada ? (
-                        <BadgeStatusParcela status="atrasada" />
+              <CardContent className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    {l.area && (
+                      <span
+                        className={cn(
+                          'w-3 h-3 rounded-full shrink-0 mt-1',
+                          corAreaClasse(l.area.cor),
+                        )}
+                        aria-hidden
+                        title={l.area.nome}
+                      />
+                    )}
+                    <div className="min-w-0">
+                      {/* Título com a origem: procedimentos do planejamento ou "avulso — área".
+                          Com planejamento, tocar abre o planejamento completo. */}
+                      {abrePlanejamento ? (
+                        <button
+                          type="button"
+                          className="group flex items-start gap-0.5 text-left min-w-0 focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
+                          onClick={() =>
+                            navigate(
+                              `/orcamentos?pacienteId=${pacienteId}&abrir=${l.rec?.orcamento}`,
+                            )
+                          }
+                        >
+                          <span className="text-sm font-medium text-slate-900 group-hover:text-marca-vermelho group-hover:underline break-words">
+                            {rotuloTitulo}
+                          </span>
+                          <ChevronRight
+                            className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400 group-hover:text-marca-vermelho"
+                            aria-hidden
+                          />
+                          <span className="sr-only"> (abre o planejamento completo)</span>
+                        </button>
                       ) : (
-                        <BadgeStatusParcela status={l.parcela.status} />
+                        <p className="text-sm font-medium text-slate-900 break-words">
+                          {rotuloTitulo}
+                        </p>
                       )}
-                      {l.parcela.status === 'paga' && l.parcela.meio_pagamento && (
-                        <BadgeMeioPagamento meio={l.parcela.meio_pagamento} />
-                      )}
+                      {/* "O quê": descrição lançada no recebimento */}
+                      <p className="text-xs text-slate-500 mt-0.5">{l.descricao}</p>
                     </div>
                   </div>
-                  {isAdmin && l.parcela.status === 'aberta' && (
-                    <Button
-                      size="sm"
-                      className="bg-green-600 hover:bg-green-700 text-white text-xs h-8"
-                      onClick={() => setBaixa(l)}
-                    >
-                      Dar baixa
-                    </Button>
-                  )}
-                  {isAdmin && l.parcela.status === 'paga' && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-slate-400 hover:text-slate-700"
-                      aria-label={`Reabrir parcela ${l.parcela.numero} de ${pacienteNome}`}
-                      disabled={estornando === l.parcela.id}
-                      onClick={() => estornar(l)}
-                    >
-                      <Undo2 className="w-4 h-4" />
-                    </Button>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {formatCurrency(l.parcela.valor || 0)}
+                      </p>
+                      <div className="flex items-center gap-1.5 justify-end mt-0.5">
+                        {atrasada ? (
+                          <BadgeStatusParcela status="atrasada" />
+                        ) : (
+                          <BadgeStatusParcela status={l.parcela.status} />
+                        )}
+                        {l.parcela.status === 'paga' && l.parcela.meio_pagamento && (
+                          <BadgeMeioPagamento meio={l.parcela.meio_pagamento} />
+                        )}
+                      </div>
+                    </div>
+                    {isAdmin && l.parcela.status === 'aberta' && (
+                      <Button
+                        size="sm"
+                        className="bg-green-600 hover:bg-green-700 text-white text-xs h-8"
+                        onClick={() => setBaixa(l)}
+                      >
+                        Dar baixa
+                      </Button>
+                    )}
+                    {isAdmin && l.parcela.status === 'paga' && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-slate-400 hover:text-slate-700"
+                        aria-label={`Reabrir parcela ${l.parcela.numero} de ${pacienteNome}`}
+                        disabled={estornando === l.parcela.id}
+                        onClick={() => estornar(l)}
+                      >
+                        <Undo2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
+
+                {/* Detalhes do pagamento: quando, meio e quem (auditoria) */}
+                <dl className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-slate-100 pt-2.5">
+                  <Detalhe rotulo="Vencimento" valor={formatDateBr(l.parcela.vencimento)} forte />
+                  <Detalhe
+                    rotulo="Pagamento"
+                    valor={
+                      l.parcela.status === 'paga' && l.parcela.data_pagamento
+                        ? formatDateBr(l.parcela.data_pagamento)
+                        : '—'
+                    }
+                    forte={l.parcela.status === 'paga'}
+                  />
+                  <Detalhe
+                    rotulo="Meio"
+                    valor={
+                      l.parcela.meio_pagamento
+                        ? ROTULO_MEIO_PAGAMENTO[l.parcela.meio_pagamento]
+                        : '—'
+                    }
+                  />
+                  <Detalhe rotulo="Lançado por" valor={nomeLancou} />
+                  <Detalhe
+                    rotulo="Baixa por"
+                    valor={l.parcela.status === 'paga' ? nomeBaixa : '—'}
+                  />
+                </dl>
               </CardContent>
             </Card>
           )
