@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { pacientesService } from '@/services/clinica'
+import { NovaReceitaDialog } from '@/components/financeiro/NovaReceitaDialog'
 import {
   MEIOS_PAGAMENTO,
   areasReceitaService,
@@ -87,8 +88,7 @@ export function FinanceiroReceberPage() {
         return {
           ...p,
           descricao_receita: rec?.descricao,
-          nome_paciente:
-            rec?.expand?.paciente?.nome_completo || rec?.expand?.paciente?.nome || 'Sem paciente',
+          nome_paciente: rec?.expand?.paciente?.nome || 'Sem paciente',
           nome_area: rec?.expand?.area?.nome || '',
           paciente_id: rec?.paciente,
           valor_total_receita: rec?.valor_total,

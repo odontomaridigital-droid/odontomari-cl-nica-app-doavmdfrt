@@ -243,13 +243,11 @@ export const categoriasDespesaService = {
   },
 
   async create(data: { nome: string; ativa?: boolean; ordem?: number }): Promise<CategoriaDespesa> {
-    const created = await pb
-      .collection('financeiro_categorias_despesa')
-      .create<CategoriaDespesa>({
-        nome: data.nome.trim(),
-        ativa: data.ativa ?? true,
-        ordem: data.ordem ?? 99,
-      })
+    const created = await pb.collection('financeiro_categorias_despesa').create<CategoriaDespesa>({
+      nome: data.nome.trim(),
+      ativa: data.ativa ?? true,
+      ordem: data.ordem ?? 99,
+    })
     registrarLog('criou', 'financeiro', `Criou categoria de despesa "${created.nome}"`, created.id)
     return created
   },

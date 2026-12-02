@@ -21,6 +21,7 @@ import { LogsPage } from './pages/Logs'
 import { ImportacaoPage } from './pages/Importacao'
 import { EsterilizacaoPage } from './pages/Esterilizacao'
 import { RecibosPage } from './pages/Recibos'
+import { FinanceiroReceberPage } from './pages/FinanceiroReceber'
 import { MinhaContaPage } from './pages/MinhaConta'
 import { ResetPasswordPage } from './pages/ResetPassword'
 import NotFound from './pages/NotFound'
@@ -54,6 +55,7 @@ const App = () => (
             <Route path="/pacientes/:id/prontuario" element={<ProntuarioPage />} />
             <Route path="/pacientes/:id/odontograma" element={<OdontogramaPage />} />
             <Route path="/orcamentos" element={<OrcamentosPage />} />
+            <Route path="/financeiro/receber" element={<FinanceiroReceberPage />} />
             <Route path="/lembretes" element={<LembretesPage />} />
             <Route path="/oportunidades" element={<OportunidadesPage />} />
             <Route path="/marketing" element={<MarketingPage />} />
