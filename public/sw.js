@@ -1,14 +1,20 @@
-/* Service worker do Odontomari — GERADO no build (scripts/gerar-sw-odontomari.mjs), não editar à mão. v0.0.180 */
-const CACHE_APP = 'odontomari-app-v0.0.180'
+/* Service worker do Odontomari — GERADO por scripts/gerar-sw-odontomari.mjs, não editar à mão. */
+const CACHE_APP = 'odontomari-app'
 const OFFLINE_URL = '/offline.html'
-const ROTAS_REDE_PRIMEIRO = [/^\/$, /^\/index\.html$/, /^\/manifest\.json$/, /^\/assets\//, /^\/icons\//]
-const ROTAS_CACHE_PRIMEIRO = [/^\/offline\.html$/, /^\/fonts\//]
+const ROTAS_REDE_PRIMEIRO = ['/', '/index.html', '/manifest.json', '/assets/', '/icons/']
+const ROTAS_CACHE_PRIMEIRO = ['/offline.html', '/fonts/']
 
-function ehRotaApp(url) {
-  if (url.origin !== self.location.origin) return false
+function comecaCom(caminho, prefixo) {
+  return caminho === prefixo || caminho.startsWith(prefixo)
+}
+
+function estrategia(url) {
+  if (url.origin !== self.location.origin) return null
   const caminho = url.pathname
-  if (caminho === '/sw.js') return false
-  return ROTAS_REDE_PRIMEIRO.some((re) => re.test(caminho)) || ROTAS_CACHE_PRIMEIRO.some((re) => re.test(caminho))
+  if (caminho === '/sw.js') return null
+  if (ROTAS_CACHE_PRIMEIRO.some((p) => comecaCom(caminho, p))) return 'cache'
+  if (ROTAS_REDE_PRIMEIRO.some((p) => comecaCom(caminho, p))) return 'rede'
+  return null
 }
 
 self.addEventListener('install', (event) => {
@@ -17,7 +23,7 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE_APP)
       await cache.add(new Request(OFFLINE_URL, { cache: 'reload' })).catch(() => {})
       await self.skipWaiting()
-    })()
+    })(),
   )
 })
 
@@ -27,7 +33,7 @@ self.addEventListener('activate', (event) => {
       const chaves = await caches.keys()
       await Promise.all(chaves.filter((k) => k !== CACHE_APP).map((k) => caches.delete(k)))
       await self.clients.claim()
-    })()
+    })(),
   )
 })
 
@@ -39,10 +45,11 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (!ehRotaApp(url)) return
+  const modo = estrategia(url)
+  if (!modo) return
 
   // Cache-first (offline.html e fontes): responde do cache; rede como fallback.
-  if (ROTAS_CACHE_PRIMEIRO.some((re) => re.test(url.pathname))) {
+  if (modo === 'cache') {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_APP)
@@ -55,7 +62,7 @@ self.addEventListener('fetch', (event) => {
         } catch {
           throw new Error('offline e sem cache para ' + url.pathname)
         }
-      })()
+      })(),
     )
     return
   }
@@ -78,6 +85,6 @@ self.addEventListener('fetch', (event) => {
         }
         throw new Error('offline e sem cache para ' + url.pathname)
       }
-    })()
+    })(),
   )
 })

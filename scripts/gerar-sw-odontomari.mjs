@@ -1,38 +1,48 @@
-/* Gera o service worker do PWA Odontomari, versionado pela versão do
-   package.json — publicar versão nova muda a chave do cache e o SW novo
-   assume com skipWaiting + clients.claim, sem Ctrl+Shift+R (contrato do
-   src/lib/pwa.ts, que registra /sw.js e envia PULAR_ESPERA).
+/* Gera o service worker do PWA Odontomari — public/sw.js (o Vite copia
+   public/ para o dist no build, então o arquivo commitado já vai publicado).
 
-   Regras do SW:
-   - network-first para navegações, manifest.json, /assets/ e /icons/;
+   Por que ESTÁTICO e SEM build hook: as rodadas anteriores geravam este
+   arquivo dentro do carregador do Tailwind (tailwind.config.ts), o que era
+   frágil (jiti falhando quebrava o build inteiro) e uma vez produziu um
+   sw.js com escapes de regex corrompidos (QA: "Invalid Unicode escape
+   sequence"). Decisão atual: o sw.js é commitado e roda standalone via
+     node scripts/gerar-sw-odontomari.mjs
+   A versão do app NÃO entra no cache: o SW é network-first para navegação
+   e /assets/ — o conteúdo sempre vem da rede quando há conexão, então não
+   existe "versão velha servida", e o cache é só o fallback offline (e é
+   regravado a cada resposta OK, logo nunca fica velho).
+
+   Regras do SW (sem regex — prefixos de caminho, à prova de escaping):
+   - network-first para /, /index.html, /manifest.json, /assets/ e /icons/;
    - cache-first para /fonts/ (se existir) e para o offline.html;
-   - tudo que não é do app (API do PocketBase, goskip.dev) não é interceptado.
-   Chamado pelo tailwind.config.ts no build (o vite.config é gerenciado pela
-   plataforma), gravando em public/, dev-dist/ e dist/. */
+   - tudo que não é do app (API do PocketBase etc.) não é interceptado;
+   - skipWaiting + clients.claim: publicado o SW novo, ele assume na hora
+     (contrato do src/lib/pwa.ts, que registra /sw.js e envia PULAR_ESPERA). */
 import fs from 'fs'
 import path from 'path'
+import { fileURLToPath } from 'url'
 
-const ROTAS_REDE_PRIMEIRO = [
-  '/^\\/$',
-  '/^\\/index\\.html$/',
-  '/^\\/manifest\\.json$/',
-  '/^\\/assets\\//',
-  '/^\\/icons\\//',
-]
-const ROTAS_CACHE_PRIMEIRO = ['/^\\/offline\\.html$/', '/^\\/fonts\\//']
+const ROTAS_REDE_PRIMEIRO = ['/', '/index.html', '/manifest.json', '/assets/', '/icons/']
+const ROTAS_CACHE_PRIMEIRO = ['/offline.html', '/fonts/']
 
-function codigoSw(versao) {
-  return `/* Service worker do Odontomari — GERADO no build (scripts/gerar-sw-odontomari.mjs), não editar à mão. v${versao} */
-const CACHE_APP = 'odontomari-app-v${versao}'
+function codigoSw() {
+  return `/* Service worker do Odontomari — GERADO por scripts/gerar-sw-odontomari.mjs, não editar à mão. */
+const CACHE_APP = 'odontomari-app'
 const OFFLINE_URL = '/offline.html'
-const ROTAS_REDE_PRIMEIRO = [${ROTAS_REDE_PRIMEIRO.join(', ')}]
-const ROTAS_CACHE_PRIMEIRO = [${ROTAS_CACHE_PRIMEIRO.join(', ')}]
+const ROTAS_REDE_PRIMEIRO = ${JSON.stringify(ROTAS_REDE_PRIMEIRO)}
+const ROTAS_CACHE_PRIMEIRO = ${JSON.stringify(ROTAS_CACHE_PRIMEIRO)}
 
-function ehRotaApp(url) {
-  if (url.origin !== self.location.origin) return false
+function comecaCom(caminho, prefixo) {
+  return caminho === prefixo || caminho.startsWith(prefixo)
+}
+
+function estrategia(url) {
+  if (url.origin !== self.location.origin) return null
   const caminho = url.pathname
-  if (caminho === '/sw.js') return false
-  return ROTAS_REDE_PRIMEIRO.some((re) => re.test(caminho)) || ROTAS_CACHE_PRIMEIRO.some((re) => re.test(caminho))
+  if (caminho === '/sw.js') return null
+  if (ROTAS_CACHE_PRIMEIRO.some((p) => comecaCom(caminho, p))) return 'cache'
+  if (ROTAS_REDE_PRIMEIRO.some((p) => comecaCom(caminho, p))) return 'rede'
+  return null
 }
 
 self.addEventListener('install', (event) => {
@@ -63,10 +73,11 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (!ehRotaApp(url)) return
+  const modo = estrategia(url)
+  if (!modo) return
 
   // Cache-first (offline.html e fontes): responde do cache; rede como fallback.
-  if (ROTAS_CACHE_PRIMEIRO.some((re) => re.test(url.pathname))) {
+  if (modo === 'cache') {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_APP)
@@ -110,14 +121,18 @@ self.addEventListener('fetch', (event) => {
 
 /**
  * Grava o sw.js nos diretórios indicados.
- * @param versao   versão do package.json (chave do cache)
- * @param destinos caminhos completos dos sw.js a gravar (public/, dev-dist/, dist/)
+ * @param destinos caminhos completos dos sw.js a gravar (por padrão só public/)
  */
-export function gerarSW(versao, destinos) {
-  const codigo = codigoSw(versao)
+export function gerarSW(destinos = ['public/sw.js']) {
+  const codigo = codigoSw()
   for (const destino of destinos) {
     fs.mkdirSync(path.dirname(destino), { recursive: true })
     fs.writeFileSync(destino, codigo)
   }
-  console.log(`odontomari-pwa: sw.js gerado (cache odontomari-app-v${versao})`)
+  console.log('odontomari-pwa: sw.js gravado (cache "odontomari-app", sem versão)')
 }
+
+// CLI: node scripts/gerar-sw-odontomari.mjs
+const esteArquivo = fileURLToPath(import.meta.url)
+const chamadoDireto = process.argv[1] && path.resolve(process.argv[1]) === esteArquivo
+if (chamadoDireto) gerarSW()
