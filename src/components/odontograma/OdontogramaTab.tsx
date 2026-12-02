@@ -12,7 +12,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { ClipboardList, Trash2, Save, Stethoscope } from 'lucide-react'
+import { ClipboardList, Trash2, Save } from 'lucide-react'
+import { IconeDente } from '@/components/odontograma/IconeDente'
 import { OdontogramaMapa } from '@/components/odontograma/OdontogramaMapa'
 import {
   CONDICOES,
@@ -75,6 +76,7 @@ export const OdontogramaTab: React.FC<OdontogramaTabProps> = ({
 
   const abrirDente = (dente: number) => {
     if (!isAdmin) {
+>>>>>>>
       onAviso(
         'Acesso Restrito',
         'Apenas o dentista / administrador pode registrar o odontograma. A recepção tem acesso somente de leitura.',
@@ -156,7 +158,7 @@ export const OdontogramaTab: React.FC<OdontogramaTabProps> = ({
       <Card className="border-slate-200 shadow-sm bg-white">
         <CardHeader className="p-4 pb-2 border-b border-slate-100">
           <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <Stethoscope className="w-4 h-4 text-marca-vermelho" />
+            <IconeDente className="w-4 h-4 text-marca-vermelho" />
             Odontograma — {pacienteNome}
           </CardTitle>
           {titulo && (
@@ -248,7 +250,7 @@ export const OdontogramaTab: React.FC<OdontogramaTabProps> = ({
 
       {alterados.length === 0 && (
         <Card className="border-dashed border-2 border-slate-200 shadow-none text-center p-6 bg-white">
-          <Stethoscope className="w-8 h-8 text-slate-300 mx-auto mb-1.5" />
+          <IconeDente className="w-8 h-8 text-slate-300 mx-auto mb-1.5" />
           <p className="text-xs text-slate-500">
             {somenteLeitura
               ? 'Nenhum dente registrado neste planejamento. O odontograma é opcional.'
@@ -262,7 +264,7 @@ export const OdontogramaTab: React.FC<OdontogramaTabProps> = ({
         <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col p-0 gap-0">
           <DialogHeader className="p-4 pb-3 border-b border-slate-100">
             <DialogTitle className="flex items-center gap-2 text-base">
-              <Stethoscope className="w-5 h-5 text-marca-vermelho" />
+              <IconeDente className="w-5 h-5 text-marca-vermelho" />
               Dente {denteSelecionado} — {denteSelecionado ? nomeDente(denteSelecionado) : ''}
             </DialogTitle>
             <DialogDescription className="text-xs">
