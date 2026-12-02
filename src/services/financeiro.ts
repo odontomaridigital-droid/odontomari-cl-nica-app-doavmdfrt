@@ -4,6 +4,7 @@ import {
   CategoriaDespesa,
   Despesa,
   MeioPagamento,
+  ParcelaDespesa,
   ParcelaFinanceira,
   ReceitaFinanceira,
 } from '@/types'
@@ -11,10 +12,11 @@ import { addDays, hojeIso, somenteData } from '@/lib/datas'
 import { registrarLog } from '@/services/logsAuditoria'
 
 // =================== FINANCEIRO ===================
-// Contas a Receber (receitas com parcelas), Contas a Pagar (despesas) e seus
-// cadastros (áreas de receita, categorias de despesa). O status da receita é
-// derivado das parcelas; tudo registra no log de auditoria (entidade
-// 'financeiro').
+// Contas a Receber (recebimentos com parcelas), Contas a Pagar (despesas) e
+// seus cadastros (áreas de recebimento, categorias de despesa). O status do
+// recebimento é derivado das parcelas; tudo registra no log de auditoria
+// (entidade 'financeiro'). Na UI, "receita" nunca aparece — sempre
+// "recebimento" (decisão da dona).
 
 export const MEIOS_PAGAMENTO: MeioPagamento[] = [
   'dinheiro',
@@ -46,7 +48,7 @@ export type StatusParcelaFiltro = 'todas' | 'abertas' | 'pagas' | 'atrasadas'
 const dataPagamentoDe = (data: string): string =>
   data.includes('T') ? data : `${data} 12:00:00.000Z`
 
-// =================== ÁREAS DE RECEITA ===================
+// =================== ÁREAS DE RECEBIMENTO ===================
 export const areasReceitaService = {
   async getAll(apenasAtivas = false): Promise<AreaReceita[]> {
     return await pb.collection('financeiro_areas_receita').getFullList<AreaReceita>({
@@ -61,13 +63,13 @@ export const areasReceitaService = {
       ativa: data.ativa ?? true,
       ordem: data.ordem ?? 99,
     })
-    registrarLog('criou', 'financeiro', `Criou área de receita "${created.nome}"`, created.id)
+    registrarLog('criou', 'financeiro', `Criou área de recebimento "${created.nome}"`, created.id)
     return created
   },
 
   async update(id: string, data: Partial<AreaReceita>): Promise<AreaReceita> {
     const updated = await pb.collection('financeiro_areas_receita').update<AreaReceita>(id, data)
-    registrarLog('editou', 'financeiro', `Editou área de receita "${updated.nome}"`, updated.id)
+    registrarLog('editou', 'financeiro', `Editou área de recebimento "${updated.nome}"`, updated.id)
     return updated
   },
 
@@ -76,14 +78,14 @@ export const areasReceitaService = {
     registrarLog(
       'excluiu',
       'financeiro',
-      `Excluiu área de receita${info ? ` "${info}"` : ` (id ${id})`}`,
+      `Excluiu área de recebimento${info ? ` "${info}"` : ` (id ${id})`}`,
       id,
     )
     return ok
   },
 }
 
-// =================== RECEITAS + PARCELAS ===================
+// =================== RECEBIMENTOS + PARCELAS ===================
 export interface DadosNovaReceita {
   paciente?: string
   orcamento?: string
@@ -112,7 +114,7 @@ export const receitasService = {
     })
   },
 
-  /** Já existe receita gerada deste planejamento? (evita duplicar) */
+  /** Já existe recebimento gerado deste planejamento? (evita duplicar) */
   async getByOrcamento(orcamentoId: string): Promise<ReceitaFinanceira[]> {
     return await pb.collection('financeiro_receitas').getFullList<ReceitaFinanceira>({
       filter: `orcamento = "${orcamentoId}"`,
@@ -121,7 +123,7 @@ export const receitasService = {
   },
 
   /**
-   * Cria a receita e gera as parcelas (1x–12x) com vencimentos mensais.
+   * Cria o recebimento e gera as parcelas (1x–12x) com vencimentos mensais.
    * O valor é dividido em centavos para não perder dinheiro no arredondamento.
    */
   async createComParcelas(dados: DadosNovaReceita): Promise<ReceitaFinanceira> {
@@ -139,7 +141,7 @@ export const receitasService = {
     registrarLog(
       'criou',
       'financeiro',
-      `Lançou receita "${created.descricao}" de R$ ${created.valor_total?.toFixed(2)} em ${numParcelas}x`,
+      `Lançou recebimento "${created.descricao}" de R$ ${created.valor_total?.toFixed(2)} em ${numParcelas}x`,
       created.id,
     )
 
@@ -164,7 +166,7 @@ export const receitasService = {
     registrarLog(
       'excluiu',
       'financeiro',
-      `Excluiu receita${info ? ` "${info}"` : ` (id ${id})`}`,
+      `Excluiu recebimento${info ? ` "${info}"` : ` (id ${id})`}`,
       id,
     )
     return ok
@@ -189,8 +191,8 @@ export const parcelasService = {
 
   /**
    * Marca uma parcela como paga (meio de pagamento e data). Quando todas as
-   * parcelas da receita ficam pagas, a receita inteira é considerada paga —
-   * o status é derivado na tela, sem campo guardado.
+   * parcelas do recebimento ficam pagas, o recebimento inteiro é considerado
+   * pago — o status é derivado na tela, sem campo guardado.
    */
   async marcarPago(
     id: string,
@@ -230,6 +232,46 @@ export const parcelasService = {
   /** Uma parcela está atrasada? Aberta com vencimento antes de hoje. */
   estaAtrasada(p: ParcelaFinanceira, hoje = hojeIso()): boolean {
     return p.status === 'aberta' && somenteData(p.vencimento) < hoje
+  },
+}
+
+// =================== PARCELAS DE DESPESA ===================
+export const parcelasDespesaService = {
+  async getByDespesa(despesaId: string): Promise<ParcelaDespesa[]> {
+    return await pb.collection('financeiro_parcelas_despesa').getFullList<ParcelaDespesa>({
+      filter: `despesa = "${despesaId}"`,
+      sort: 'numero',
+    })
+  },
+
+  /** Baixa uma parcela de despesa e reabre o restante (estorno). */
+  async marcarPago(
+    id: string,
+    meio: MeioPagamento,
+    dataPagamento: string,
+  ): Promise<ParcelaDespesa> {
+    const updated = await pb.collection('financeiro_parcelas_despesa').update<ParcelaDespesa>(id, {
+      status: 'paga',
+      meio_pagamento: meio,
+      data_pagamento: dataPagamento.includes('T') ? dataPagamento : dataPagamentoDe(dataPagamento),
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Parcela ${updated.numero}/${updated.total_parcelas} da despesa paga (R$ ${updated.valor?.toFixed(2)} — ${meio})`,
+      id,
+    )
+    return updated
+  },
+
+  async desmarcarPago(id: string): Promise<ParcelaDespesa> {
+    const updated = await pb.collection('financeiro_parcelas_despesa').update<ParcelaDespesa>(id, {
+      status: 'aberta',
+      meio_pagamento: '',
+      data_pagamento: '',
+    })
+    registrarLog('editou', 'financeiro', `Parcela de despesa ${updated.numero} reaberta`, id)
+    return updated
   },
 }
 
@@ -291,24 +333,45 @@ export const despesasService = {
     categoria?: string
     valor: number
     vencimento: string
+    fornecedor?: string
     meio_pagamento?: MeioPagamento
+    num_parcelas?: number
     recorrente_mensal?: boolean
   }): Promise<Despesa> {
+    const numParcelas = Math.max(1, Math.min(12, Math.round(data.num_parcelas || 1)))
     const created = await pb.collection('financeiro_despesas').create<Despesa>({
       descricao: data.descricao.trim(),
       categoria: data.categoria || '',
       valor: data.valor,
       vencimento: isoDate(data.vencimento),
       status: 'aberta',
+      fornecedor: (data.fornecedor || '').trim(),
       meio_pagamento: data.meio_pagamento || '',
+      num_parcelas: numParcelas,
       recorrente_mensal: data.recorrente_mensal ?? false,
     })
     registrarLog(
       'criou',
       'financeiro',
-      `Lançou despesa "${created.descricao}" de R$ ${created.valor?.toFixed(2)}`,
+      `Lançou despesa "${created.descricao}" de R$ ${created.valor?.toFixed(2)}${numParcelas > 1 ? ` em ${numParcelas}x` : ''}`,
       created.id,
     )
+
+    // Parcelamento: 1x não cria filhas (a própria despesa é a parcela única).
+    if (numParcelas > 1) {
+      const valores = dividirEmParcelas(data.valor, numParcelas)
+      const vencimentos = vencimentosParcelas(data.vencimento, numParcelas)
+      for (let i = 0; i < numParcelas; i++) {
+        await pb.collection('financeiro_parcelas_despesa').create<ParcelaDespesa>({
+          despesa: created.id,
+          numero: i + 1,
+          total_parcelas: numParcelas,
+          valor: valores[i],
+          vencimento: isoDate(vencimentos[i]),
+          status: 'aberta',
+        })
+      }
+    }
     return created
   },
 
@@ -320,6 +383,7 @@ export const despesasService = {
       categoria: despesa.categoria,
       valor: despesa.valor,
       vencimento: proximoVencimento,
+      fornecedor: despesa.fornecedor,
       meio_pagamento: despesa.meio_pagamento,
       recorrente_mensal: true,
     })

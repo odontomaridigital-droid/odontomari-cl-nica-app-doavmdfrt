@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T07:41:39.108Z",
+  "generatedAt": "2026-12-02T08:14:26.039Z",
   "collections": [
     {
       "name": "users",
@@ -2825,6 +2825,31 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "fornecedor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "despesa_pai",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "financeiro_despesas"
+        },
+        {
+          "name": "valor_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "num_parcelas",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

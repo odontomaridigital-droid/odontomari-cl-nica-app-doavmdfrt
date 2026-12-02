@@ -635,9 +635,29 @@ export interface Despesa {
   data_pagamento?: string
   meio_pagamento?: MeioPagamento
   recorrente_mensal?: boolean
+  fornecedor?: string
+  num_parcelas?: number
   created?: string
   updated?: string
   expand?: {
     categoria?: CategoriaDespesa
+  }
+}
+
+/** Parcela de uma despesa parcelada (Contas a Pagar) */
+export interface ParcelaDespesa {
+  id: string
+  despesa: string
+  numero: number
+  total_parcelas: number
+  valor: number
+  vencimento: string
+  status: 'aberta' | 'paga'
+  data_pagamento?: string
+  meio_pagamento?: MeioPagamento
+  created?: string
+  updated?: string
+  expand?: {
+    despesa?: Despesa
   }
 }
