@@ -4,7 +4,7 @@
 
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { MeioPagamento, StatusParcela } from '@/types'
+import type { MeioPagamento } from '@/types'
 
 export const ROTULOS_MEIO_PAGAMENTO: Record<string, string> = {
   dinheiro: 'Dinheiro',
@@ -23,7 +23,7 @@ export const ROTULOS_STATUS_PARCELA: Record<string, string> = {
   parcial: 'Parcial',
 }
 
-export function BadgeStatusParcela({ status }: { status: StatusParcela | string }) {
+export function BadgeStatusParcela({ status }: { status: string }) {
   const pago = status === 'paga'
   return (
     <Badge

@@ -1,16 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { somenteData, hojeIso } from '@/lib/datas'
-import { BadgeStatusParcela, BadgeMeioPagamento, corAreaClasse } from '@/lib/financeiroRotulos'
-import {
-  areasReceitaService,
-  despesasService,
-  parcelasDespesaService,
-  parcelasService,
-  receitasService,
-} from '@/services/financeiro'
-import { AreaReceita, Despesa, ParcelaDespesa, ParcelaFinanceira, ReceitaFinanceira } from '@/types'
+import { BadgeMeioPagamento } from '@/lib/financeiroRotulos'
+import { despesasService, parcelasDespesaService, parcelasService } from '@/services/financeiro'
+import { Despesa, ParcelaDespesa, ParcelaFinanceira } from '@/types'
 import { useToast } from '@/hooks/use-toast'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -34,29 +29,23 @@ const MES_ATUAL = () => hojeIso().slice(0, 7) // YYYY-MM
 
 export const FinanceiroFluxoPage: React.FC = () => {
   const { toast } = useToast()
-  const [receitas, setReceitas] = useState<ReceitaFinanceira[]>([])
   const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [parcelasDespesa, setParcelasDespesa] = useState<ParcelaDespesa[]>([])
-  const [areas, setAreas] = useState<AreaReceita[]>([])
   const [loading, setLoading] = useState(true)
   const [mes, setMes] = useState(MES_ATUAL)
 
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
-      const [rs, ps, ds, pds, as] = await Promise.all([
-        receitasService.getAll(),
+      const [ps, ds, pds] = await Promise.all([
         parcelasService.getAll(),
         despesasService.getAll(),
         parcelasDespesaService.getAll(),
-        areasReceitaService.getAll(),
       ])
-      setReceitas(rs)
       setParcelas(ps)
       setDespesas(ds)
       setParcelasDespesa(pds)
-      setAreas(as)
     } catch (e: any) {
       toast({
         title: 'Erro ao carregar o fluxo de caixa',

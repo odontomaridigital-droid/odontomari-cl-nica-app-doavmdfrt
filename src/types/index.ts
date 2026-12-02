@@ -562,10 +562,12 @@ export const ROTULO_MEIO_PAGAMENTO: Record<MeioPagamento, string> = {
   boleto: 'Boleto',
 }
 
-/** Área de receita do contas a receber (Cirurgia, Prótese, Endodontia...) */
+/** Área de recebimento do contas a receber (Cirurgia, Prótese, Endodontia...) */
 export interface AreaReceita {
   id: string
   nome: string
+  /** Cor da área no dashboard (nome da paleta: vermelho, roxo, azul...) — migração 0054 */
+  cor?: string
   ativa?: boolean
   ordem?: number
   created?: string

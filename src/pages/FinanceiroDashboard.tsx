@@ -3,15 +3,9 @@ import { Link } from 'react-router-dom'
 import { formatCurrency, formatDateBr, createWhatsAppUrl } from '@/lib/formatters'
 import { somenteData, hojeIso } from '@/lib/datas'
 import { BadgeStatusParcela, corAreaClasse, textoCobrancaAtraso } from '@/lib/financeiroRotulos'
-import {
-  areasReceitaService,
-  despesasService,
-  parcelasDespesaService,
-  parcelasService,
-  receitasService,
-} from '@/services/financeiro'
+import { areasReceitaService, despesasService, parcelasService } from '@/services/financeiro'
 import { configuracoesService } from '@/services/clinica'
-import { AreaReceita, Despesa, ParcelaDespesa, ParcelaFinanceira, ReceitaFinanceira } from '@/types'
+import { AreaReceita, Despesa, ParcelaFinanceira } from '@/types'
 import { NOME_CLINICA_PADRAO } from '@/lib/mensagens'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
@@ -32,13 +26,16 @@ import {
   Wallet,
 } from 'lucide-react'
 
-/** Barra simples de "de onde vêm os ganhos" por área (sem lib de gráfico). */
+/** Barra simples de "de onde vêm os ganhos" por área (sem lib de gráfico).
+ *  Cada barra é clicável e abre os lançamentos daquela área. */
 function BarrasPorArea({
   dados,
   total,
+  onAbrirArea,
 }: {
-  dados: { nome: string; cor?: string; valor: number }[]
+  dados: { nome: string; cor?: string; valor: number; areaId: string }[]
   total: number
+  onAbrirArea: (areaId: string) => void
 }) {
   if (dados.length === 0) {
     return (
@@ -50,7 +47,13 @@ function BarrasPorArea({
       {dados.map((d) => {
         const pct = total > 0 ? Math.round((d.valor / total) * 100) : 0
         return (
-          <div key={d.nome}>
+          <button
+            key={d.areaId + d.nome}
+            type="button"
+            onClick={() => onAbrirArea(d.areaId)}
+            className="block w-full text-left rounded-lg px-2 -mx-2 py-1 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho transition-colors"
+            aria-label={`Ver lançamentos da área ${d.nome}`}
+          >
             <div className="flex justify-between text-sm mb-1">
               <span className="font-medium truncate">{d.nome}</span>
               <span className="text-slate-500 shrink-0 ml-2">
@@ -63,7 +66,7 @@ function BarrasPorArea({
                 style={{ width: `${Math.max(pct, 2)}%` }}
               />
             </div>
-          </div>
+          </button>
         )
       })}
     </div>
@@ -116,10 +119,8 @@ function CardResumo({
 
 export const FinanceiroDashboardPage: React.FC = () => {
   const { toast } = useToast()
-  const [receitas, setReceitas] = useState<ReceitaFinanceira[]>([])
   const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [despesas, setDespesas] = useState<Despesa[]>([])
-  const [parcelasDespesa, setParcelasDespesa] = useState<ParcelaDespesa[]>([])
   const [areas, setAreas] = useState<AreaReceita[]>([])
   const [nomeClinica, setNomeClinica] = useState(NOME_CLINICA_PADRAO)
   const [loading, setLoading] = useState(true)
@@ -130,24 +131,21 @@ export const FinanceiroDashboardPage: React.FC = () => {
     | { tipo: 'area'; areaId: string }
     | { tipo: 'atraso' }
     | { tipo: 'receber' }
+    | { tipo: 'recebido' }
     | { tipo: 'despesas' }
   >(null)
 
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
-      const [rs, ps, ds, pds, as, cfg] = await Promise.all([
-        receitasService.getAll(),
+      const [ps, ds, as, cfg] = await Promise.all([
         parcelasService.getAll(),
         despesasService.getAll(),
-        parcelasDespesaService.getAll(),
         areasReceitaService.getAll(),
         configuracoesService.getConfigs().catch(() => null),
       ])
-      setReceitas(rs)
       setParcelas(ps)
       setDespesas(ds)
-      setParcelasDespesa(pds)
       setAreas(as)
       if (cfg?.nome_clinica) setNomeClinica(cfg.nome_clinica)
     } catch (e: any) {
@@ -219,6 +217,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
     }
     return [...porArea.entries()]
       .map(([areaId, valor]) => ({
+        areaId,
         nome: areas.find((a) => a.id === areaId)?.nome || 'Sem área',
         cor: areas.find((a) => a.id === areaId)?.cor,
         valor,
@@ -258,6 +257,22 @@ export const FinanceiroDashboardPage: React.FC = () => {
         parcela: p,
       }))
     }
+    if (origem.tipo === 'recebido') {
+      return parcelas
+        .filter((p) => {
+          if (p.status !== 'paga') return false
+          const d = somenteData(p.data_pagamento || p.vencimento)
+          return d >= inicio && d <= fim
+        })
+        .map((p) => ({
+          key: p.id,
+          data: somenteData(p.data_pagamento || p.vencimento),
+          descricao: p.expand?.receita?.descricao || 'Recebimento',
+          sub: p.expand?.receita?.expand?.paciente?.name,
+          valor: p.valor || 0,
+          parcela: p,
+        }))
+    }
     if (origem.tipo === 'receber') {
       return parcelas
         .filter((p) => p.status !== 'paga')
@@ -291,9 +306,9 @@ export const FinanceiroDashboardPage: React.FC = () => {
     if (origem.tipo === 'area') return `Recebimentos da área: ${areaNome(origem.areaId)}`
     if (origem.tipo === 'atraso') return 'Parcelas em atraso'
     if (origem.tipo === 'receber') return 'A receber (parcelas em aberto)'
-    return `Despesas do mês`
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origem, areas])
+    if (origem.tipo === 'recebido') return `Recebido no mês (${nomeMesCurto(mes)})`
+    return 'Despesas do mês'
+  }, [origem, areas, mes])
 
   const nomePacienteOrigem = (p: ParcelaFinanceira | null): string =>
     p?.expand?.receita?.expand?.paciente?.name || ''
@@ -350,8 +365,8 @@ export const FinanceiroDashboardPage: React.FC = () => {
               valor={resumo.recebido}
               cor="text-green-600"
               icone={<TrendingUp className="w-5 h-5" />}
-              onClick={() => setOrigem({ tipo: 'area', areaId: '' })}
-              subtitulo="toque para ver por área"
+              onClick={() => setOrigem({ tipo: 'recebido' })}
+              subtitulo="toque para ver os recebimentos do mês"
             />
             <CardResumo
               titulo="A receber"
@@ -385,7 +400,11 @@ export const FinanceiroDashboardPage: React.FC = () => {
                 <CheckCircle2 className="w-4 h-4 text-green-600" />
                 De onde vêm os ganhos — {nomeMesCurto(mes)}
               </h2>
-              <BarrasPorArea dados={ganhosPorArea} total={totalGanhos} />
+              <BarrasPorArea
+                dados={ganhosPorArea}
+                total={totalGanhos}
+                onAbrirArea={(areaId) => setOrigem({ tipo: 'area', areaId })}
+              />
             </CardContent>
           </Card>
 

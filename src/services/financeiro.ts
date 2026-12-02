@@ -57,9 +57,15 @@ export const areasReceitaService = {
     })
   },
 
-  async create(data: { nome: string; ativa?: boolean; ordem?: number }): Promise<AreaReceita> {
+  async create(data: {
+    nome: string
+    cor?: string
+    ativa?: boolean
+    ordem?: number
+  }): Promise<AreaReceita> {
     const created = await pb.collection('financeiro_areas_receita').create<AreaReceita>({
       nome: data.nome.trim(),
+      cor: data.cor || '',
       ativa: data.ativa ?? true,
       ordem: data.ordem ?? 99,
     })

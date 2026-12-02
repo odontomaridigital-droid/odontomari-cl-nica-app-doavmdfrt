@@ -180,7 +180,7 @@ export const FinanceiroPagarPage: React.FC = () => {
     try {
       const linha = linhas.find((l) => l.key === baixa.id)
       if (linha?.parcela) {
-        await despesasService.marcarParcelaPago(linha.parcela.id, meio, dataPagamento)
+        await parcelasDespesaService.marcarPago(linha.parcela.id, meio, dataPagamento)
         // Recorrente: ao quitar a última parcela, lança a próxima mensalidade.
         const pai = linha.despesa
         if (pai?.recorrente_mensal && linha.parcela.numero === linha.parcela.total_parcelas) {
@@ -215,7 +215,7 @@ export const FinanceiroPagarPage: React.FC = () => {
     setProcessando(linha.key)
     try {
       if (linha.parcela) {
-        await despesasService.desmarcarParcelaPago(linha.parcela.id)
+        await parcelasDespesaService.desmarcarPago(linha.parcela.id)
       } else {
         await despesasService.desmarcarPago(linha.despesa.id)
       }

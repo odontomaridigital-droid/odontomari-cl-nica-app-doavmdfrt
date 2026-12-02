@@ -221,7 +221,7 @@ export const NovaDespesaDialog: React.FC<Props> = ({ open, onOpenChange, onSalvo
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {MEIOS_DO_SERVICO.map((m) => (
+                {MEIOS_PAGAMENTO.map((m) => (
                   <SelectItem key={m} value={m}>
                     {ROTULOS_MEIO_PAGAMENTO[m]}
                   </SelectItem>
