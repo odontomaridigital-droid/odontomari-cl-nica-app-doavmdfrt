@@ -228,8 +228,9 @@ export const parcelasService = {
   async desmarcarPago(id: string): Promise<ParcelaFinanceira> {
     const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
       status: 'aberta',
-      meio_pagamento: '',
       data_pagamento: '',
+      meio_pagamento: '',
+      pago_por: '',
     })
     registrarLog(
       'editou',
