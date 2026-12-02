@@ -66,7 +66,13 @@ export const AgendaPage: React.FC = () => {
   const { isAdmin, isLeitura, user } = useAuth()
   const hoje = getTodayDateString()
 
-  const [weekStart, setWeekStart] = useState<string>(getWeekStart(hoje))
+  // Dia de referência = o dia tocado no calendário. A semana exibida é a que
+  // contém esse dia; assim o campo mostra exatamente o dia escolhido (antes
+  // ele mostrava a segunda-feira, o que parecia "pular" dias). Toda a
+  // aritmética fica em chaves YYYY-MM-DD com meio-dia local (semana.ts),
+  // imune a fuso: nada de new Date('YYYY-MM-DD') em UTC no caminho.
+  const [diaRef, setDiaRef] = useState<string>(hoje)
+  const weekStart = useMemo(() => getWeekStart(diaRef), [diaRef])
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart])
   const weekEnd = weekDays[6]
 
@@ -187,7 +193,7 @@ export const AgendaPage: React.FC = () => {
 
   useEffect(() => {
     loadData(weekStart, weekEnd)
-  }, [weekStart])
+  }, [diaRef])
 
   const consultasPorDia = useMemo(() => {
     const mapa: Record<string, Consulta[]> = {}
@@ -418,33 +424,34 @@ export const AgendaPage: React.FC = () => {
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              onClick={() => setWeekStart(addDaysToDate(weekStart, -7))}
+              onClick={() => setDiaRef(addDaysToDate(diaRef, -7))}
               title="Semana anterior"
             >
               <ChevronLeft className="w-4 h-4" />
             </Button>
             {/* Calendário em português: o campo nativo do navegador insiste
-                no formato americano (mm/dd), então a data é escolhida aqui. */}
+                no formato americano (mm/dd), então a data é escolhida aqui.
+                O dia tocado vira a referência; a semana é a que o contém. */}
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-8 px-2 text-xs sm:text-sm font-semibold text-slate-700 whitespace-nowrap"
-                  title="Escolher a semana pelo calendário"
+                  title="Escolher o dia pelo calendário"
                 >
                   <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-marca-vermelho" />
-                  {formatDateBr(weekStart)}
+                  {formatDateBr(diaRef)}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="center">
                 <Calendar
                   mode="single"
                   locale={ptBR}
-                  selected={dataDeChave(weekStart)}
-                  defaultMonth={dataDeChave(weekStart)}
+                  selected={dataDeChave(diaRef)}
+                  defaultMonth={dataDeChave(diaRef)}
                   onSelect={(d) => {
-                    if (d) setWeekStart(getWeekStart(chaveDeData(d)))
+                    if (d) setDiaRef(chaveDeData(d))
                   }}
                   autoFocus
                 />
@@ -454,7 +461,7 @@ export const AgendaPage: React.FC = () => {
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              onClick={() => setWeekStart(addDaysToDate(weekStart, 7))}
+              onClick={() => setDiaRef(addDaysToDate(diaRef, 7))}
               title="Próxima semana"
             >
               <ChevronRight className="w-4 h-4" />
@@ -464,7 +471,7 @@ export const AgendaPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setWeekStart(getWeekStart(hoje))}
+            onClick={() => setDiaRef(hoje)}
             className="text-xs h-9"
           >
             Semana atual
