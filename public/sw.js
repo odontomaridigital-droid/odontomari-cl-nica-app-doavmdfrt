@@ -1,5 +1,5 @@
-/* Service worker do Odontomari — GERADO no build (scripts/gerar-sw-odontomari.mjs), não editar à mão. v0.0.179 */
-const CACHE_APP = 'odontomari-app-v0.0.179'
+/* Service worker do Odontomari — GERADO no build (scripts/gerar-sw-odontomari.mjs), não editar à mão. v0.0.180 */
+const CACHE_APP = 'odontomari-app-v0.0.180'
 const OFFLINE_URL = '/offline.html'
 const ROTAS_REDE_PRIMEIRO = [/^\/$, /^\/index\.html$/, /^\/manifest\.json$/, /^\/assets\//, /^\/icons\//]
 const ROTAS_CACHE_PRIMEIRO = [/^\/offline\.html$/, /^\/fonts\//]
