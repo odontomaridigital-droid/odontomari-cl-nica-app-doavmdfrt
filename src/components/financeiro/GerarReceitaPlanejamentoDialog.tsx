@@ -50,12 +50,12 @@ export interface GerarReceitaPlanejamentoDialogProps {
   onOpenChange: (open: boolean) => void
   /** Planejamento aceito de origem (nome interno mantido) */
   orcamento: Orcamento
-  /** Chamado quando a receita e as parcelas foram gravadas */
+  /** Chamado quando o recebimento e as parcelas foram gravados */
   onSalvo: () => void
 }
 
 /**
- * Gera a receita do Contas a Receber a partir de um Planejamento de Tratamento
+ * Gera o recebimento do Contas a Receber a partir de um Planejamento de Tratamento
  * aceito: cria o registro em financeiro_receitas e as parcelas em
  * financeiro_parcelas (valor rateado, última parcela absorve centavos,
  * vencimentos mensais), com a data base do 1º vencimento escolhida aqui.
@@ -79,7 +79,7 @@ export function GerarReceitaPlanejamentoDialog({
   const descricao = useMemo(() => {
     const itens = Array.isArray(orcamento.itens) ? orcamento.itens : []
     const nomes = itens.map((i) => i.procedimento).filter(Boolean)
-    if (nomes.length === 0) return 'Receita de planejamento de tratamento'
+    if (nomes.length === 0) return 'Recebimento de planejamento de tratamento'
     if (nomes.length === 1) return nomes[0]
     return `${nomes[0]} + ${nomes.length - 1} outro(s) procedimento(s)`
   }, [orcamento.itens])
@@ -127,7 +127,7 @@ export function GerarReceitaPlanejamentoDialog({
       } catch (err) {
         if (ativo) {
           toast({
-            title: 'Erro ao carregar áreas de receita',
+            title: 'Erro ao carregar áreas de recebimento',
             description: err instanceof Error ? err.message : 'Tente novamente.',
             variant: 'destructive',
           })
@@ -147,7 +147,7 @@ export function GerarReceitaPlanejamentoDialog({
     if (!valor || valor <= 0) {
       toast({
         title: 'Valor do planejamento zerado',
-        description: 'Verifique o valor total do planejamento antes de lançar a receita.',
+        description: 'Verifique o valor total do planejamento antes de lançar o recebimento.',
         variant: 'destructive',
       })
       return
@@ -163,17 +163,17 @@ export function GerarReceitaPlanejamentoDialog({
         meio_pagamento: meio,
         num_parcelas: numParcelas,
         primeiro_vencimento: primeiroVencimento,
-        observacoes: 'Gerada a partir do Planejamento de Tratamento aceito.',
+        observacoes: 'Gerado a partir do Planejamento de Tratamento aceito.',
       })
       toast({
-        title: 'Receita lançada',
+        title: 'Recebimento lançado',
         description: `${numParcelas} parcela(s) gerada(s) no Contas a Receber.`,
       })
       onSalvo()
       onOpenChange(false)
     } catch (err) {
       toast({
-        title: 'Erro ao gerar receita',
+        title: 'Erro ao gerar recebimento',
         description: err instanceof Error ? err.message : 'Tente novamente.',
         variant: 'destructive',
       })
@@ -192,9 +192,9 @@ export function GerarReceitaPlanejamentoDialog({
     >
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Gerar receita do planejamento</DialogTitle>
+          <DialogTitle>Gerar recebimento do planejamento</DialogTitle>
           <DialogDescription>
-            Lança no Contas a Receber a receita deste planejamento aceito, em parcelas mensais.
+            Lança no Contas a Receber o recebimento deste planejamento aceito, em parcelas mensais.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -203,7 +203,7 @@ export function GerarReceitaPlanejamentoDialog({
             planejamento: <strong>{formatCurrency(valorTotal)}</strong>
           </div>
           <div>
-            <Label htmlFor="gerar-rec-area">Área de receita</Label>
+            <Label htmlFor="gerar-rec-area">Área</Label>
             <Select value={area} onValueChange={setArea}>
               <SelectTrigger id="gerar-rec-area" className="mt-1 bg-white">
                 <SelectValue placeholder={loading ? 'Carregando áreas...' : 'Selecione a área'} />
@@ -319,7 +319,7 @@ export function GerarReceitaPlanejamentoDialog({
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
               disabled={saving}
             >
-              {saving ? 'Gerando...' : 'Gerar receita'}
+              {saving ? 'Gerando...' : 'Gerar recebimento'}
             </Button>
           </DialogFooter>
         </form>

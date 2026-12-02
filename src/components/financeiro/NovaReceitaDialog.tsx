@@ -44,7 +44,7 @@ export interface NovaReceitaDialogProps {
   onSalvo: () => void
 }
 
-/** Diálogo de lançamento de receita (avulsa ou vinda de um planejamento aceito). */
+/** Diálogo de lançamento de recebimento (avulso ou vindo de um planejamento aceito). */
 export function NovaReceitaDialog({
   open,
   onOpenChange,
@@ -77,7 +77,7 @@ export function NovaReceitaDialog({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!valor || valor <= 0) {
-      toast({ title: 'Informe o valor da receita', variant: 'destructive' })
+      toast({ title: 'Informe o valor do recebimento', variant: 'destructive' })
       return
     }
     if (!descricao.trim()) {
@@ -97,12 +97,12 @@ export function NovaReceitaDialog({
         primeiro_vencimento: primeiroVencimento,
         observacoes,
       })
-      toast({ title: 'Receita lançada com sucesso' })
+      toast({ title: 'Recebimento lançado com sucesso' })
       onSalvo()
       onOpenChange(false)
     } catch (err) {
       toast({
-        title: 'Erro ao lançar receita',
+        title: 'Erro ao lançar recebimento',
         description: err instanceof Error ? err.message : 'Tente novamente.',
         variant: 'destructive',
       })
@@ -121,9 +121,9 @@ export function NovaReceitaDialog({
     >
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Lançar receita</DialogTitle>
+          <DialogTitle>Lançar recebimento</DialogTitle>
           <DialogDescription>
-            Receita avulsa ou vinda de um planejamento aceito. As parcelas são geradas com
+            Recebimento avulso ou vindo de um planejamento aceito. As parcelas são geradas com
             vencimentos mensais.
           </DialogDescription>
         </DialogHeader>
@@ -151,7 +151,7 @@ export function NovaReceitaDialog({
             </div>
           )}
           <div>
-            <Label htmlFor="rec-area">Área de receita</Label>
+            <Label htmlFor="rec-area">Área</Label>
             <Select value={area} onValueChange={setArea}>
               <SelectTrigger id="rec-area" className="mt-1 bg-white">
                 <SelectValue placeholder="Selecione a área" />
@@ -278,7 +278,7 @@ export function NovaReceitaDialog({
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
               disabled={saving}
             >
-              {saving ? 'Salvando...' : 'Lançar receita'}
+              {saving ? 'Salvando...' : 'Lançar recebimento'}
             </Button>
           </DialogFooter>
         </form>

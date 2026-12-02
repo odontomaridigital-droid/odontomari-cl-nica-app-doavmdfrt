@@ -1118,7 +1118,7 @@ export const OrcamentosPage: React.FC = () => {
                   onClick={() => setGerarReceitaAberto(true)}
                 >
                   <DollarSign className="w-4 h-4 mr-1.5" />
-                  Gerar receita
+                  Gerar recebimento
                 </Button>
               )}
               <Button type="button" variant="outline" onClick={() => setViewDialogOpen(false)}>
@@ -1155,7 +1155,7 @@ export const OrcamentosPage: React.FC = () => {
           orcamento={activeOrcamento}
           onSalvo={() => {
             setGerarReceitaAberto(false)
-            toast({ title: 'Receita lançada no contas a receber' })
+            toast({ title: 'Recebimento lançado no contas a receber' })
           }}
         />
       )}

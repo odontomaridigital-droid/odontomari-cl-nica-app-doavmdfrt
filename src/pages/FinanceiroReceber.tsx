@@ -58,7 +58,7 @@ const rotuloAba: Record<AbaFiltro, string> = {
   atrasadas: 'Atrasadas',
 }
 
-/** Lista de receitas e parcelas (Contas a Receber) com filtros, lançamento e baixa. */
+/** Lista de recebimentos e parcelas (Contas a Receber) com filtros, lançamento e baixa. */
 export function FinanceiroReceberPage() {
   const { toast } = useToast()
   const [parcelas, setParcelas] = useState<ParcelaLinha[]>([])
@@ -170,7 +170,7 @@ export function FinanceiroReceberPage() {
             Contas a Receber
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Receitas lançadas manualmente ou geradas de planejamentos aceitos.
+            Recebimentos lançados manualmente ou gerados de planejamentos aceitos.
           </p>
         </div>
         <Button
@@ -178,7 +178,7 @@ export function FinanceiroReceberPage() {
           className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white w-full sm:w-auto"
         >
           <Plus className="w-4 h-4 mr-1.5" />
-          Lançar receita
+          Lançar recebimento
         </Button>
       </div>
 
