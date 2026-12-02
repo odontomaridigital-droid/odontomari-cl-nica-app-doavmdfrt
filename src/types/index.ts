@@ -541,3 +541,103 @@ export interface Receita {
     autor?: User
   }
 }
+
+// =================== FINANCEIRO ===================
+
+/** Como o dinheiro entrou (ou vai entrar) na clínica */
+export type MeioPagamento =
+  | 'dinheiro'
+  | 'pix'
+  | 'cartao_credito'
+  | 'cartao_debito'
+  | 'cheque'
+  | 'boleto'
+
+export const ROTULO_MEIO_PAGAMENTO: Record<MeioPagamento, string> = {
+  dinheiro: 'Dinheiro',
+  pix: 'PIX',
+  cartao_credito: 'Cartão de crédito',
+  cartao_debito: 'Cartão de débito',
+  cheque: 'Cheque',
+  boleto: 'Boleto',
+}
+
+/** Área de receita do contas a receber (Cirurgia, Prótese, Endodontia...) */
+export interface AreaReceita {
+  id: string
+  nome: string
+  ativa?: boolean
+  ordem?: number
+  created?: string
+  updated?: string
+}
+
+/** Parcela de uma receita financeira */
+export interface ParcelaFinanceira {
+  id: string
+  receita: string
+  numero: number
+  total_parcelas: number
+  valor: number
+  vencimento: string
+  status: 'aberta' | 'paga'
+  data_pagamento?: string
+  meio_pagamento?: MeioPagamento
+  created?: string
+  updated?: string
+  expand?: {
+    receita?: ReceitaFinanceira
+  }
+}
+
+/**
+ * Receita financeira (Contas a Receber). O status é DERIVADO das parcelas:
+ * aberta enquanto houver parcela aberta, paga quando todas forem pagas.
+ */
+export interface ReceitaFinanceira {
+  id: string
+  paciente?: string
+  /** Planejamento de Tratamento de origem (opcional) — nome interno mantido */
+  orcamento?: string
+  area?: string
+  descricao: string
+  valor_total: number
+  num_parcelas?: number
+  meio_pagamento?: MeioPagamento
+  observacoes?: string
+  created?: string
+  updated?: string
+  expand?: {
+    paciente?: Paciente
+    orcamento?: Orcamento
+    area?: AreaReceita
+  }
+}
+
+/** Categoria de despesa (Materiais, Laboratório, Aluguel...) */
+export interface CategoriaDespesa {
+  id: string
+  nome: string
+  ativa?: boolean
+  ordem?: number
+  created?: string
+  updated?: string
+}
+
+/** Despesa da clínica (Contas a Pagar) */
+export interface Despesa {
+  id: string
+  descricao: string
+  categoria?: string
+  valor: number
+  vencimento: string
+  status: 'aberta' | 'paga'
+  data_pagamento?: string
+  meio_pagamento?: MeioPagamento
+  recorrente_mensal?: boolean
+  created?: string
+  updated?: string
+  expand?: {
+    categoria?: CategoriaDespesa
+  }
+}

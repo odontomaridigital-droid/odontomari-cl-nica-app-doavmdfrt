@@ -61,6 +61,7 @@ import { useToast } from '@/hooks/use-toast'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { useDebounce } from '@/hooks/use-debounce'
 import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
+import { GerarReceitaPlanejamentoDialog } from '@/components/financeiro/GerarReceitaPlanejamentoDialog'
 
 export const OrcamentosPage: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -244,6 +245,7 @@ export const OrcamentosPage: React.FC = () => {
   const [maquinaEscolhida, setMaquinaEscolhida] = useState<string>('')
   const [numParcelas, setNumParcelas] = useState<number>(1)
   const [gerandoContas, setGerandoContas] = useState(false)
+  const [gerarReceitaAberto, setGerarReceitaAberto] = useState(false)
 
   const condicaoAtual = condicoes.find((c) => c.id === condicaoEscolhida)
   const ehCartaoAtual =
@@ -1108,7 +1110,17 @@ export const OrcamentosPage: React.FC = () => {
               )}
             </div>
 
-            <DialogFooter className="gap-2">
+            <DialogFooter className="gap-2 flex-wrap">
+              {!isLeitura && activeOrcamento.status === 'aceito' && (
+                <Button
+                  type="button"
+                  className="bg-violet-600 hover:bg-violet-700 text-white"
+                  onClick={() => setGerarReceitaAberto(true)}
+                >
+                  <DollarSign className="w-4 h-4 mr-1.5" />
+                  Gerar receita
+                </Button>
+              )}
               <Button type="button" variant="outline" onClick={() => setViewDialogOpen(false)}>
                 Fechar
               </Button>
@@ -1125,7 +1137,6 @@ export const OrcamentosPage: React.FC = () => {
               )}
               {!isLeitura && activeOrcamento.expand?.paciente?.telefone && (
                 <Button
-                  type="button"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                   onClick={() => handleSendViaWhatsApp(activeOrcamento)}
                 >
@@ -1137,6 +1148,17 @@ export const OrcamentosPage: React.FC = () => {
           </DialogContent>
         )}
       </Dialog>
+      {activeOrcamento && (
+        <GerarReceitaPlanejamentoDialog
+          open={gerarReceitaAberto}
+          onOpenChange={setGerarReceitaAberto}
+          orcamento={activeOrcamento}
+          onSalvo={() => {
+            setGerarReceitaAberto(false)
+            toast({ title: 'Receita lançada no contas a receber' })
+          }}
+        />
+      )}
     </div>
   )
 }

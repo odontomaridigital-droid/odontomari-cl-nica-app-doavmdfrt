@@ -1,0 +1,365 @@
+import pb from '@/lib/pocketbase/client'
+import {
+  AreaReceita,
+  CategoriaDespesa,
+  Despesa,
+  MeioPagamento,
+  ParcelaFinanceira,
+  ReceitaFinanceira,
+} from '@/types'
+import { addDays, hojeIso, somenteData } from '@/lib/datas'
+import { registrarLog } from '@/services/logsAuditoria'
+
+// =================== FINANCEIRO ===================
+// Contas a Receber (receitas com parcelas), Contas a Pagar (despesas) e seus
+// cadastros (áreas de receita, categorias de despesa). O status da receita é
+// derivado das parcelas; tudo registra no log de auditoria (entidade
+// 'financeiro').
+
+export const MEIOS_PAGAMENTO: MeioPagamento[] = [
+  'dinheiro',
+  'pix',
+  'cartao_credito',
+  'cartao_debito',
+  'cheque',
+  'boleto',
+]
+
+const isoDate = (data: string): string => (data.includes('T') ? data : `${data} 00:00:00.000Z`)
+
+/** Valor de cada parcela: as primeiras levam o centavo que sobrar da divisão. */
+export function dividirEmParcelas(valorTotal: number, numParcelas: number): number[] {
+  const n = Math.max(1, Math.min(12, Math.round(numParcelas)))
+  const centavos = Math.round(valorTotal * 100)
+  const base = Math.floor(centavos / n)
+  const sobra = centavos - base * n
+  return Array.from({ length: n }, (_, i) => (base + (i < sobra ? 1 : 0)) / 100)
+}
+
+/** Vencimentos das parcelas: 1º no dia informado, seguintes a cada 30 dias. */
+export function vencimentosParcelas(primeiraData: string, numParcelas: number): string[] {
+  return Array.from({ length: Math.max(1, numParcelas) }, (_, i) => addDays(primeiraData, i * 30))
+}
+
+export type StatusParcelaFiltro = 'todas' | 'abertas' | 'pagas' | 'atrasadas'
+
+const dataPagamentoDe = (data: string): string =>
+  data.includes('T') ? data : `${data} 12:00:00.000Z`
+
+// =================== ÁREAS DE RECEITA ===================
+export const areasReceitaService = {
+  async getAll(apenasAtivas = false): Promise<AreaReceita[]> {
+    return await pb.collection('financeiro_areas_receita').getFullList<AreaReceita>({
+      filter: apenasAtivas ? 'ativa = true' : '',
+      sort: 'ordem,nome',
+    })
+  },
+
+  async create(data: { nome: string; ativa?: boolean; ordem?: number }): Promise<AreaReceita> {
+    const created = await pb.collection('financeiro_areas_receita').create<AreaReceita>({
+      nome: data.nome.trim(),
+      ativa: data.ativa ?? true,
+      ordem: data.ordem ?? 99,
+    })
+    registrarLog('criou', 'financeiro', `Criou área de receita "${created.nome}"`, created.id)
+    return created
+  },
+
+  async update(id: string, data: Partial<AreaReceita>): Promise<AreaReceita> {
+    const updated = await pb.collection('financeiro_areas_receita').update<AreaReceita>(id, data)
+    registrarLog('editou', 'financeiro', `Editou área de receita "${updated.nome}"`, updated.id)
+    return updated
+  },
+
+  async delete(id: string, info?: string): Promise<boolean> {
+    const ok = await pb.collection('financeiro_areas_receita').delete(id)
+    registrarLog(
+      'excluiu',
+      'financeiro',
+      `Excluiu área de receita${info ? ` "${info}"` : ` (id ${id})`}`,
+      id,
+    )
+    return ok
+  },
+}
+
+// =================== RECEITAS + PARCELAS ===================
+export interface DadosNovaReceita {
+  paciente?: string
+  orcamento?: string
+  area?: string
+  descricao: string
+  valor_total: number
+  meio_pagamento: MeioPagamento
+  num_parcelas: number
+  primeiro_vencimento: string
+  observacoes?: string
+}
+
+export const receitasService = {
+  async getAll(): Promise<ReceitaFinanceira[]> {
+    return await pb.collection('financeiro_receitas').getFullList<ReceitaFinanceira>({
+      expand: 'paciente,area,orcamento',
+      sort: '-created',
+    })
+  },
+
+  async getByPaciente(pacienteId: string): Promise<ReceitaFinanceira[]> {
+    return await pb.collection('financeiro_receitas').getFullList<ReceitaFinanceira>({
+      filter: `paciente = "${pacienteId}"`,
+      expand: 'paciente,area,orcamento',
+      sort: '-created',
+    })
+  },
+
+  /** Já existe receita gerada deste planejamento? (evita duplicar) */
+  async getByOrcamento(orcamentoId: string): Promise<ReceitaFinanceira[]> {
+    return await pb.collection('financeiro_receitas').getFullList<ReceitaFinanceira>({
+      filter: `orcamento = "${orcamentoId}"`,
+      sort: 'created',
+    })
+  },
+
+  /**
+   * Cria a receita e gera as parcelas (1x–12x) com vencimentos mensais.
+   * O valor é dividido em centavos para não perder dinheiro no arredondamento.
+   */
+  async createComParcelas(dados: DadosNovaReceita): Promise<ReceitaFinanceira> {
+    const numParcelas = Math.max(1, Math.min(12, Math.round(dados.num_parcelas)))
+    const created = await pb.collection('financeiro_receitas').create<ReceitaFinanceira>({
+      paciente: dados.paciente || '',
+      orcamento: dados.orcamento || '',
+      area: dados.area || '',
+      descricao: dados.descricao.trim(),
+      valor_total: dados.valor_total,
+      num_parcelas: numParcelas,
+      meio_pagamento: dados.meio_pagamento,
+      observacoes: dados.observacoes || '',
+    })
+    registrarLog(
+      'criou',
+      'financeiro',
+      `Lançou receita "${created.descricao}" de R$ ${created.valor_total?.toFixed(2)} em ${numParcelas}x`,
+      created.id,
+    )
+
+    const valores = dividirEmParcelas(dados.valor_total, numParcelas)
+    const vencimentos = vencimentosParcelas(dados.primeiro_vencimento, numParcelas)
+    for (let i = 0; i < numParcelas; i++) {
+      await pb.collection('financeiro_parcelas').create<ParcelaFinanceira>({
+        receita: created.id,
+        numero: i + 1,
+        total_parcelas: numParcelas,
+        valor: valores[i],
+        vencimento: isoDate(vencimentos[i]),
+        status: 'aberta',
+      })
+    }
+    return created
+  },
+
+  async delete(id: string, info?: string): Promise<boolean> {
+    // cascadeDelete das parcelas cuida das filhas
+    const ok = await pb.collection('financeiro_receitas').delete(id)
+    registrarLog(
+      'excluiu',
+      'financeiro',
+      `Excluiu receita${info ? ` "${info}"` : ` (id ${id})`}`,
+      id,
+    )
+    return ok
+  },
+}
+
+// =================== PARCELAS ===================
+export const parcelasService = {
+  async getByReceita(receitaId: string): Promise<ParcelaFinanceira[]> {
+    return await pb.collection('financeiro_parcelas').getFullList<ParcelaFinanceira>({
+      filter: `receita = "${receitaId}"`,
+      sort: 'numero',
+    })
+  },
+
+  async getAll(): Promise<ParcelaFinanceira[]> {
+    return await pb.collection('financeiro_parcelas').getFullList<ParcelaFinanceira>({
+      expand: 'receita,receita.paciente,receita.area,receita.orcamento',
+      sort: 'vencimento,-created',
+    })
+  },
+
+  /**
+   * Marca uma parcela como paga (meio de pagamento e data). Quando todas as
+   * parcelas da receita ficam pagas, a receita inteira é considerada paga —
+   * o status é derivado na tela, sem campo guardado.
+   */
+  async marcarPago(
+    id: string,
+    meio: MeioPagamento,
+    dataPagamento: string,
+  ): Promise<ParcelaFinanceira> {
+    const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
+      status: 'paga',
+      meio_pagamento: meio,
+      data_pagamento: dataPagamento.includes('T') ? dataPagamento : dataPagamentoDe(dataPagamento),
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Parcela ${updated.numero}/${updated.total_parcelas} marcada como paga (R$ ${updated.valor?.toFixed(2)} — ${meio})`,
+      id,
+    )
+    return updated
+  },
+
+  /** Reabre uma parcela (correção de baixa errada). */
+  async desmarcarPago(id: string): Promise<ParcelaFinanceira> {
+    const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
+      status: 'aberta',
+      meio_pagamento: '',
+      data_pagamento: '',
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Parcela ${updated.numero} reaberta (estorno da baixa)`,
+      id,
+    )
+    return updated
+  },
+
+  /** Uma parcela está atrasada? Aberta com vencimento antes de hoje. */
+  estaAtrasada(p: ParcelaFinanceira, hoje = hojeIso()): boolean {
+    return p.status === 'aberta' && somenteData(p.vencimento) < hoje
+  },
+}
+
+// =================== CATEGORIAS DE DESPESA ===================
+export const categoriasDespesaService = {
+  async getAll(apenasAtivas = false): Promise<CategoriaDespesa[]> {
+    return await pb.collection('financeiro_categorias_despesa').getFullList<CategoriaDespesa>({
+      filter: apenasAtivas ? 'ativa = true' : '',
+      sort: 'ordem,nome',
+    })
+  },
+
+  async create(data: { nome: string; ativa?: boolean; ordem?: number }): Promise<CategoriaDespesa> {
+    const created = await pb
+      .collection('financeiro_categorias_despesa')
+      .create<CategoriaDespesa>({
+        nome: data.nome.trim(),
+        ativa: data.ativa ?? true,
+        ordem: data.ordem ?? 99,
+      })
+    registrarLog('criou', 'financeiro', `Criou categoria de despesa "${created.nome}"`, created.id)
+    return created
+  },
+
+  async update(id: string, data: Partial<CategoriaDespesa>): Promise<CategoriaDespesa> {
+    const updated = await pb
+      .collection('financeiro_categorias_despesa')
+      .update<CategoriaDespesa>(id, data)
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Editou categoria de despesa "${updated.nome}"`,
+      updated.id,
+    )
+    return updated
+  },
+
+  async delete(id: string, info?: string): Promise<boolean> {
+    const ok = await pb.collection('financeiro_categorias_despesa').delete(id)
+    registrarLog(
+      'excluiu',
+      'financeiro',
+      `Excluiu categoria de despesa${info ? ` "${info}"` : ` (id ${id})`}`,
+      id,
+    )
+    return ok
+  },
+}
+
+// =================== DESPESAS ===================
+export const despesasService = {
+  async getAll(): Promise<Despesa[]> {
+    return await pb.collection('financeiro_despesas').getFullList<Despesa>({
+      expand: 'categoria',
+      sort: 'vencimento,-created',
+    })
+  },
+
+  async create(data: {
+    descricao: string
+    categoria?: string
+    valor: number
+    vencimento: string
+    meio_pagamento?: MeioPagamento
+    recorrente_mensal?: boolean
+  }): Promise<Despesa> {
+    const created = await pb.collection('financeiro_despesas').create<Despesa>({
+      descricao: data.descricao.trim(),
+      categoria: data.categoria || '',
+      valor: data.valor,
+      vencimento: isoDate(data.vencimento),
+      status: 'aberta',
+      meio_pagamento: data.meio_pagamento || '',
+      recorrente_mensal: data.recorrente_mensal ?? false,
+    })
+    registrarLog(
+      'criou',
+      'financeiro',
+      `Lançou despesa "${created.descricao}" de R$ ${created.valor?.toFixed(2)}`,
+      created.id,
+    )
+    return created
+  },
+
+  /** Lança a despesa do mês seguinte a partir de uma recorrente paga. */
+  async criarProximaRecorrencia(despesa: Despesa): Promise<Despesa> {
+    const proximoVencimento = addDays(somenteData(despesa.vencimento), 30)
+    return this.create({
+      descricao: despesa.descricao,
+      categoria: despesa.categoria,
+      valor: despesa.valor,
+      vencimento: proximoVencimento,
+      meio_pagamento: despesa.meio_pagamento,
+      recorrente_mensal: true,
+    })
+  },
+
+  async marcarPago(id: string, meio: MeioPagamento, dataPagamento: string): Promise<Despesa> {
+    const updated = await pb.collection('financeiro_despesas').update<Despesa>(id, {
+      status: 'paga',
+      meio_pagamento: meio,
+      data_pagamento: dataPagamento.includes('T') ? dataPagamento : dataPagamentoDe(dataPagamento),
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Despesa "${updated.descricao}" marcada como paga (R$ ${updated.valor?.toFixed(2)})`,
+      id,
+    )
+    return updated
+  },
+
+  async desmarcarPago(id: string): Promise<Despesa> {
+    const updated = await pb.collection('financeiro_despesas').update<Despesa>(id, {
+      status: 'aberta',
+      meio_pagamento: '',
+      data_pagamento: '',
+    })
+    registrarLog('editou', 'financeiro', `Despesa "${updated.descricao}" reaberta`, id)
+    return updated
+  },
+
+  async delete(id: string, info?: string): Promise<boolean> {
+    const ok = await pb.collection('financeiro_despesas').delete(id)
+    registrarLog(
+      'excluiu',
+      'financeiro',
+      `Excluiu despesa${info ? ` "${info}"` : ` (id ${id})`}`,
+      id,
+    )
+    return ok
+  },
+}

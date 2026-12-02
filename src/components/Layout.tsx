@@ -21,6 +21,7 @@ import {
   Upload,
   ShieldCheck,
   Receipt,
+  Wallet,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -73,6 +74,12 @@ export default function Layout() {
       title: 'Planejamentos de Tratamento',
       href: '/orcamentos',
       icon: FileText,
+      role: 'all',
+    },
+    {
+      title: 'Financeiro',
+      href: '/financeiro/receber',
+      icon: Wallet,
       role: 'all',
     },
     {
