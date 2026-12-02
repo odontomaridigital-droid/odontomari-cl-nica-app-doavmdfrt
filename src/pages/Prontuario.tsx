@@ -59,6 +59,7 @@ import {
   RegistrarDenteDialog,
 } from '@/components/odontograma/RegistrarDenteDialog'
 import { AnexosTab } from '@/components/prontuario/AnexosTab'
+import { ProntuarioFinanceiroTab } from '@/components/prontuario/FinanceiroTab'
 import { construirHistoricoDentes } from '@/lib/odontogramaHistorico'
 import { DitadorProntuario } from '@/components/prontuario/DitadorProntuario'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
@@ -451,6 +452,9 @@ export const ProntuarioPage: React.FC = () => {
           <TabsTrigger value="documentos" className="text-xs sm:text-sm">
             Documentos ({documentos.length})
           </TabsTrigger>
+          <TabsTrigger value="financeiro" className="text-xs sm:text-sm">
+            Financeiro
+          </TabsTrigger>
           <TabsTrigger value="anexos" className="text-xs sm:text-sm">
             Anexos
           </TabsTrigger>
@@ -807,6 +811,15 @@ export const ProntuarioPage: React.FC = () => {
         {/* Tab: Anexos — RX/fotos/PDFs. Upload e exclusão só admin; recepção vê. */}
         <TabsContent value="anexos" className="pt-2">
           <AnexosTab pacienteId={paciente.id} />
+        </TabsContent>
+
+        {/* Tab: Financeiro — recebimentos do paciente. Recepção só lê; admin lança e dá baixa. */}
+        <TabsContent value="financeiro" className="pt-2">
+          <ProntuarioFinanceiroTab
+            pacienteId={paciente.id}
+            pacienteNome={paciente.nome}
+            isAdmin={isAdmin}
+          />
         </TabsContent>
       </Tabs>
 

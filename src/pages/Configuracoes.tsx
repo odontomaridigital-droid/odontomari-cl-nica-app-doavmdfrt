@@ -17,6 +17,7 @@ import { CatalogoMedicamentos } from '@/components/config/CatalogoMedicamentos'
 import { ModelosReceita } from '@/components/config/ModelosReceita'
 import { ModelosDocumento } from '@/components/config/ModelosDocumento'
 import { CorrecoesIAPainel } from '@/components/config/CorrecoesIAPainel'
+import { CatalogoFinanceiro } from '@/components/config/CatalogoFinanceiro'
 import {
   Dialog,
   DialogContent,
@@ -308,6 +309,9 @@ export const ConfiguracoesPage: React.FC = () => {
           <TabsTrigger value="mensagens" className="text-xs sm:text-sm">
             Mensagens
           </TabsTrigger>
+          <TabsTrigger value="financeiro" className="text-xs sm:text-sm">
+            Financeiro
+          </TabsTrigger>
           <TabsTrigger value="bloqueios" className="text-xs sm:text-sm">
             Bloqueios de Agenda ({bloqueios.length})
           </TabsTrigger>
@@ -555,6 +559,11 @@ export const ConfiguracoesPage: React.FC = () => {
 
         <TabsContent value="mensagens" className="space-y-4 pt-2">
           <CatalogoMensagens />
+        </TabsContent>
+
+        {/* Cadastros do Financeiro: áreas de recebimento (nome + cor) e categorias de despesa */}
+        <TabsContent value="financeiro" className="space-y-4 pt-2">
+          <CatalogoFinanceiro />
         </TabsContent>
 
         <TabsContent value="procedimentos" className="space-y-4 pt-2">

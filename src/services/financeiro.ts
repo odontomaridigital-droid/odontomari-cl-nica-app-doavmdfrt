@@ -243,6 +243,13 @@ export const parcelasService = {
 
 // =================== PARCELAS DE DESPESA ===================
 export const parcelasDespesaService = {
+  async getAll(): Promise<ParcelaDespesa[]> {
+    return await pb.collection('financeiro_parcelas_despesa').getFullList<ParcelaDespesa>({
+      expand: 'despesa,despesa.categoria',
+      sort: 'vencimento,-created',
+    })
+  },
+
   async getByDespesa(despesaId: string): Promise<ParcelaDespesa[]> {
     return await pb.collection('financeiro_parcelas_despesa').getFullList<ParcelaDespesa>({
       filter: `despesa = "${despesaId}"`,

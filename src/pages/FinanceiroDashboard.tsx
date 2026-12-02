@@ -242,7 +242,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
           key: p.id,
           data: somenteData(p.data_pagamento || p.vencimento),
           descricao: p.expand?.receita?.descricao || 'Recebimento',
-          sub: p.expand?.receita?.expand?.paciente?.name,
+          sub: p.expand?.receita?.expand?.paciente?.nome,
           valor: p.valor || 0,
           parcela: p,
         }))
@@ -252,7 +252,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
         key: p.id,
         data: somenteData(p.vencimento),
         descricao: p.expand?.receita?.descricao || 'Recebimento',
-        sub: p.expand?.receita?.expand?.paciente?.name,
+        sub: p.expand?.receita?.expand?.paciente?.nome,
         valor: p.valor || 0,
         parcela: p,
       }))
@@ -268,7 +268,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
           key: p.id,
           data: somenteData(p.data_pagamento || p.vencimento),
           descricao: p.expand?.receita?.descricao || 'Recebimento',
-          sub: p.expand?.receita?.expand?.paciente?.name,
+          sub: p.expand?.receita?.expand?.paciente?.nome,
           valor: p.valor || 0,
           parcela: p,
         }))
@@ -280,7 +280,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
           key: p.id,
           data: somenteData(p.vencimento),
           descricao: p.expand?.receita?.descricao || 'Recebimento',
-          sub: p.expand?.receita?.expand?.paciente?.name,
+          sub: p.expand?.receita?.expand?.paciente?.nome,
           valor: p.valor || 0,
           parcela: p,
         }))
@@ -311,7 +311,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
   }, [origem, areas, mes])
 
   const nomePacienteOrigem = (p: ParcelaFinanceira | null): string =>
-    p?.expand?.receita?.expand?.paciente?.name || ''
+    p?.expand?.receita?.expand?.paciente?.nome || ''
 
   const telefonePaciente = (p: ParcelaFinanceira | null): string =>
     p?.expand?.receita?.expand?.paciente?.telefone || ''

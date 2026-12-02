@@ -80,7 +80,7 @@ export const FinanceiroFluxoPage: React.FC = () => {
     // pagamento; abertas/vencidas entram pelo vencimento (regime de competência
     // simplificado: o mês mostra o que aconteceu e o que era esperado).
     for (const p of parcelas) {
-      const rec = (p.expand?.receita as ReceitaFinanceira | undefined) ?? null
+      const rec = p.expand?.receita ?? null
       const dataRef =
         p.status === 'paga'
           ? somenteData(p.data_pagamento || p.vencimento)
@@ -91,7 +91,7 @@ export const FinanceiroFluxoPage: React.FC = () => {
         tipo: 'entrada',
         data: dataRef,
         descricao: rec?.descricao || 'Recebimento',
-        detalhe: rec?.expand?.paciente?.name,
+        detalhe: rec?.expand?.paciente?.nome,
         valor: p.valor || 0,
         meio: p.meio_pagamento || rec?.meio_pagamento,
         pago: p.status === 'paga',

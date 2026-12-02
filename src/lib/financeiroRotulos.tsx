@@ -21,10 +21,12 @@ export const ROTULOS_STATUS_PARCELA: Record<string, string> = {
   aberta: 'Aberta',
   paga: 'Paga',
   parcial: 'Parcial',
+  atrasada: 'Atrasada',
 }
 
 export function BadgeStatusParcela({ status }: { status: string }) {
   const pago = status === 'paga'
+  const atrasada = status === 'atrasada'
   return (
     <Badge
       variant="outline"
@@ -32,7 +34,9 @@ export function BadgeStatusParcela({ status }: { status: string }) {
         'text-[11px] font-medium',
         pago
           ? 'bg-green-50 text-green-700 border-green-200'
-          : 'bg-amber-50 text-amber-700 border-amber-200',
+          : atrasada
+            ? 'bg-red-50 text-marca-vermelho border-marca-vermelho/30'
+            : 'bg-amber-50 text-amber-700 border-amber-200',
       )}
     >
       {ROTULOS_STATUS_PARCELA[status] || status}

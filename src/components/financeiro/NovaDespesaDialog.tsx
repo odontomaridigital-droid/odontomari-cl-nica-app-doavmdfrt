@@ -181,7 +181,9 @@ export const NovaDespesaDialog: React.FC<Props> = ({ open, onOpenChange, onSalvo
               <Input
                 id="desp-valor"
                 value={valor}
-                onChange={(e) => setValor(formatValorInput(e.target.value))}
+                onFocus={() => valorNumero > 0 && setValor(formatValorInput(valorNumero))}
+                onChange={(e) => setValor(e.target.value)}
+                onBlur={() => setValor(valorNumero > 0 ? formatValorInput(valorNumero) : '')}
                 inputMode="decimal"
                 placeholder="0,00"
               />
