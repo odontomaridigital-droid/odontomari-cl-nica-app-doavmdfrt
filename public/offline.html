@@ -1,0 +1,90 @@
+/* Página offline do Odontomari — servida pelo service worker quando não há conexão. Arquivo
+estático (sem JS de build): o SW responde /offline.html a qualquer navegação que falhe. Estilo
+inline, na identidade da marca. */
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#C8202E" />
+    <title>Odontomari — Sem internet</title>
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family:
+          Roboto,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: #f8fafc;
+        color: #1e293b;
+        text-align: center;
+      }
+      .caixa {
+        max-width: 26rem;
+      }
+      img {
+        width: 88px;
+        height: 88px;
+        object-fit: contain;
+        margin: 0 auto 4px;
+      }
+      h1 {
+        font-size: 1.35rem;
+        margin: 0 0 8px;
+        color: #c8202e;
+      }
+      p {
+        line-height: 1.6;
+        margin: 0 0 24px;
+        color: #475569;
+      }
+      button {
+        appearance: none;
+        border: 0;
+        border-radius: 10px;
+        background: #c8202e;
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 600;
+        padding: 12px 28px;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #c8202e;
+        outline-offset: 3px;
+      }
+      .dica {
+        font-size: 0.85rem;
+        color: #64748b;
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="caixa">
+      <img src="/icons/icon-192.png" alt="" width="88" height="88" />
+      <h1>Você está sem internet</h1>
+      <p>
+        O Odontomari precisa de conexão para mostrar agenda, pacientes e prontuários com segurança.
+        Verifique o Wi-Fi ou os dados móveis e tente de novo.
+      </p>
+      <button onclick="location.reload()">Tentar de novo</button>
+      <p class="dica">
+        Assim que a internet voltar, o app atualiza sozinho para a versão mais recente.
+      </p>
+    </main>
+  </body>
+</html>

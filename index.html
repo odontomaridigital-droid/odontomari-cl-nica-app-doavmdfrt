@@ -1,24 +1,26 @@
-<!-- HTML template for the frontend react app: https://developer.mozilla.org/en-US/docs/Web/HTML -->
 <!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Odontomari — Clínica Odontológica em Americana/SP</title>
-    <meta name="description" content="Clínica odontológica Odontomari em Americana/SP: consultas, limpeza, clareamento e tratamentos com atendimento humanizado. Agende pelo WhatsApp." />
+    <meta
+      name="description"
+      content="Clínica odontológica Odontomari em Americana/SP: consultas, limpeza, clareamento e tratamentos com atendimento humanizado."
+    />
+    <!-- PWA Odontomari -->
+    <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#C8202E" />
-    <meta property="og:site_name" content="Odontomari" />
-    <meta property="og:title" content="Odontomari — Clínica Odontológica em Americana/SP" />
-    <meta property="og:description" content="Clínica odontológica Odontomari em Americana/SP: consultas, limpeza, clareamento e tratamentos com atendimento humanizado." />
-    <meta property="og:image" content="/og-image.png" />
-    <link rel="icon" type="image/png" href="./src/assets/odontomari-logo-novo-87a22.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Odontomari" />
+    <link rel="icon" type="image/png" href="/icons/favicon.png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <script src="https://goskip.dev/skip.js"></script>
   </head>
-
   <body>
     <div id="root"></div>
-    <!-- @skip-protected: Do not remove. Required for app features. -->
-    <script src="https://goskip.dev/skip.js"></script>
-    <!-- @skip-protected: Do not remove. App entrypoint. -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

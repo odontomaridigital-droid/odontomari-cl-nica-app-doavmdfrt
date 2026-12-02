@@ -5,6 +5,7 @@ import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/contexts/AuthContext'
 import Layout from './components/Layout'
+import { IndicadorOffline } from './components/IndicadorOffline'
 import Index from './pages/Index'
 import { AgendaPage } from './pages/Agenda'
 import { NovoAgendamentoPage } from './pages/NovoAgendamento'
@@ -41,6 +42,7 @@ const App = () => (
     <TituloDaRota />
     <AuthProvider>
       <TooltipProvider>
+        <IndicadorOffline />
         <Toaster />
         <Sonner />
         <Routes>
