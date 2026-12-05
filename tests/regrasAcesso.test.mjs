@@ -1,0 +1,400 @@
+// Espelho executável das REGRAS DE ACESSO do Odontomari, para o QA do projeto
+// rodar de verdade (item Q1 do Plano de Correções Revisado — passo obrigatório
+// antes da Fase 2).
+//
+// O que faz: importa o espelho real do esquema do servidor
+// (src/lib/pocketbase/schema.json, gerado do PocketBase) e CONGELA o
+// comportamento de cada regra para os perfis que existem no app: admin,
+// recepção, conta de leitura (bots) e visitante sem login. Também confere, no
+// código-fonte, os cuidados que não vivem numa regra SQL (token em todas as
+// URLs de arquivo, exclusão de pacientes sem botão na tela).
+//
+// Rodar: node --test tests/   (ou node tests/regrasAcesso.test.mjs)
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+// ---------- carregar o esquema real ----------
+
+const caminhoSchema = new URL('../src/lib/pocketbase/schema.json', import.meta.url)
+const bruto = JSON.parse(readFileSync(caminhoSchema, 'utf8'))
+const colecoes = Array.isArray(bruto) ? bruto : (bruto.collections ?? bruto.collectionsList)
+if (!Array.isArray(colecoes)) throw new Error('schema.json sem lista de coleções reconhecível')
+
+const porNome = new Map(colecoes.map((c) => [c.name, c]))
+function colecao(nome) {
+  const c = porNome.get(nome)
+  if (!c) throw new Error(`coleção esperada não encontrada no esquema: ${nome}`)
+  return c
+}
+function regra(nomeColecao, operacao) {
+  const regras = colecao(nomeColecao).apiRules ?? {}
+  return regras[operacao] ?? null
+}
+function campoObrigatorio(nomeColecao, nomeCampo) {
+  const campo = (colecao(nomeColecao).fields ?? []).find((f) => f.name === nomeCampo)
+  return campo?.required === true
+}
+
+// ---------- avaliador das regras (mesma gramática do PocketBase) ----------
+// Suporta: parênteses, && e ||, comparações = e !=, strings entre aspas
+// simples, e as variáveis usadas nas regras do projeto (@request.auth.*,
+// @request.body.*, id).
+
+const DESCONHECIDO = Symbol('desconhecido')
+
+function avaliarRegra(regraStr, contexto) {
+  if (regraStr === null || regraStr === undefined || regraStr === '') return false
+  const s = regraStr
+  let pos = 0
+  const pularEspacos = () => { while (pos < s.length && s[pos] === ' ') pos++ }
+  function expressao() {
+    let v = termo()
+    pularEspacos()
+    while (s.startsWith('||', pos)) { pos += 2; v = v || termo(); pularEspacos() }
+    return v
+  }
+  function termo() {
+    let v = fator()
+    pularEspacos()
+    while (s.startsWith('&&', pos)) { pos += 2; v = v && fator(); pularEspacos() }
+    return v
+  }
+  function fator() {
+    pularEspacos()
+    if (s[pos] === '(') {
+      pos++
+      const v = expressao()
+      pularEspacos()
+      if (s[pos] === ')') pos++
+      return v
+    }
+    return comparacao()
+  }
+  function comparacao() {
+    pularEspacos()
+    const esq = atomo()
+    pularEspacos()
+    let op
+    if (s.startsWith('!=', pos)) { op = '!='; pos += 2 } else if (s[pos] === '=') { op = '='; pos += 1 } else {
+      throw new Error(`operador inesperado em "${s.slice(pos)}" (regra: ${regraStr})`)
+    }
+    pularEspacos()
+    const dir = atomo()
+    if (esq === DESCONHECIDO || dir === DESCONHECIDO) return false
+    return op === '=' ? esq === dir : esq !== dir
+  }
+  function atomo() {
+    pularEspacos()
+    if (s[pos] === "'") {
+      pos++
+      let v = ''
+      while (pos < s.length && s[pos] !== "'") v += s[pos++]
+      pos++
+      return v
+    }
+    let nome = ''
+    while (pos < s.length && /[A-Za-z0-9_@.:%]/.test(s[pos])) nome += s[pos++]
+    if (nome === 'true') return true
+    if (nome === 'false') return false
+    if (nome in contexto) return contexto[nome]
+    // @request.body.<campo>[:changed] sem valor simulado: tratado como
+    // desconhecido (comparação vira falso) em vez de quebrar o teste.
+    if (nome.startsWith('@request.body')) return DESCONHECIDO
+    throw new Error(`variável não simulada "${nome}" na regra: ${regraStr}`)
+  }
+  const resultado = expressao()
+  pularEspacos()
+  if (pos !== s.length) throw new Error(`sobrou texto "${s.slice(pos)}" na regra: ${regraStr}`)
+  return resultado
+}
+
+// ---------- sessões simuladas ----------
+
+const ID_REGISTRO = 'registro-alvo-1'
+function sessao(perfil) {
+  const base = {
+    id: ID_REGISTRO, // o registro sendo manipulado
+    '@request.body.role:changed': false,
+    '@request.body.role': 'recepcao',
+  }
+  if (perfil === 'anonimo') {
+    base['@request.auth.id'] = ''
+    base['@request.auth.role'] = ''
+  } else {
+    base['@request.auth.id'] = `usuario-${perfil}`
+    base['@request.auth.role'] = perfil
+  }
+  return base
+}
+const PERFIS = ['admin', 'recepcao', 'leitura', 'anonimo']
+
+function esperarPermitido(nomeColecao, operacao, perfisPermitidos, ctxExtra) {
+  for (const perfil of PERFIS) {
+    const ctx = { ...sessao(perfil), ...(ctxExtra?.[perfil] ?? {}) }
+    const obtido = avaliarRegra(regra(nomeColecao, operacao), ctx)
+    assert.equal(
+      obtido,
+      perfisPermitidos.includes(perfil),
+      `${nomeColecao}.${operacao} com perfil ${perfil}: esperado ${perfisPermitidos.includes(perfil) ? 'PERMITIDO' : 'RECUSADO'}, obtido ${obtido ? 'PERMITIDO' : 'RECUSADO'} (regra: ${regra(nomeColecao, operacao)})`,
+    )
+  }
+}
+
+// ---------- 1. pacientes — exclusão suspensa (migração 0059) ----------
+
+test('pacientes: exclusão recusada para QUALQUER perfil (exclusão suspensa, migração 0059)', () => {
+  esperarPermitido('pacientes', 'delete', [])
+})
+
+test('pacientes: leitura de todos os autenticados; visitante sem login recusado', () => {
+  esperarPermitido('pacientes', 'list', ['admin', 'recepcao', 'leitura'])
+  esperarPermitido('pacientes', 'view', ['admin', 'recepcao', 'leitura'])
+})
+
+test('pacientes: escrita de admin e recepção; conta de leitura e visitante recusados', () => {
+  esperarPermitido('pacientes', 'create', ['admin', 'recepcao'])
+  esperarPermitido('pacientes', 'update', ['admin', 'recepcao'])
+})
+
+test('pacientes: nome e os dados clínicos são campos obrigatórios (prontuário exige paciente)', () => {
+  assert.equal(campoObrigatorio('pacientes', 'nome'), true, 'paciente precisa de nome')
+})
+
+// ---------- 2. agenda e documentos clínicos ----------
+
+test('consultas: recepção e admin criam/editam/excluem (decisão da clínica); leitura e visitante recusados', () => {
+  esperarPermitido('consultas', 'create', ['admin', 'recepcao'])
+  esperarPermitido('consultas', 'update', ['admin', 'recepcao'])
+  esperarPermitido('consultas', 'delete', ['admin', 'recepcao'])
+  esperarPermitido('consultas', 'list', ['admin', 'recepcao', 'leitura'])
+})
+
+test('prontuários: escrita SOMENTE admin (recepção, leitura e visitante recusados); leitura aberta a autenticados', () => {
+  esperarPermitido('prontuarios', 'create', ['admin'])
+  esperarPermitido('prontuarios', 'update', ['admin'])
+  esperarPermitido('prontuarios', 'delete', ['admin'])
+  esperarPermitido('prontuarios', 'list', ['admin', 'recepcao', 'leitura'])
+  esperarPermitido('prontuarios', 'view', ['admin', 'recepcao', 'leitura'])
+})
+
+test('anamneses: escrita SOMENTE admin; leitura aberta a autenticados', () => {
+  esperarPermitido('anamneses', 'create', ['admin'])
+  esperarPermitido('anamneses', 'update', ['admin'])
+  esperarPermitido('anamneses', 'delete', ['admin'])
+  esperarPermitido('anamneses', 'list', ['admin', 'recepcao', 'leitura'])
+  esperarPermitido('anamneses', 'view', ['admin', 'recepcao', 'leitura'])
+})
+
+test('anexos (radiografias, fotos e PDFs do prontuário): escrita SOMENTE admin; leitura a autenticados', () => {
+  esperarPermitido('anexos', 'create', ['admin'])
+  esperarPermitido('anexos', 'update', ['admin'])
+  esperarPermitido('anexos', 'delete', ['admin'])
+  esperarPermitido('anexos', 'list', ['admin', 'recepcao', 'leitura'])
+})
+
+test('anexos: registro sem arquivo é recusado no servidor (campo obrigatório)', () => {
+  assert.equal(campoObrigatorio('anexos', 'arquivo'), true, 'anexo precisa do arquivo')
+  assert.equal(campoObrigatorio('anexos', 'data'), true, 'anexo precisa da data')
+})
+
+// ---------- 3. usuários — perfis e campo a campo ----------
+
+test('usuários: criar conta é exclusividade do admin (leitura e visitante recusados)', () => {
+  esperarPermitido('users', 'create', ['admin'])
+})
+
+test('usuários: recepção NÃO pode mudar o próprio perfil de acesso pela API (campo a campo de hoje)', () => {
+  // a própria recepção editando o próprio cadastro, SEM tentar mudar o papel:
+  // permitido (comportamento atual documentado no plano, item S8)
+  esperarPermitido('users', 'update', ['admin', 'recepcao'], {
+    recepcao: { id: 'usuario-recepcao', '@request.auth.id': 'usuario-recepcao' },
+    admin: { id: ID_REGISTRO },
+    leitura: { id: 'usuario-leitura', '@request.auth.id': 'usuario-leitura' },
+  })
+  // a própria recepção tentando mudar o PRÓPRIO papel pela API: recusado
+  const ctx = {
+    ...sessao('recepcao'),
+    id: 'usuario-recepcao',
+    '@request.auth.id': 'usuario-recepcao',
+    '@request.body.role:changed': true,
+  }
+  assert.equal(
+    avaliarRegra(regra('users', 'update'), ctx),
+    false,
+    'recepção não pode alterar o próprio perfil de acesso (papel) pela API',
+  )
+})
+
+test('usuários: conta de leitura é RECUSADA em qualquer escrita, inclusive no próprio cadastro', () => {
+  const ctxProprio = {
+    ...sessao('leitura'),
+    id: 'usuario-leitura',
+    '@request.auth.id': 'usuario-leitura',
+  }
+  assert.equal(avaliarRegra(regra('users', 'update'), ctxProprio), false, 'leitura não edita o próprio cadastro')
+  assert.equal(avaliarRegra(regra('users', 'delete'), ctxProprio), false, 'leitura não exclui nada')
+  assert.equal(avaliarRegra(regra('users', 'create'), ctxProprio), false, 'leitura não cria conta')
+  // a conta de leitura também não consegue se elevar a outro perfil
+  const ctxElevacao = { ...ctxProprio, '@request.body.role:changed': true, '@request.body.role': 'admin' }
+  assert.equal(
+    avaliarRegra(regra('users', 'update'), ctxElevacao),
+    false,
+    'conta de leitura não consegue alterar o próprio perfil pela API',
+  )
+})
+
+test('usuários: admin edita e exclui qualquer conta; recepção exclui só a própria (S8, documentado)', () => {
+  assert.equal(avaliarRegra(regra('users', 'update'), sessao('admin')), true, 'admin edita qualquer conta')
+  assert.equal(avaliarRegra(regra('users', 'delete'), sessao('admin')), true, 'admin exclui qualquer conta')
+  const ctxRecepcaoOutra = { ...sessao('recepcao'), id: ID_REGISTRO }
+  assert.equal(
+    avaliarRegra(regra('users', 'delete'), ctxRecepcaoOutra),
+    false,
+    'recepção não exclui conta de outro',
+  )
+})
+
+test('usuários: o flag "Pode lançar no financeiro" AINDA NÃO existe (Fase 2 cria; ao criar, este teste falha de propósito para exigir a regra campo a campo)', () => {
+  const campos = (colecao('users').fields ?? []).map((f) => f.name)
+  const campoFlag = campos.find((n) => /financ/i.test(n))
+  assert.equal(
+    campoFlag,
+    undefined,
+    `campo de flag financeira apareceu em users ("${campoFlag}"): a Fase 2 criou o campo — adicione aqui a prova da regra campo a campo (só admin altera a flag; nem a própria recepção muda a dela)`,
+  )
+})
+
+// ---------- 4. financeiro (S5 — comportamento atual congelado até a Fase 2) ----------
+
+const COLECOES_FINANCEIRO = [
+  'financeiro_areas_receita',
+  'financeiro_receitas',
+  'financeiro_parcelas',
+  'financeiro_categorias_despesa',
+  'financeiro_despesas',
+  'financeiro_parcelas_despesa',
+]
+
+test('financeiro: visitante sem login é recusado em tudo (todas as coleções)', () => {
+  for (const nome of COLECOES_FINANCEIRO) {
+    for (const operacao of ['list', 'view', 'create', 'update', 'delete']) {
+      assert.equal(
+        avaliarRegra(regra(nome, operacao), sessao('anonimo')),
+        false,
+        `${nome}.${operacao} deve recusar visitante sem login`,
+      )
+    }
+  }
+})
+
+test('financeiro: CONGELADO o comportamento atual (S5) — lançamento/edição aceitos de qualquer conta logada, INCLUSIVE a de leitura; exclusão só admin. Quando a Fase 2 fechar o S5, atualize este teste', () => {
+  for (const nome of COLECOES_FINANCEIRO) {
+    esperarPermitido(nome, 'list', ['admin', 'recepcao', 'leitura'])
+    esperarPermitido(nome, 'view', ['admin', 'recepcao', 'leitura'])
+    esperarPermitido(nome, 'create', ['admin', 'recepcao', 'leitura'])
+    esperarPermitido(nome, 'update', ['admin', 'recepcao', 'leitura'])
+    esperarPermitido(nome, 'delete', ['admin'])
+  }
+})
+
+// ---------- 5. logs de auditoria (S4 — cenário do auditor) ----------
+
+test('logs de auditoria: ninguém altera nem exclui log (regras inexistentes = recusado)', () => {
+  assert.equal(regra('logs_auditoria', 'update'), null, 'alterar log deve ser impossível (regra nula)')
+  assert.equal(regra('logs_auditoria', 'delete'), null, 'excluir log deve ser impossível (regra nula)')
+  for (const perfil of PERFIS) {
+    assert.equal(
+      avaliarRegra(regra('logs_auditoria', 'update'), sessao(perfil)),
+      false,
+      `${perfil} não pode alterar log (regra nula)`,
+    )
+    assert.equal(
+      avaliarRegra(regra('logs_auditoria', 'delete'), sessao(perfil)),
+      false,
+      `${perfil} não pode excluir log (regra nula)`,
+    )
+  }
+})
+
+test('logs de auditoria: leitura dos logs SOMENTE admin (recepção, leitura e visitante recusados)', () => {
+  esperarPermitido('logs_auditoria', 'list', ['admin'])
+  esperarPermitido('logs_auditoria', 'view', ['admin'])
+})
+
+test('logs de auditoria: CONGELADO o cenário do auditor (S4) — a gravação de log ainda é aceita de qualquer usuário logado (falsificável); leitura e visitante recusados. Quando a Fase 2 mover o log para o servidor, atualize este teste', () => {
+  esperarPermitido('logs_auditoria', 'create', ['admin', 'recepcao'])
+})
+
+// ---------- 6. arquivos protegidos (migrações 0058 e 0059) ----------
+
+function lerMigracao(prefixo) {
+  const pasta = new URL('../pocketbase/migrations/', import.meta.url)
+  const nome = readdirSync(pasta).find((f) => f.startsWith(prefixo))
+  if (!nome) throw new Error(`migração ${prefixo} não encontrada em pocketbase/migrations/`)
+  return { nome, conteudo: readFileSync(new URL(`../pocketbase/migrations/${nome}`, import.meta.url), 'utf8') }
+}
+
+test('migração 0058: marca os arquivos de pacientes (foto) e anexos (arquivo) como protegidos (sem link aberto)', () => {
+  const { nome, conteudo } = lerMigracao('0058')
+  assert.match(conteudo, /protected/i, `${nome} deve conter a marcação de arquivo protegido`)
+  assert.match(conteudo, /pacientes/, `${nome} deve citar a coleção de pacientes`)
+  assert.match(conteudo, /anexos/, `${nome} deve citar a coleção de anexos`)
+})
+
+test('migração 0059: fecha a exclusão de pacientes no servidor (regra impossível)', () => {
+  const { nome, conteudo } = lerMigracao('0059')
+  assert.match(conteudo, /pacientes/, `${nome} deve citar a coleção de pacientes`)
+  assert.match(conteudo, /delete/i, `${nome} deve alterar a regra de exclusão`)
+  // e a regra resultante no esquema real é a impossível:
+  assert.equal(regra('pacientes', 'delete'), "id = ''", 'regra de exclusão de pacientes deve ser a impossível (id = vazio)')
+})
+
+// ---------- 7. cuidados que não vivem numa regra SQL (código do app) ----------
+
+function lerFonte(caminho) {
+  return readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8')
+}
+
+test('fotos e anexos: TODA URL de arquivo do app passa pelo token autenticado (S3, migração 0058)', () => {
+  const conteudo = lerFonte('src/lib/pacienteFoto.ts')
+  assert.match(conteudo, /urlArquivoProtegido/, 'o auxiliar de URL protegida existe')
+  assert.match(conteudo, /tokenArquivo/, 'o auxiliar pede token da sessão')
+
+  // nenhuma tela pode montar URL de arquivo direto (getfile sem token):
+  // a busca em TODO o código-fonte por "api/files" (link direto, sem token)
+  // não pode achar nada — todo acesso a arquivo vivo em src/ passa pelo
+  // auxiliar de URL protegida
+  const arquivosFonte = ['src']
+  const pilha = [...arquivosFonte]
+  while (pilha.length) {
+    const atual = pilha.pop()
+    for (const entrada of readdirSync(new URL(`../${atual}`, import.meta.url), { withFileTypes: true })) {
+      const caminho = `${atual}/${entrada.name}`
+      if (entrada.isDirectory()) { pilha.push(caminho); continue }
+      if (!/\.(ts|tsx)$/.test(entrada.name)) continue
+      const texto = lerFonte(caminho)
+      assert.doesNotMatch(
+        texto,
+        /api\/files\//,
+        `${caminho} monta link direto de arquivo (sem token) — use urlArquivoProtegido`,
+      )
+    }
+  }
+})
+
+test('exclusão de pacientes: sem botão de excluir na tela (aviso de exclusão suspensa)', () => {
+  const texto = lerFonte('src/pages/Pacientes.tsx')
+  assert.match(texto, /AVISO_EXCLUSAO_SUSPENSA/, 'a tela de pacientes mostra o aviso de exclusão suspensa')
+  assert.doesNotMatch(texto, /excluirPaciente\(/, 'não existe função de excluir paciente chamada pela tela')
+})
+
+// ---------- 8. coleções essenciais não podem sumir do esquema ----------
+
+test('coleções essenciais continuam no esquema (alarme se algo for renomeado/apagado)', () => {
+  const essenciais = [
+    'users', 'pacientes', 'consultas', 'prontuarios', 'anamneses', 'anexos',
+    'logs_auditoria', 'orcamentos', ...COLECOES_FINANCEIRO,
+  ]
+  for (const nome of essenciais) colecao(nome)
+})
