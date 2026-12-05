@@ -96,11 +96,19 @@ export const pacientesService = {
   },
 
   async delete(id: string, motivo?: string): Promise<boolean> {
+    // O nome vai no log antes do registro desaparecer (depois do delete não há como ler).
+    let nome = ''
+    try {
+      const p = await pb.collection('pacientes').getOne<{ nome?: string }>(id)
+      nome = p?.nome || ''
+    } catch {
+      // segue sem nome; o id continua no log
+    }
     const ok = await pb.collection('pacientes').delete(id)
     registrarLog(
       'excluiu',
       'paciente',
-      `Excluiu paciente (id ${id})${motivo ? ` - motivo: ${motivo}` : ''}`,
+      `Excluiu paciente ${nome || `(id ${id})`}${motivo ? ` — motivo: ${motivo}` : ''}`,
       id,
     )
     return ok

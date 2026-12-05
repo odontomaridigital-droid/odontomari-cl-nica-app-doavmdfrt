@@ -63,6 +63,13 @@ const formatarDataHora = (iso?: string): string => {
   }
 }
 
+/** Extrai o motivo do texto "Excluiu paciente NOME — motivo: X" das exclusões de paciente. */
+const extrairMotivoPaciente = (log: LogAuditoria): string | null => {
+  if (log.acao !== 'excluiu' || log.entidade !== 'paciente') return null
+  const m = log.descricao.match(/motivo:\s*(.+)$/i)
+  return m ? m[1] : null
+}
+
 const PER_PAGE = 30
 
 export const LogsPage: React.FC = () => {
@@ -261,54 +268,64 @@ export const LogsPage: React.FC = () => {
             </p>
           </Card>
         ) : (
-          logs.map((log) => (
-            <div
-              key={log.id}
-              className="bg-white rounded-lg border border-slate-200 shadow-sm px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4"
-            >
-              {/* Quando */}
-              <div className="sm:w-36 shrink-0 text-xs text-slate-500 font-medium">
-                {formatarDataHora(log.created)}
-              </div>
-
-              {/* Quem */}
-              <div className="sm:w-48 shrink-0 flex items-center gap-1.5 min-w-0">
-                <div className="w-6 h-6 rounded-full bg-marca-vermelho flex items-center justify-center text-white text-[10px] font-semibold shrink-0">
-                  {(log.usuario_nome || '?').charAt(0).toUpperCase()}
+          logs.map((log) => {
+            const motivoPaciente = extrairMotivoPaciente(log)
+            return (
+              <div
+                key={log.id}
+                className="bg-white rounded-lg border border-slate-200 shadow-sm px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4"
+              >
+                {/* Quando */}
+                <div className="sm:w-36 shrink-0 text-xs text-slate-500 font-medium">
+                  {formatarDataHora(log.created)}
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-800 truncate flex items-center gap-1">
-                    <User className="w-3 h-3 text-slate-400" />
-                    {log.usuario_nome}
-                  </p>
-                  <span
-                    className={cn(
-                      'text-[10px] font-medium',
-                      log.papel === 'admin' ? 'text-marca-vermelho' : 'text-slate-400',
-                    )}
+
+                {/* Quem */}
+                <div className="sm:w-48 shrink-0 flex items-center gap-1.5 min-w-0">
+                  <div className="w-6 h-6 rounded-full bg-marca-vermelho flex items-center justify-center text-white text-[10px] font-semibold shrink-0">
+                    {(log.usuario_nome || '?').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 truncate flex items-center gap-1">
+                      <User className="w-3 h-3 text-slate-400" />
+                      {log.usuario_nome}
+                    </p>
+                    <span
+                      className={cn(
+                        'text-[10px] font-medium',
+                        log.papel === 'admin' ? 'text-marca-vermelho' : 'text-slate-400',
+                      )}
+                    >
+                      {log.papel === 'admin' ? 'Administrador' : 'Recepção'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Ação + entidade */}
+                <div className="sm:w-56 shrink-0 flex items-center gap-1.5 flex-wrap">
+                  <Badge
+                    variant="outline"
+                    className={cn('text-[10px] px-1.5 py-0 capitalize', COR_ACAO[log.acao] || '')}
                   >
-                    {log.papel === 'admin' ? 'Administrador' : 'Recepção'}
+                    {log.acao}
+                  </Badge>
+                  <span className="text-[11px] text-slate-500">
+                    {ROTULO_ENTIDADE[log.entidade] || log.entidade}
                   </span>
                 </div>
-              </div>
 
-              {/* Ação + entidade */}
-              <div className="sm:w-56 shrink-0 flex items-center gap-1.5 flex-wrap">
-                <Badge
-                  variant="outline"
-                  className={cn('text-[10px] px-1.5 py-0 capitalize', COR_ACAO[log.acao] || '')}
-                >
-                  {log.acao}
-                </Badge>
-                <span className="text-[11px] text-slate-500">
-                  {ROTULO_ENTIDADE[log.entidade] || log.entidade}
-                </span>
-              </div>
+                {/* Descrição */}
+                <p className="text-xs text-slate-700 flex-1 min-w-0 break-words">{log.descricao}</p>
 
-              {/* Descrição */}
-              <p className="text-xs text-slate-700 flex-1 min-w-0 break-words">{log.descricao}</p>
-            </div>
-          ))
+                {/* Motivo da exclusão de paciente — em destaque, para ler o porquê depois */}
+                {motivoPaciente && (
+                  <p className="sm:w-full basis-full bg-red-50 border border-red-200 rounded-md px-2.5 py-1.5 text-xs text-red-800">
+                    <span className="font-semibold">Motivo:</span> {motivoPaciente}
+                  </p>
+                )}
+              </div>
+            )
+          })
         )}
       </div>
 

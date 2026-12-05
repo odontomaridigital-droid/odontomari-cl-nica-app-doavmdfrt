@@ -20,6 +20,7 @@ import { pacienteFotoUrl } from '@/lib/pacienteFoto'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { CampoComIA } from '@/components/voz/CampoComIA'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -57,6 +58,15 @@ import {
   montarEnderecoTexto,
   enderecoDeRegistro,
 } from '@/lib/endereco'
+
+// Sugestões rápidas de motivo — escolha com 1 toque ou texto livre no campo abaixo
+const MOTIVOS_EXCLUSAO_SUGERIDOS = [
+  'Pedido do paciente',
+  'Mudou de cidade',
+  'Desistiu do tratamento',
+  'Falecimento',
+  'Cadastro duplicado',
+]
 
 export const PacientesPage: React.FC = () => {
   const { isAdmin, isLeitura } = useAuth()
@@ -325,6 +335,7 @@ export const PacientesPage: React.FC = () => {
 
   const [excluirAlvo, setExcluirAlvo] = useState<Paciente | null>(null)
   const [motivoExclusao, setMotivoExclusao] = useState('')
+  const [motivoDestacado, setMotivoDestacado] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
 
   const abrirExclusao = (p: Paciente, e: React.MouseEvent) => {
@@ -332,12 +343,14 @@ export const PacientesPage: React.FC = () => {
     if (!isAdmin) return
     setExcluirAlvo(p)
     setMotivoExclusao('')
+    setMotivoDestacado(false)
   }
 
   const confirmarExclusao = async () => {
     if (!excluirAlvo) return
     const motivo = motivoExclusao.trim()
     if (!motivo) {
+      setMotivoDestacado(true)
       toast({
         title: 'Informe o motivo da exclusão',
         description: 'O motivo fica registrado no log de auditoria.',
@@ -600,17 +613,46 @@ export const PacientesPage: React.FC = () => {
             <Label htmlFor="motivo-exclusao" className="text-xs">
               Motivo da exclusão *
             </Label>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sugestões de motivo">
+              {MOTIVOS_EXCLUSAO_SUGERIDOS.map((m) => (
+                <Button
+                  key={m}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-6 px-2 text-[11px] text-slate-600"
+                  onClick={() => {
+                    setMotivoExclusao(m)
+                    setMotivoDestacado(false)
+                  }}
+                >
+                  {m}
+                </Button>
+              ))}
+            </div>
             <Textarea
               id="motivo-exclusao"
               rows={3}
               value={motivoExclusao}
-              onChange={(e) => setMotivoExclusao(e.target.value)}
-              placeholder="Ex.: pedido do responsável, cadastro duplicado..."
-              className="text-xs sm:text-sm"
+              onChange={(e) => {
+                setMotivoExclusao(e.target.value)
+                if (e.target.value.trim()) setMotivoDestacado(false)
+              }}
+              placeholder="Escolha uma sugestão acima ou escreva o motivo..."
+              aria-invalid={motivoDestacado}
+              className={cn(
+                'text-xs sm:text-sm',
+                motivoDestacado && 'border-red-500 ring-1 ring-red-500 focus-visible:ring-red-500',
+              )}
               autoFocus
             />
+            {motivoDestacado && (
+              <p className="text-[11px] text-red-600 font-medium" role="alert">
+                Informe o motivo para poder excluir.
+              </p>
+            )}
             <p className="text-[11px] text-slate-500">
-              O motivo fica registrado no log de auditoria.
+              O motivo fica registrado no log de auditoria com a data e quem excluiu.
             </p>
           </div>
 
@@ -621,7 +663,7 @@ export const PacientesPage: React.FC = () => {
             <Button
               onClick={confirmarExclusao}
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
-              disabled={excluindo || !motivoExclusao.trim()}
+              disabled={excluindo}
             >
               {excluindo ? 'Excluindo...' : 'Excluir definitivamente'}
             </Button>
