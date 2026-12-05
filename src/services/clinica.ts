@@ -30,6 +30,8 @@ import {
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
 import { somenteData } from '@/lib/datas'
+import { urlArquivoProtegido } from '@/lib/pacienteFoto'
+import { ClientResponseError } from 'pocketbase'
 import type { RespostasAnamnese } from '@/lib/anamneseModelo'
 import type { CondicaoDente, FaceDente } from '@/lib/odontograma'
 import { registrarLog } from '@/services/logsAuditoria'
@@ -95,23 +97,37 @@ export const pacientesService = {
     return updated
   },
 
+  /**
+   * Exclusão SUSPENSA no servidor (remendo provisório da S2 do plano de
+   * correções, migração 0059): a regra do servidor recusa qualquer exclusão
+   * até o arquivamento definitivo ficar pronto (Fase 2). Capturamos o erro
+   * aqui para todas as telas mostrarem a mesma mensagem amigável.
+   */
   async delete(id: string, motivo?: string): Promise<boolean> {
-    // O nome vai no log antes do registro desaparecer (depois do delete não há como ler).
     let nome = ''
     try {
       const p = await pb.collection('pacientes').getOne<{ nome?: string }>(id)
       nome = p?.nome || ''
     } catch {
-      // segue sem nome; o id continua no log
+      // segue sem nome; o id continua na mensagem de erro
     }
-    const ok = await pb.collection('pacientes').delete(id)
-    registrarLog(
-      'excluiu',
-      'paciente',
-      `Excluiu paciente ${nome || `(id ${id})`}${motivo ? ` — motivo: ${motivo}` : ''}`,
-      id,
-    )
-    return ok
+    try {
+      const ok = await pb.collection('pacientes').delete(id)
+      registrarLog(
+        'excluiu',
+        'paciente',
+        `Excluiu paciente ${nome || `(id ${id})`}${motivo ? ` — motivo: ${motivo}` : ''}`,
+        id,
+      )
+      return ok
+    } catch (err) {
+      if (err instanceof ClientResponseError && (err.status === 403 || err.status === 400)) {
+        throw new Error(
+          `A exclusão de ${nome || 'pacientes'} está temporariamente suspensa; o arquivamento chegará em breve.`,
+        )
+      }
+      throw err
+    }
   },
 }
 
@@ -1721,8 +1737,12 @@ export const anexosService = {
     return ok
   },
 
-  /** URL do arquivo no PocketBase (mesmo padrão da foto do paciente). */
-  urlArquivo(anexo: AnexoPaciente): string {
-    return pb.files.getURL(anexo as never, anexo.arquivo)
+  /**
+   * URL do arquivo do anexo (mesmo padrão da foto do paciente). ASSÍNCRONA
+   * desde a migração 0058: o arquivo é protegido e a URL precisa do token da
+   * sessão. Retorna '' quando não há arquivo ou não há sessão.
+   */
+  async urlArquivo(anexo: AnexoPaciente): Promise<string> {
+    return await urlArquivoProtegido(anexo, anexo.arquivo)
   },
 }

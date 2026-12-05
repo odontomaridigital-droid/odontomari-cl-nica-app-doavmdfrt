@@ -33,6 +33,8 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
   const [dialogoAberto, setDialogoAberto] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [visualizado, setVisualizado] = useState<AnexoPaciente | null>(null)
+  /** URL protegida de cada anexo, com token — preenchida assim que carrega. */
+  const [urls, setUrls] = useState<Record<string, string>>({})
   const inputArquivo = useRef<HTMLInputElement>(null)
 
   const [titulo, setTitulo] = useState('')
@@ -115,8 +117,23 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
     }
   }
 
-  const urlDe = (item: AnexoPaciente) => anexosService.urlArquivo(item)
+  const urlDe = (item: AnexoPaciente) => urls[item.id] || ''
   const ehPdf = (item: AnexoPaciente) => item.arquivo?.endsWith('.pdf') === true
+
+  // Arquivos são PROTEGIDOS (migração 0058): cada URL é montada com o token
+  // da sessão, buscado no servidor. Vazio = ainda carregando.
+  useEffect(() => {
+    let ativo = true
+    setUrls({})
+    Promise.all(
+      itens.map(async (item) => [item.id, await anexosService.urlArquivo(item)] as const),
+    ).then((pares) => {
+      if (ativo) setUrls(Object.fromEntries(pares))
+    })
+    return () => {
+      ativo = false
+    }
+  }, [itens])
 
   return (
     <div className="space-y-3">
@@ -159,13 +176,20 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
                   <FileText className="h-7 w-7" />
                   <span className="text-[10px] font-medium">PDF</span>
                 </span>
-              ) : (
+              ) : urlDe(item) ? (
                 <img
                   src={urlDe(item)}
                   alt={item.titulo || 'Anexo do prontuário'}
                   className="h-full w-full object-cover"
                   loading="lazy"
                 />
+              ) : (
+                <span
+                  className="absolute inset-0 flex items-center justify-center"
+                  aria-label={`Carregando anexo ${item.titulo}`}
+                >
+                  <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+                </span>
               )}
               <span className="absolute inset-x-0 bottom-0 bg-black/55 text-white text-[9.5px] leading-tight px-1 py-0.5 truncate">
                 {item.titulo}
@@ -301,7 +325,12 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
               )}
 
               <div className="rounded-lg overflow-hidden bg-slate-900 flex items-center justify-center min-h-[46vh] max-h-[70vh]">
-                {ehPdf(visualizado) ? (
+                {urlDe(visualizado) === '' ? (
+                  <span className="flex items-center text-white/70 text-sm">
+                    <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                    Carregando...
+                  </span>
+                ) : ehPdf(visualizado) ? (
                   <object
                     data={urlDe(visualizado)}
                     type="application/pdf"
@@ -320,12 +349,17 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
                       </a>
                     </div>
                   </object>
-                ) : (
+                ) : urlDe(visualizado) ? (
                   <img
                     src={urlDe(visualizado)}
                     alt={`Imagem ampliada: ${visualizado.titulo || 'anexo do prontuário'}`}
                     className="max-h-[70vh] w-auto max-w-full object-contain"
                   />
+                ) : (
+                  <span className="flex items-center text-white/70 text-sm">
+                    <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                    Carregando imagem...
+                  </span>
                 )}
               </div>
             </div>

@@ -16,16 +16,14 @@ import { ultimoAtendimentoPorPaciente } from '@/lib/ultimoAtendimento'
 import { consultasService } from '@/services/clinica'
 import { DialogConsultaRealizada } from '@/components/DialogConsultaRealizada'
 import { useDebounce } from '@/hooks/use-debounce'
-import { pacienteFotoUrl } from '@/lib/pacienteFoto'
+import { urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { CampoComIA } from '@/components/voz/CampoComIA'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -42,12 +40,11 @@ import {
   Calendar,
   FileText,
   Clock,
-  MoreVertical,
   Edit2,
-  Trash2,
   Loader2,
   ImagePlus,
   Trash2 as TrashIcon,
+  Info,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -59,14 +56,9 @@ import {
   enderecoDeRegistro,
 } from '@/lib/endereco'
 
-// Sugestões rápidas de motivo — escolha com 1 toque ou texto livre no campo abaixo
-const MOTIVOS_EXCLUSAO_SUGERIDOS = [
-  'Pedido do paciente',
-  'Mudou de cidade',
-  'Desistiu do tratamento',
-  'Falecimento',
-  'Cadastro duplicado',
-]
+/** Aviso exibido no lugar da exclusão enquanto o arquivamento não chega (S2). */
+export const AVISO_EXCLUSAO_SUSPENSA =
+  'A exclusão de pacientes está temporariamente suspensa; o arquivamento chegará em breve.'
 
 export const PacientesPage: React.FC = () => {
   const { isAdmin, isLeitura } = useAuth()
@@ -272,9 +264,16 @@ export const PacientesPage: React.FC = () => {
     })
     setOrigem(p.origem || '')
     setOrigemComplemento(p.origem_complemento || '')
-    setFotoPreview(pacienteFotoUrl(p) || null)
+    // Foto é arquivo protegido (migração 0058): a URL vem do servidor, com o
+    // token da sessão. Vazio = ainda carregando (mostra o quadro vazio).
+    setFotoPreview(null)
     setFotoRemovida(false)
     fotoFileRef.current = null
+    if (p.foto) {
+      urlArquivoProtegido(p, p.foto).then((u) => {
+        if (u) setFotoPreview(u)
+      })
+    }
     setDialogOpen(true)
   }
 
@@ -333,49 +332,10 @@ export const PacientesPage: React.FC = () => {
     }
   }
 
-  const [excluirAlvo, setExcluirAlvo] = useState<Paciente | null>(null)
-  const [motivoExclusao, setMotivoExclusao] = useState('')
-  const [motivoDestacado, setMotivoDestacado] = useState(false)
-  const [excluindo, setExcluindo] = useState(false)
-
-  const abrirExclusao = (p: Paciente, e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!isAdmin) return
-    setExcluirAlvo(p)
-    setMotivoExclusao('')
-    setMotivoDestacado(false)
-  }
-
-  const confirmarExclusao = async () => {
-    if (!excluirAlvo) return
-    const motivo = motivoExclusao.trim()
-    if (!motivo) {
-      setMotivoDestacado(true)
-      toast({
-        title: 'Informe o motivo da exclusão',
-        description: 'O motivo fica registrado no log de auditoria.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    setExcluindo(true)
-    try {
-      await pacientesService.delete(excluirAlvo.id, motivo)
-      toast({ title: 'Paciente removido.' })
-      setExcluirAlvo(null)
-      loadPacientes(searchQuery)
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao excluir',
-        description: err.message,
-        variant: 'destructive',
-      })
-    } finally {
-      setExcluindo(false)
-    }
-  }
-
+  // S2 do plano de correções: a exclusão de pacientes está SUSPENSA — o botão
+  // saiu da lista e o aviso abaixo explica. O servidor também recusa qualquer
+  // tentativa (migração 0059), e `pacientesService.delete` traduz o erro para
+  // a mesma mensagem. O fluxo com motivo/arquivamento volta na Fase 2.
   return (
     <div className="space-y-6 pb-16 md:pb-8">
       {/* Header */}
@@ -510,17 +470,6 @@ export const PacientesPage: React.FC = () => {
                           <Edit2 className="w-3.5 h-3.5" />
                         </Button>
                       )}
-                      {isAdmin && !isLeitura && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-slate-400 hover:text-red-600"
-                          onClick={(e) => abrirExclusao(p, e)}
-                          title="Excluir paciente"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
                     </div>
                   </div>
 
@@ -593,83 +542,21 @@ export const PacientesPage: React.FC = () => {
       {/* Consulta realizada aberta "como foi" (toque no último atendimento) */}
       <DialogConsultaRealizada consulta={consultaAberta} onFechar={() => setConsultaAberta(null)} />
 
-      {/* Dialog de exclusão com motivo obrigatório */}
-      <Dialog open={!!excluirAlvo} onOpenChange={(open) => !open && setExcluirAlvo(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-700">
-              <Trash2 className="w-5 h-5 text-marca-vermelho" />
-              Excluir paciente
-            </DialogTitle>
-          </DialogHeader>
-
-          <p className="text-sm text-slate-600">
-            Tem certeza que deseja excluir o cadastro de{' '}
-            <span className="font-semibold text-slate-900">{excluirAlvo?.nome}</span>? Esta ação não
-            pode ser desfeita.
-          </p>
-
-          <div className="space-y-1.5 py-1">
-            <Label htmlFor="motivo-exclusao" className="text-xs">
-              Motivo da exclusão *
-            </Label>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sugestões de motivo">
-              {MOTIVOS_EXCLUSAO_SUGERIDOS.map((m) => (
-                <Button
-                  key={m}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-6 px-2 text-[11px] text-slate-600"
-                  onClick={() => {
-                    setMotivoExclusao(m)
-                    setMotivoDestacado(false)
-                  }}
-                >
-                  {m}
-                </Button>
-              ))}
-            </div>
-            <Textarea
-              id="motivo-exclusao"
-              rows={3}
-              value={motivoExclusao}
-              onChange={(e) => {
-                setMotivoExclusao(e.target.value)
-                if (e.target.value.trim()) setMotivoDestacado(false)
-              }}
-              placeholder="Escolha uma sugestão acima ou escreva o motivo..."
-              aria-invalid={motivoDestacado}
-              className={cn(
-                'text-xs sm:text-sm',
-                motivoDestacado && 'border-red-500 ring-1 ring-red-500 focus-visible:ring-red-500',
-              )}
-              autoFocus
-            />
-            {motivoDestacado && (
-              <p className="text-[11px] text-red-600 font-medium" role="alert">
-                Informe o motivo para poder excluir.
-              </p>
-            )}
-            <p className="text-[11px] text-slate-500">
-              O motivo fica registrado no log de auditoria com a data e quem excluiu.
-            </p>
-          </div>
-
-          <DialogFooter className="gap-2 pt-2">
-            <Button variant="outline" onClick={() => setExcluirAlvo(null)} disabled={excluindo}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={confirmarExclusao}
-              className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
-              disabled={excluindo}
-            >
-              {excluindo ? 'Excluindo...' : 'Excluir definitivamente'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Aviso de exclusão suspensa (S2 do plano de correções) — o servidor
+          também recusa a operação; arquivamento definitivo chega na Fase 2. */}
+      {isAdmin && !isLeitura && (
+        <div
+          className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
+          role="note"
+        >
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Exclusão temporariamente suspensa:</span> o arquivamento
+            de pacientes chegará em breve. Enquanto isso, nenhum cadastro pode ser apagado — nem
+            aqui, nem pelo servidor.
+          </span>
+        </div>
+      )}
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

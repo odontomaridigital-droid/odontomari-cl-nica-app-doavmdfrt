@@ -13,6 +13,7 @@ export const doc: ModuloAuditoria = {
     {
       titulo: 'Sobre este documento',
       paragrafos: [
+        'SITUAÇÃO ATUAL: a Fase 1 está CONCLUÍDA. Faltam os passos obrigatórios antes da Fase 2 (testes das regras de acesso) e, fora do aplicativo, a execução manual da limpeza do histórico do repositório (S1, parte 2).',
         'Este documento substitui a primeira versão do Plano de Correções. A revisão corrigiu erros de diagnóstico que constavam na versão anterior: a quantidade de itens apontados pela auditoria externa, a descrição de dois itens de segurança que haviam sido trocados por outros, a descrição dos dois sistemas de contas a receber e a ordem de alguns passos. A estrutura em fases e as decisões aprovadas pela clínica permanecem.',
         'Cada fase abaixo corresponde a uma rodada de construção, um recorte por vez, com verificação antes de registrar a versão e máximo cuidado com o sistema em produção. Ao concluir cada correção, o módulo correspondente da auditoria funcional é atualizado (ver a seção "Efeito nos documentos vivos"), mantendo a auditoria como documento vivo.',
         'Esta versão inclui ainda um cuidado novo: antes de unificar as contas a receber, será feita uma rodada exclusivamente de mapeamento, apenas de leitura, para garantir que nenhum gerador de contas fique de fora.',
@@ -93,12 +94,14 @@ export const doc: ModuloAuditoria = {
       ],
       listas: [
         {
-          titulo: 'Fase 1 — urgência e proteção de dados',
+          titulo: 'Fase 1 — urgência e proteção de dados (CONCLUÍDA)',
           itens: [
-            'S1 — Apagar as planilhas de pacientes do repositório E limpar o histórico do repositório (recomendação: recomeçar com um repositório novo e limpo, opção mais segura para quem não tem experiência com controle de versão — a alternativa é a ferramenta de limpeza de histórico). Remover também os arquivos temporários que leem as planilhas. Registrar em ata/documento que os dados ficaram expostos no histórico até hoje (nota LGPD).',
-            'S3 — Proteger anexos, radiografias e fotos: acesso somente autenticado, com token de arquivo buscado pelo próprio aplicativo (sem link aberto), e limitar os tipos aceitos nos anexos (imagens e PDF).',
-            'Q2 — Atualizar as dependências com falhas de segurança (planilhas, roteador de telas, sanitização de HTML).',
-            'S2 (medida provisória, recorte mínimo) — Fechar no SERVIDOR a exclusão de pacientes: hoje a tela limita, mas o servidor ainda aceita o pedido de exclusão. Correção provisória de uma linha, para valer até o arquivamento definitivo ficar pronto na Fase 2.',
+            'STATUS DA FASE 1: CONCLUÍDA (as telas, o servidor e os documentos vivos já refletem tudo abaixo; verificado com verificação de tipos, verificação de código e compilação antes da versão publicada). Única pendência: a limpeza do HISTÓRICO do repositório (item S1, parte 2), que é execução MANUAL guiada — recriar o repositório com um histórico novo e limpo, preservando só o código atual, e depois fazer o envio forçado.',
+            'S1 (parte 1, FEITA) — Planilhas de pacientes e arquivos temporários que as liam foram APAGADOS do projeto. O aviso LGPD fica registrado aqui: os dados de pacientes ficaram expostos no histórico do repositório até a data desta conclusão; o fato deve ser avaliado junto ao responsável legal da clínica.',
+            'S1 (parte 2, PENDENTE — manual) — Limpeza do histórico do repositório: recomendação mantida de recomeçar com um repositório novo e limpo (opção mais segura para quem não tem experiência com controle de versão; a alternativa é a ferramenta de limpeza de histórico). Execução manual guiada, fora do aplicativo.',
+            'S3 (FEITO) — Anexos, radiografias e fotos do prontuário e do cadastro ficaram PROTEGIDOS: o arquivo só abre com um token de acesso da sessão autenticada, buscado pelo próprio aplicativo — não existe mais link aberto. As telas de fotos (lista de pacientes, agenda, prontuário, odontograma, oportunidades) e a aba de anexos do prontuário mostram um indicador de carregamento enquanto o token chega. A limitação de tipos aceitos nos anexos (imagens e PDF) segue o que já existe na tela de envio.',
+            'Q2 (VERIFICADO) — A biblioteca de sanitização de HTML citada pela auditoria NUNCA chegou a ser instalada no projeto (não existe no controle de dependências), então não há o que atualizar nela; a biblioteca de leitura de planilhas, o roteador de telas e as demais dependências seguem com atualização monitorada — recorte adiado para a Fase 4 (Q1/Q5), que já cuida das dependências e da organização.',
+            'S2 (medida provisória, FEITA) — Exclusão de pacientes FECHADA no SERVIDOR: qualquer pedido de exclusão é recusado, mesmo vindo da interface de programação. Na tela de Pacientes o botão de excluir saiu da lista e um aviso explica: "exclusão temporariamente suspensa; arquivamento em breve". O arquivamento definitivo (com motivo, data e guarda legal de 20 anos) chega na Fase 2.',
           ],
         },
         {

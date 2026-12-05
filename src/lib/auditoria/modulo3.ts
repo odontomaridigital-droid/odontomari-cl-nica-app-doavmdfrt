@@ -22,10 +22,10 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Em cada linha da lista',
           itens: [
-            'Foto do paciente (ou as iniciais, se não houver foto).',
+            'Foto do paciente (ou as iniciais, se não houver foto) — carregada de forma PROTEGIDA: o arquivo só abre com um token de acesso da sessão autenticada, buscado pelo próprio aplicativo; enquanto ele chega, aparece um indicador de carregamento no lugar da foto.',
             'Telefone formatado, com atalho direto para WhatsApp quando o número é celular.',
             'Botão para abrir o prontuário do paciente.',
-            'Botões de editar e (para admin) excluir.',
+            'Botão de editar.',
           ],
         },
         {
@@ -62,7 +62,7 @@ export const doc: ModuloAuditoria = {
           itens: [
             'Upload de foto direto do computador ou da câmera do celular.',
             'A foto é comprimida automaticamente antes de ser gravada, para não pesar na lista e no prontuário.',
-            'Aparece na lista, no prontuário e nos diálogos da consulta.',
+            'Aparece na lista, no prontuário e nos diálogos da consulta — sempre por acesso protegido, com token da sessão autenticada (sem link aberto: quem tiver o endereço do arquivo, sem login, não abre).',
           ],
         },
         {
@@ -88,21 +88,11 @@ export const doc: ModuloAuditoria = {
       ],
     },
     {
-      titulo: '4. Exclusão com motivo obrigatório (só admin)',
+      titulo: '4. Exclusão temporariamente suspensa — arquivamento em breve',
       paragrafos: [
-        'Excluir paciente é uma ação séria e protegida: só o administrador pode fazer, e o sistema exige um motivo — sem motivo, não exclui.',
-      ],
-      listas: [
-        {
-          titulo: 'Fluxo da exclusão',
-          itens: [
-            'Na lista de pacientes, o admin toca no botão de excluir.',
-            'O sistema pede o motivo, oferecendo sugestões de 1 toque: "Pedido do paciente", "Mudou de cidade", "Desistiu do tratamento", "Falecimento", "Cadastro duplicado" — ou um motivo livre digitado.',
-            'Sem motivo escolhido ou digitado, o botão de confirmar não libera.',
-            'Confirmado, o paciente sai da lista e o registro da exclusão (quem, quando e o motivo) vai para o Log de Auditoria, onde aparece com destaque em faixa vermelha.',
-            'A recepção não vê o botão de excluir.',
-          ],
-        },
+        'A exclusão de pacientes está TEMPORARIAMENTE SUSPENSA; o arquivamento chegará em breve. Nada é apagado: nem pela tela (o botão de excluir não aparece mais na lista), nem pelo servidor (qualquer pedido de exclusão — inclusive pela interface de programação — é recusado).',
+        'Por que a medida existe: excluir apagava o prontuário inteiro de forma permanente, mas a legislação exige guardar documentos de pacientes por no mínimo 20 anos. Até a solução definitiva — o ARQUIVAMENTO, com motivo, data e o prontuário guardado para a guarda legal — chegar na próxima fase, a exclusão fica fechada dos dois lados.',
+        'Na tela de Pacientes, um aviso com fundo destacado explica a suspensão no lugar onde o botão de excluir estava. O aviso aparece para administrador e recepção.',
       ],
     },
     {
