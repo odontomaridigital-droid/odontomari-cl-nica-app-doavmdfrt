@@ -35,6 +35,7 @@ import {
   calcularOportunidades,
   calcularFaltasRecorrentes,
   calcularOrigemPacientes,
+  calcularRetornosAgendar,
   TipoOportunidade,
   tituloLista,
   descricaoLista,
@@ -45,6 +46,7 @@ import {
 } from '@/lib/oportunidades'
 import { ColunaFaltasRecorrentes } from '@/components/oportunidades/ColunaFaltasRecorrentes'
 import { ColunaOrigemPacientes } from '@/components/oportunidades/ColunaOrigemPacientes'
+import { ColunaRetornosAgendar } from '@/components/oportunidades/ColunaRetornosAgendar'
 import { aniversarioDePaciente } from '@/lib/aniversario'
 import { createWhatsAppUrl } from '@/lib/formatters'
 import { Copy, MessageCircle } from 'lucide-react'
@@ -75,6 +77,7 @@ import {
   ChevronRight,
   CalendarX2,
   Compass,
+  CalendarClock,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -150,6 +153,8 @@ export const OportunidadesPage: React.FC = () => {
   const [painelFaltas, setPainelFaltas] = useState<boolean>(false)
   /** Painel de origem dos pacientes (celular) */
   const [painelOrigem, setPainelOrigem] = useState<boolean>(false)
+  /** Painel de retornos a agendar (celular) */
+  const [painelRetornos, setPainelRetornos] = useState<boolean>(false)
 
   const carregarDados = async () => {
     // Carga enxuta: só os campos que as listas usam, sem expand (os nomes saem
@@ -217,6 +222,12 @@ export const OportunidadesPage: React.FC = () => {
   // Origem dos pacientes: contagem por "como chegou", a partir dos pacientes
   // (sem migração, visível a admin e recepção).
   const origens = React.useMemo(() => calcularOrigemPacientes(pacientes), [pacientes])
+  // Retornos a agendar: última consulta de um tipo com intervalo configurado
+  // (retorno_dias_padrao) passou desse intervalo e nada desse tipo marcado à frente.
+  const retornosAgendar = React.useMemo(
+    () => calcularRetornosAgendar(consultas, pacientes, tipos),
+    [consultas, pacientes, tipos],
+  )
   const total = totalOportunidades(funis) + faltasRecorrentes.length
   const tiposOrdenados = TIPOS_OPORTUNIDADE
 
@@ -450,6 +461,29 @@ export const OportunidadesPage: React.FC = () => {
         </Card>
       </button>
 
+      {/* Retornos a agendar — card do celular (desktop tem a coluna lá embaixo) */}
+      <button
+        type="button"
+        onClick={() => setPainelRetornos(true)}
+        aria-label="Abrir a lista Retornos a agendar"
+        className="w-full text-left lg:hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho"
+      >
+        <Card className="border-slate-200 shadow-sm bg-white hover:border-marca-vermelho/50 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] leading-tight text-slate-500 font-medium">
+                Retornos a agendar
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">{retornosAgendar.length}</h3>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
+              <CalendarClock className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 lg:hidden" />
+          </CardContent>
+        </Card>
+      </button>
+
       {/* Origem dos pacientes — relatório simples: contagem + % por origem */}
       <button
         type="button"
@@ -558,6 +592,9 @@ export const OportunidadesPage: React.FC = () => {
             totalPacientes={pacientes.length}
             pacientesPorId={pacientesPorId}
           />
+        </div>
+        <div id="lista-retornos-agendar" className="scroll-mt-6">
+          <ColunaRetornosAgendar lista={retornosAgendar} />
         </div>
       </div>
 
@@ -730,6 +767,21 @@ export const OportunidadesPage: React.FC = () => {
                 totalPacientes={pacientes.length}
                 pacientesPorId={pacientesPorId}
               />
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Celular: painel sobreposto com a lista de retornos a agendar */}
+      <Sheet open={painelRetornos} onOpenChange={setPainelRetornos}>
+        <SheetContent side="bottom" className="h-[88dvh] p-0 rounded-t-2xl flex flex-col">
+          <div className="flex flex-col h-full min-h-0">
+            <SheetTitle className="sr-only">Retornos a agendar</SheetTitle>
+            <SheetDescription className="sr-only">
+              Pacientes que passaram do intervalo de retorno do tipo de atendimento
+            </SheetDescription>
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <ColunaRetornosAgendar lista={retornosAgendar} />
             </div>
           </div>
         </SheetContent>

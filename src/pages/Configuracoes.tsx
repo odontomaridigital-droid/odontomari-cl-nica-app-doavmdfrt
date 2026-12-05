@@ -37,6 +37,7 @@ import {
   Check,
   Shield,
   Stethoscope,
+  CalendarClock,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
@@ -67,6 +68,8 @@ export const ConfiguracoesPage: React.FC = () => {
   const [editingTipo, setEditingTipo] = useState<TipoAtendimento | null>(null)
   const [tipoNome, setTipoNome] = useState('')
   const [tipoDuracao, setTipoDuracao] = useState(30)
+  /** Retorno sugerido em DIAS; '' = campo vazio (sem intervalo configurado) */
+  const [tipoRetornoDias, setTipoRetornoDias] = useState<string>('')
 
   const [tipoDescricao, setTipoDescricao] = useState('')
   const [savingTipo, setSavingTipo] = useState(false)
@@ -152,6 +155,7 @@ export const ConfiguracoesPage: React.FC = () => {
     setEditingTipo(null)
     setTipoNome('')
     setTipoDuracao(30)
+    setTipoRetornoDias('')
     setTipoDescricao('')
     setTipoDialogOpen(true)
   }
@@ -160,6 +164,7 @@ export const ConfiguracoesPage: React.FC = () => {
     setEditingTipo(t)
     setTipoNome(t.nome)
     setTipoDuracao(t.duracao_minutos)
+    setTipoRetornoDias(t.retorno_dias_padrao ? String(t.retorno_dias_padrao) : '')
     setTipoDescricao(t.descricao || '')
     setTipoDialogOpen(true)
   }
@@ -177,18 +182,19 @@ export const ConfiguracoesPage: React.FC = () => {
 
     setSavingTipo(true)
     try {
+      const dadosTipo = {
+        nome: tipoNome.trim(),
+        duracao_minutos: Number(tipoDuracao),
+        descricao: tipoDescricao.trim(),
+        // '' = sem intervalo de retorno; número vira inteiro de dias
+        retorno_dias_padrao: tipoRetornoDias.trim() ? Math.round(Number(tipoRetornoDias)) : null,
+      }
       if (editingTipo) {
-        await tiposAtendimentoService.update(editingTipo.id, {
-          nome: tipoNome.trim(),
-          duracao_minutos: Number(tipoDuracao),
-          descricao: tipoDescricao.trim(),
-        })
+        await tiposAtendimentoService.update(editingTipo.id, dadosTipo)
         toast({ title: 'Tipo de atendimento atualizado!' })
       } else {
         await tiposAtendimentoService.create({
-          nome: tipoNome.trim(),
-          duracao_minutos: Number(tipoDuracao),
-          descricao: tipoDescricao.trim(),
+          ...dadosTipo,
           ativo: true,
         })
         toast({ title: 'Novo tipo de atendimento cadastrado!' })
@@ -524,6 +530,12 @@ export const ConfiguracoesPage: React.FC = () => {
                         <Clock className="w-3.5 h-3.5" />
                         {t.duracao_minutos} minutos
                       </span>
+                      {t.retorno_dias_padrao ? (
+                        <span className="flex items-center gap-1 text-sky-700 font-semibold">
+                          <CalendarClock className="w-3.5 h-3.5" />
+                          Retorno sugerido: {t.retorno_dias_padrao} dias
+                        </span>
+                      ) : null}
                     </div>
                     {t.descricao && <p className="text-xs text-slate-500 mt-1">{t.descricao}</p>}
                   </div>
@@ -689,6 +701,23 @@ export const ConfiguracoesPage: React.FC = () => {
                   required
                   className="mt-1 text-xs sm:text-sm"
                 />
+              </div>
+              <div>
+                <Label className="text-xs">Retorno sugerido (dias)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={3650}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder="Ex.: 180"
+                  value={tipoRetornoDias}
+                  onChange={(e) => setTipoRetornoDias(e.target.value)}
+                  className="mt-1 text-xs sm:text-sm"
+                />
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  Alimenta a lista "Retornos a agendar" em Oportunidades
+                </p>
               </div>
             </div>
 

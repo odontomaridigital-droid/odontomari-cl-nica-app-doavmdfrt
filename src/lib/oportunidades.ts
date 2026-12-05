@@ -5,6 +5,7 @@ import {
   Prontuario,
   MensagemAutomatica,
   ClinicaConfig,
+  TipoAtendimento,
 } from '@/types'
 import { formatDateBr } from '@/lib/formatters'
 import { preencherMensagem } from '@/lib/mensagens'
@@ -511,4 +512,120 @@ export function resumoReferencia(op: Oportunidade): string {
   const tempo = textoTempoDesde(op.dataReferencia)
   if (data && tempo) return `${data} · ${tempo}`
   return data || tempo || '—'
+}
+
+// =================== RETORNOS A AGENDAR ===================
+
+/** Uma linha da lista "Retornos a agendar": paciente + procedimento + intervalo vencido. */
+export interface OportunidadeRetorno {
+  pacienteId: string
+  pacienteNome: string
+  telefone: string
+  /** Nome do tipo de atendimento (procedimento) com retorno configurado */
+  tipoNome: string
+  /** Intervalo de retorno configurado no tipo, em dias */
+  intervaloDias: number
+  /** Data da última consulta desse tipo que já aconteceu */
+  ultimaData: string | undefined
+  /** Há quantos dias dessa última consulta */
+  dias: number
+}
+
+/** Intervalo em texto para a tela: 180 dias vira "6 meses", 7 vira "7 dias". */
+export function textoIntervaloRetorno(dias: number): string {
+  if (!dias || dias <= 0) return ''
+  if (dias % 30 === 0) {
+    const meses = dias / 30
+    return meses === 1 ? '1 mês' : `${meses} meses`
+  }
+  if (dias % 7 === 0) {
+    const semanas = dias / 7
+    return semanas === 1 ? '1 semana' : `${semanas} semanas`
+  }
+  return `${dias} dias`
+}
+
+/**
+ * Retornos a agendar: para cada tipo de atendimento com `retorno_dias_padrao`
+ * preenchido, pacientes cuja última consulta desse tipo já passou do intervalo
+ * e não têm nenhuma desse tipo marcada para frente.
+ *
+ * Vale a REGRA DAS LISTAS: o que já aconteceu é o que tem DATA até hoje (a
+ * importação veio quase toda como "agendada"), então entram consultas passadas
+ * de qualquer status, EXCETO falta e cancelamento — essas têm listas próprias,
+ * porque não foram atendidas. O campo `retorno_dias_padrao` já existia na
+ * coleção (migração 0012): nada de migração aqui.
+ */
+export function calcularRetornosAgendar(
+  consultas: Consulta[],
+  pacientes: Paciente[],
+  tipos: TipoAtendimento[],
+): OportunidadeRetorno[] {
+  // Só tipos com intervalo de retorno preenchido (> 0).
+  const tiposComRetorno = new Map<string, { nome: string; dias: number }>()
+  for (const t of tipos) {
+    const dias = Number(t.retorno_dias_padrao) || 0
+    if (dias > 0) tiposComRetorno.set(t.id, { nome: t.nome, dias })
+  }
+  if (tiposComRetorno.size === 0) return []
+
+  const hojeDia = diaDeHoje()
+
+  // Por paciente+tipo: a última consulta que aconteceu e se há alguma futura.
+  const ultimaPorChave = new Map<string, { data: string; dia: number }>()
+  const temFuturaPorChave = new Set<string>()
+  for (const c of consultas) {
+    if (!tiposComRetorno.has(c.tipo_atendimento)) continue
+    if (c.status === 'faltou' || c.status === 'cancelada') continue
+    const dia = diaDaConsulta(c.data)
+    if (dia === null) continue
+    const chave = `${c.paciente}:${c.tipo_atendimento}`
+    if (dia > hojeDia) {
+      temFuturaPorChave.add(chave)
+      continue
+    }
+    const atual = ultimaPorChave.get(chave)
+    if (!atual || dia > atual.dia) {
+      ultimaPorChave.set(chave, { data: c.data, dia })
+    }
+  }
+
+  const pacientesPorId = new Map<string, Paciente>()
+  for (const p of pacientes) pacientesPorId.set(p.id, p)
+
+  const lista: OportunidadeRetorno[] = []
+  for (const [chave, info] of ultimaPorChave) {
+    if (temFuturaPorChave.has(chave)) continue
+    const dias = Math.floor((hojeDia - info.dia) / UM_DIA_MS)
+    if (dias < 1) continue // ainda dentro do intervalo (ou hoje)
+    const [pacienteId, tipoId] = chave.split(':')
+    const tipo = tiposComRetorno.get(tipoId)
+    const paciente = pacientesPorId.get(pacienteId)
+    if (!tipo || !paciente) continue // tipo/paciente apagado depois da consulta
+    if (dias < tipo.dias) continue // ainda não venceu o intervalo
+    lista.push({
+      pacienteId,
+      pacienteNome: paciente.nome || 'Paciente',
+      telefone: (paciente.telefone || '').trim(),
+      tipoNome: tipo.nome,
+      intervaloDias: tipo.dias,
+      ultimaData: info.data,
+      dias,
+    })
+  }
+
+  // Mais tempo sem retorno primeiro; empate vai para o nome (pt-BR)
+  return lista.sort((a, b) => {
+    if (b.dias !== a.dias) return b.dias - a.dias
+    return a.pacienteNome.localeCompare(b.pacienteNome, 'pt-BR')
+  })
+}
+
+/** Ação sugerida da lista de retornos: com telefone, mensagem; sem, ligar. */
+export function acaoSugeridaRetorno(r: OportunidadeRetorno): string {
+  const intervalo = textoIntervaloRetorno(r.intervaloDias)
+  const base = r.telefone
+    ? 'Agendar o retorno — enviar mensagem'
+    : 'Agendar o retorno — ligar (cadastrar telefone)'
+  return intervalo ? base : 'Agendar o retorno'
 }
