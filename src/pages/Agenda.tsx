@@ -27,8 +27,14 @@ import {
   chaveDeData,
 } from '@/lib/semana'
 import { AgendaGrade, AgendaDiaInfo, StatusConsultaBadge } from '@/components/agenda/AgendaGrade'
-import { FaixaAniversario } from '@/components/agenda/AniversariantesFaixa'
+import {
+  FaixaAniversario,
+  AvisosConsultaAniversario,
+  BadgeAniversarianteHoje,
+} from '@/components/agenda/AniversariantesFaixa'
 import { aniversarioNaJanela } from '@/lib/aniversario'
+import { aniversarioAvisoParaConsulta } from '@/lib/aniversarioAvisos'
+import { AvisoConsultaAniversarioLinha } from '@/components/agenda/AniversariantesFaixa'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { useAuth } from '@/contexts/AuthContext'
 import { Cake, ClipboardList, UserCheck } from 'lucide-react'
@@ -386,6 +392,22 @@ export const AgendaPage: React.FC = () => {
   const selectedPac = selectedConsulta?.expand?.paciente
 
   /**
+   * Consultas marcadas por volta de 5 dias antes do aniversário do paciente
+   * (janela 3–7): a recepção aproveita a consulta que já vai acontecer para
+   * parabenizar. Cobre a semana exibida e a seguinte, para o aviso aparecer
+   * mesmo que o aniversário caia fora da semana na tela.
+   */
+  const consultasComAvisoAniversario = useMemo(() => {
+    const agora = new Date()
+    return consultas.filter((c) => aniversarioAvisoParaConsulta(c, agora) !== null)
+  }, [consultas])
+
+  const avisoConsultaSelecionada = useMemo(
+    () => (selectedConsulta ? aniversarioAvisoParaConsulta(selectedConsulta, new Date()) : null),
+    [selectedConsulta],
+  )
+
+  /**
    * Aniversariantes numa janela de 5 dias para trás e 5 para frente.
    * Quem fez aniversário ontem ainda dá tempo de parabenizar; quem faz na
    * semana que vem dá tempo de preparar. Ficam separados em três faixas.
@@ -502,6 +524,7 @@ export const AgendaPage: React.FC = () => {
             <span className="text-[11px] text-pink-600">
               de {formatDateBr(addDaysToDate(hoje, -5))} a {formatDateBr(addDaysToDate(hoje, 5))}
             </span>
+            {aniversariantes.hoje.length > 0 && <BadgeAniversarianteHoje className="ml-auto" />}
           </div>
 
           <div className="mt-2.5 space-y-2">
@@ -534,6 +557,15 @@ export const AgendaPage: React.FC = () => {
               onDesfazerEnvio={isLeitura ? undefined : desfazerParabens}
             />
           </div>
+
+          {/* Aviso: consultas marcadas ~5 dias antes do aniversário do paciente */}
+          <AvisosConsultaAniversario
+            consultas={consultasComAvisoAniversario}
+            onAbrirConsulta={(c) => {
+              setSelectedConsulta(c)
+              setStatusDialogOpen(true)
+            }}
+          />
         </div>
       )}
 
@@ -665,6 +697,14 @@ export const AgendaPage: React.FC = () => {
               </div>
             </DialogDescription>
           </DialogHeader>
+
+          {/* Aviso de aniversário ~5 dias depois da consulta */}
+          {avisoConsultaSelecionada && (
+            <AvisoConsultaAniversarioLinha
+              diasAntes={avisoConsultaSelecionada.diasAntes}
+              dataAniversario={avisoConsultaSelecionada.dataAniversario}
+            />
+          )}
 
           {selectedConsulta && (selectedPac?.telefone || selectedPac?.id) && (
             <div className="flex flex-wrap gap-2">
