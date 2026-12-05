@@ -16,7 +16,11 @@ import {
   textoOportunidadePreenchido,
   type IndiceMensagens,
 } from '@/lib/mensagensPaciente'
-import { preencherMensagem, TEXTO_ANIVERSARIO_PADRAO } from '@/lib/mensagens'
+import {
+  preencherMensagem,
+  TEXTO_ANIVERSARIO_PADRAO,
+  TEXTO_FALTAS_RECORRENTES_PADRAO,
+} from '@/lib/mensagens'
 import {
   Paciente,
   Consulta,
@@ -284,6 +288,33 @@ export const OportunidadesPage: React.FC = () => {
     return porTipo
   }, [funis, mensagensPorTipo, pacientesPorId, indiceMensagens, extrasMensagem])
 
+  /**
+   * Faltas recorrentes: mensagem em uso (a ativa de mensagens_automaticas, ou o
+   * texto aprovado) e o texto de cada paciente com {faltas_total} preenchido.
+   */
+  const mensagemFaltas = React.useMemo(() => {
+    const ativa = mensagens.find((m) => m.finalidade === 'faltas_recorrentes' && m.ativo)
+    return ativa || null
+  }, [mensagens])
+
+  const textoFaltasEmUso = React.useMemo(() => {
+    return (mensagemFaltas?.texto || '').trim() || TEXTO_FALTAS_RECORRENTES_PADRAO
+  }, [mensagemFaltas])
+
+  const textosFaltasPreenchidos = React.useMemo(() => {
+    const mapa = new Map<string, string>()
+    if (!textoFaltasEmUso.trim()) return mapa
+    for (const f of faltasRecorrentes) {
+      const paciente = pacientesPorId.get(f.pacienteId)
+      const dados = paciente
+        ? dadosMensagemDe(paciente, indiceMensagens, extrasMensagem)
+        : { pacienteId: f.pacienteId, pacienteNome: f.pacienteNome, ...extrasMensagem }
+      dados.faltasTotal = f.total
+      mapa.set(f.pacienteId, preencherMensagem(textoFaltasEmUso, dados))
+    }
+    return mapa
+  }, [faltasRecorrentes, textoFaltasEmUso, pacientesPorId, indiceMensagens, extrasMensagem])
+
   // Aniversariantes da semana (7 dias), mais próximos primeiro
   const aniversariantes = React.useMemo(
     () =>
@@ -481,8 +512,14 @@ export const OportunidadesPage: React.FC = () => {
             />
           </div>
         ))}
-        <div className="scroll-mt-6">
-          <ColunaFaltasRecorrentes lista={faltasRecorrentes} />
+        <div id="lista-faltas-recorrentes" className="scroll-mt-6">
+          <ColunaFaltasRecorrentes
+            lista={faltasRecorrentes}
+            mensagem={mensagemFaltas}
+            textosPreenchidos={textosFaltasPreenchidos}
+            podeEditar={!isLeitura}
+            onEditarMensagem={() => setDialogAberto(true)}
+          />
         </div>
       </div>
 
@@ -626,7 +663,16 @@ export const OportunidadesPage: React.FC = () => {
               Pacientes com 3 ou mais faltas ou desmarcações nos últimos 12 meses
             </SheetDescription>
             <div className="flex-1 min-h-0 overflow-y-auto p-3">
-              <ColunaFaltasRecorrentes lista={faltasRecorrentes} />
+              <ColunaFaltasRecorrentes
+                lista={faltasRecorrentes}
+                mensagem={mensagemFaltas}
+                textosPreenchidos={textosFaltasPreenchidos}
+                podeEditar={!isLeitura}
+                onEditarMensagem={() => {
+                  setPainelFaltas(false)
+                  setDialogAberto(true)
+                }}
+              />
             </div>
           </div>
         </SheetContent>

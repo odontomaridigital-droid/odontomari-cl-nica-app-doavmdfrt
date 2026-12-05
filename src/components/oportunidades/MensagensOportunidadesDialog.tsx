@@ -12,23 +12,24 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Save, MessageSquare, RotateCcw } from 'lucide-react'
-import { preencherMensagem } from '@/lib/mensagens'
+import { preencherMensagem, type DadosMensagem } from '@/lib/mensagens'
 import { AjudaVariaveis } from '@/components/AjudaVariaveis'
 import { dadosMensagemDe, type IndiceMensagens } from '@/lib/mensagensPaciente'
 import type { Paciente } from '@/types'
 import { mensagensAutomaticasService } from '@/services/clinica'
 import type { ClinicaConfig, MensagemAutomatica } from '@/types'
-import type { TipoOportunidade } from '@/lib/oportunidades'
+import type { FinalidadeMensagem } from '@/lib/mensagens'
 import { useToast } from '@/hooks/use-toast'
 
-/** As seis listas de /oportunidades, na ordem da tela. */
-export const TIPOS_COM_MENSAGEM: { tipo: TipoOportunidade; label: string }[] = [
+/** As listas com mensagem própria: as seis de /oportunidades + faltas recorrentes. */
+export const TIPOS_COM_MENSAGEM: { tipo: FinalidadeMensagem; label: string }[] = [
   { tipo: 'planejamento_aberto', label: 'Planejamento em aberto' },
   { tipo: 'retorno_vencido', label: 'Retorno vencido' },
   { tipo: 'faltou', label: 'Faltou à consulta' },
   { tipo: 'cancelou', label: 'Cancelou e não remarcou' },
   { tipo: 'sem_voltar_6m', label: 'Sem voltar há 6+ meses' },
   { tipo: 'sem_telefone', label: 'Sem telefone cadastrado' },
+  { tipo: 'faltas_recorrentes', label: 'Faltas e desmarcações repetidas' },
 ]
 
 interface Props {
@@ -61,7 +62,7 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
   indice,
 }) => {
   const { toast } = useToast()
-  const [tipoAtual, setTipoAtual] = useState<TipoOportunidade>('planejamento_aberto')
+  const [tipoAtual, setTipoAtual] = useState<FinalidadeMensagem>('planejamento_aberto')
   const [texto, setTexto] = useState('')
   const [salvando, setSalvando] = useState(false)
   const areaTexto = useRef<HTMLTextAreaElement | null>(null)
@@ -85,23 +86,24 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
 
   const exemplo = useMemo(() => {
     if (pacienteExemplo && indice) {
-      return preencherMensagem(
-        texto,
-        dadosMensagemDe(pacienteExemplo, indice, {
-          clinica: config?.nome_clinica,
-          dentista: config?.dentista_nome,
-          dentistaCro: config?.dentista_cro,
-          telefone: config?.telefone_clinica,
-        }),
-      )
+      const dados = dadosMensagemDe(pacienteExemplo, indice, {
+        clinica: config?.nome_clinica,
+        dentista: config?.dentista_nome,
+        dentistaCro: config?.dentista_cro,
+        telefone: config?.telefone_clinica,
+      })
+      if (tipoAtual === 'faltas_recorrentes') dados.faltasTotal = 3
+      return preencherMensagem(texto, dados)
     }
-    return preencherMensagem(texto, {
+    const dadosFicticio: DadosMensagem = {
       pacienteNome: 'Maria Souza',
       clinica: config?.nome_clinica,
       dentista: config?.dentista_nome,
       telefone: config?.telefone_clinica,
-    })
-  }, [texto, pacienteExemplo, indice, config])
+    }
+    if (tipoAtual === 'faltas_recorrentes') dadosFicticio.faltasTotal = 3
+    return preencherMensagem(texto, dadosFicticio)
+  }, [texto, pacienteExemplo, indice, config, tipoAtual])
 
   /** Insere a variável na posição do cursor do campo de texto. */
   const inserir = (tag: string) => {
@@ -136,7 +138,10 @@ export const MensagensOportunidadesDialog: React.FC<Props> = ({
         await mensagensAutomaticasService.update(registro.id, { texto: limpo, ativo: true })
       } else {
         await mensagensAutomaticasService.create({
-          nome: `Contato — ${label}`,
+          nome:
+            tipoAtual === 'faltas_recorrentes'
+              ? `Contato — Faltas recorrentes`
+              : `Contato — ${label}`,
           finalidade: tipoAtual,
           texto: limpo,
           ativo: true,
