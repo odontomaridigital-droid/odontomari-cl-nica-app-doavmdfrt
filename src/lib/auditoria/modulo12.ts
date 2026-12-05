@@ -67,7 +67,7 @@ export const doc: ModuloAuditoria = {
     {
       titulo: 'Usuários e Correções da IA',
       paragrafos: [
-        'A aba "Usuários" é a gestão dos acessos do sistema: criação de usuários, perfil (administrador ou recepção), troca de senha e desativação — detalhada no Módulo 1 (Acesso e Segurança).',
+        'A aba "Usuários" é a gestão dos acessos do sistema: criação de usuários, perfil (administrador ou recepção), troca de senha e desativação — detalhada no Módulo 1 (Acesso e Segurança). É aqui também que fica o interruptor "Pode lançar no financeiro" de cada usuário da recepção, ligado ou desligado pelo administrador (ver Módulo 7, Financeiro).',
         'A aba "Correções da IA" (visível só para o administrador) mantém a lista de correções de vocabulário aplicadas ao ditado por voz do prontuário: termos que a transcrição erra com frequência e o substituto correto, com limite configurado de correções enviadas ao modelo de IA.',
       ],
     },

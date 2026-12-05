@@ -12,7 +12,15 @@ export const doc: ModuloAuditoria = {
       titulo: 'Visão geral',
       paragrafos: [
         'O módulo Financeiro controla o dinheiro do consultório em quatro telas: Dashboard (visão geral do mês), Contas a Receber, Contas a Pagar e Fluxo de Caixa. Tudo é alimentado pelo cadastro de Recebimentos (valores recebidos dos pacientes) e Despesas (gastos da clínica), com parcelamento em todos os casos.',
-        'Acesso: administrador e recepção. Lançar e editar é papel da recepção no dia a dia, com o administrador como supervisão; perfis de somente leitura veem os números sem os botões de alteração.',
+        'Acesso: administrador e recepção, com uma permissão por usuário chamada "Pode lançar no financeiro", gerenciada pelo administrador na aba Usuários de Configurações. O administrador SEMPRE pode lançar, independentemente da permissão; a recepção COM a permissão lançando dá baixa de parcelas e edita lançamentos; a recepção SEM a permissão vê todo o financeiro somente para consulta — as telas não mostram os botões de lançar, dar baixa ou editar. Perfis de somente leitura também veem os números sem os botões de alteração. A permissão só pode ser ligada ou desligada pelo administrador — nem a própria recepção consegue alterá-la — e a regra vale também fora das telas: qualquer tentativa de lançamento sem permissão é recusada pelo servidor e registrada no log de auditoria.',
+      ],
+    },
+    {
+      titulo: 'Permissão "Pode lançar no financeiro"',
+      paragrafos: [
+        'Cada usuário da recepção tem, na aba Usuários (Configurações), um interruptor "Pode lançar no financeiro". Ligado, a pessoa lança Recebimentos e despesas, dá baixa de parcelas e edita lançamentos normalmente. Desligado, a pessoa continua vendo Dashboard, Contas a Receber, Contas a Pagar e Fluxo de Caixa inteiros — nada é escondido dos números — mas sem os botões de lançar, dar baixa ou editar.',
+        'Regras firmes dessa permissão: o administrador tem sempre, com ou sem o interruptor; usuários novos começam SEM a permissão e o administrador liga depois, caso precise; quem altera o interruptor é apenas o administrador; e a mesma regra vale por trás das telas — o servidor recusa o lançamento, a baixa, a edição e a tentativa de ligar a própria permissão de quem não tem direito, inclusive pela interface de programação e vindo da conta de leitura usada por serviços externos.',
+        'Toda alteração do interruptor fica registrada no log de auditoria, em nome do administrador que a fez.',
       ],
     },
     {
