@@ -60,7 +60,7 @@ export const pacientesService = {
   /** Somente os campos que as listas de Oportunidades usam: payload menor, tela mais rápida. */
   async getAllParaOportunidades(): Promise<Paciente[]> {
     return await pb.collection('pacientes').getFullList<Paciente>({
-      fields: 'id,nome,telefone,data_nascimento,foto',
+      fields: 'id,nome,telefone,data_nascimento,foto,origem,origem_complemento',
       sort: 'nome',
     })
   },

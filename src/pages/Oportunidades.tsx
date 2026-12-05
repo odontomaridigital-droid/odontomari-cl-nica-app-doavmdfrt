@@ -34,6 +34,7 @@ import {
 import {
   calcularOportunidades,
   calcularFaltasRecorrentes,
+  calcularOrigemPacientes,
   TipoOportunidade,
   tituloLista,
   descricaoLista,
@@ -43,6 +44,7 @@ import {
   type Oportunidade,
 } from '@/lib/oportunidades'
 import { ColunaFaltasRecorrentes } from '@/components/oportunidades/ColunaFaltasRecorrentes'
+import { ColunaOrigemPacientes } from '@/components/oportunidades/ColunaOrigemPacientes'
 import { aniversarioDePaciente } from '@/lib/aniversario'
 import { createWhatsAppUrl } from '@/lib/formatters'
 import { Copy, MessageCircle } from 'lucide-react'
@@ -72,6 +74,7 @@ import {
   MessageSquare,
   ChevronRight,
   CalendarX2,
+  Compass,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -145,6 +148,8 @@ export const OportunidadesPage: React.FC = () => {
   const [painelAniversariantes, setPainelAniversariantes] = useState<boolean>(false)
   /** Painel de faltas/desmarcações repetidas (celular) */
   const [painelFaltas, setPainelFaltas] = useState<boolean>(false)
+  /** Painel de origem dos pacientes (celular) */
+  const [painelOrigem, setPainelOrigem] = useState<boolean>(false)
 
   const carregarDados = async () => {
     // Carga enxuta: só os campos que as listas usam, sem expand (os nomes saem
@@ -209,6 +214,9 @@ export const OportunidadesPage: React.FC = () => {
     () => calcularFaltasRecorrentes(consultas, pacientes),
     [consultas, pacientes],
   )
+  // Origem dos pacientes: contagem por "como chegou", a partir dos pacientes
+  // (sem migração, visível a admin e recepção).
+  const origens = React.useMemo(() => calcularOrigemPacientes(pacientes), [pacientes])
   const total = totalOportunidades(funis) + faltasRecorrentes.length
   const tiposOrdenados = TIPOS_OPORTUNIDADE
 
@@ -442,6 +450,29 @@ export const OportunidadesPage: React.FC = () => {
         </Card>
       </button>
 
+      {/* Origem dos pacientes — relatório simples: contagem + % por origem */}
+      <button
+        type="button"
+        onClick={() => setPainelOrigem(true)}
+        aria-label="Abrir o relatório de origem dos pacientes"
+        className="w-full text-left lg:hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho"
+      >
+        <Card className="border-slate-200 shadow-sm bg-white hover:border-marca-vermelho/50 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] leading-tight text-slate-500 font-medium">
+                Origem dos pacientes
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">{pacientes.length}</h3>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-marca-vermelho-claro flex items-center justify-center text-marca-vermelho shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 lg:hidden" />
+          </CardContent>
+        </Card>
+      </button>
+
       {/* Aniversariantes da semana — no celular, o cartão abre o painel com a lista */}
       {aniversariantes.length > 0 && (
         <>
@@ -519,6 +550,13 @@ export const OportunidadesPage: React.FC = () => {
             textosPreenchidos={textosFaltasPreenchidos}
             podeEditar={!isLeitura}
             onEditarMensagem={() => setDialogAberto(true)}
+          />
+        </div>
+        <div id="lista-origem-pacientes" className="scroll-mt-6">
+          <ColunaOrigemPacientes
+            lista={origens}
+            totalPacientes={pacientes.length}
+            pacientesPorId={pacientesPorId}
           />
         </div>
       </div>
@@ -672,6 +710,25 @@ export const OportunidadesPage: React.FC = () => {
                   setPainelFaltas(false)
                   setDialogAberto(true)
                 }}
+              />
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Celular: painel sobreposto com o relatório de origem dos pacientes */}
+      <Sheet open={painelOrigem} onOpenChange={setPainelOrigem}>
+        <SheetContent side="bottom" className="h-[88dvh] p-0 rounded-t-2xl flex flex-col">
+          <div className="flex flex-col h-full min-h-0">
+            <SheetTitle className="sr-only">Origem dos pacientes</SheetTitle>
+            <SheetDescription className="sr-only">
+              Quantos pacientes chegaram por cada origem e a porcentagem sobre o total
+            </SheetDescription>
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <ColunaOrigemPacientes
+                lista={origens}
+                totalPacientes={pacientes.length}
+                pacientesPorId={pacientesPorId}
               />
             </div>
           </div>

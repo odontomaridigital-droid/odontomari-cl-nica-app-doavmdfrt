@@ -389,6 +389,50 @@ export function totalOportunidades(funis: Record<TipoOportunidade, Oportunidade[
   )
 }
 
+// =================== ORIGEM DOS PACIENTES ===================
+
+/** Linha do relatório de origem: uma origem + quantos pacientes chegaram por ela. */
+export interface OportunidadeOrigem {
+  /** Origem como está no cadastro; vazio vira "Não informado" */
+  origem: string
+  /** Pacientes desta origem, em ordem alfabética */
+  pacientes: { pacienteId: string; pacienteNome: string }[]
+  /** % sobre o total de pacientes da clínica (arredondado) */
+  percentual: number
+}
+
+/** Rótulo da linha dos pacientes sem origem preenchida. */
+export const ORIGEM_NAO_INFORMADO = 'Não informado'
+
+/**
+ * Relatório de origem dos pacientes: para cada origem do cadastro ("como
+ * chegou"), o total de pacientes e a % sobre o total da clínica, ordenado do
+ * maior para o menor. Calculado só a partir dos pacientes (sem migração);
+ * paciente sem origem preenchida entra como "Não informado".
+ */
+export function calcularOrigemPacientes(pacientes: Paciente[]): OportunidadeOrigem[] {
+  const total = pacientes.length
+  const grupos = new Map<string, { pacienteId: string; pacienteNome: string }[]>()
+  for (const p of pacientes) {
+    // trim: origem só de espaços é a mesma coisa que não ter preenchido nada.
+    const chave = (p.origem || '').trim() || ORIGEM_NAO_INFORMADO
+    const lista = grupos.get(chave) || []
+    lista.push({ pacienteId: p.id, pacienteNome: p.nome || 'Paciente' })
+    grupos.set(chave, lista)
+  }
+  return [...grupos.entries()]
+    .map(([origem, lista]) => ({
+      origem,
+      pacientes: lista.sort((a, b) => a.pacienteNome.localeCompare(b.pacienteNome, 'pt-BR')),
+      // % sobre o total da clínica, incluindo os "Não informado"
+      percentual: total ? Math.round((lista.length / total) * 100) : 0,
+    }))
+    .sort((a, b) => {
+      if (b.pacientes.length !== a.pacientes.length) return b.pacientes.length - a.pacientes.length
+      return a.origem.localeCompare(b.origem, 'pt-BR')
+    })
+}
+
 // =================== FALTAS E DESMARCAÇÕES REPETIDAS ===================
 
 /** Uma linha da lista de faltas/desmarcações repetidas: paciente + total no período. */
