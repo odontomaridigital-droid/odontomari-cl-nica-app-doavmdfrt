@@ -117,6 +117,12 @@ function sessao(perfil) {
     id: ID_REGISTRO, // o registro sendo manipulado
     '@request.body.role:changed': false,
     '@request.body.role': 'recepcao',
+    // estado "normal" dos campos da Fase 2 (o pedido comum não os mexe);
+    // os testes que simulam alteração substituem só o que interessa
+    '@request.auth.inativo': false,
+    '@request.auth.pode_lancar_financeiro': false,
+    '@request.body.pode_lancar_financeiro:changed': false,
+    '@request.body.pode_lancar_financeiro': false,
   }
   if (perfil === 'anonimo') {
     base['@request.auth.id'] = ''
@@ -255,17 +261,54 @@ test('usuários: admin edita e exclui qualquer conta; recepção exclui só a pr
   )
 })
 
-test('usuários: o flag "Pode lançar no financeiro" AINDA NÃO existe (Fase 2 cria; ao criar, este teste falha de propósito para exigir a regra campo a campo)', () => {
-  const campos = (colecao('users').fields ?? []).map((f) => f.name)
-  const campoFlag = campos.find((n) => /financ/i.test(n))
+test('usuários: o flag "Pode lançar no financeiro" existe e SÓ o admin altera — nem a própria recepção (Fase 2, campo a campo)', () => {
+  // o campo existe no esquema (criado pela migração 0060)
+  const campoFlag = (colecao('users').fields ?? []).find((f) => f.name === 'pode_lancar_financeiro')
+  assert.ok(campoFlag, 'campo pode_lancar_financeiro criado na coleção users')
+  assert.equal(campoFlag.type, 'bool', 'a flag é um booleano')
+
+  // a própria recepção tentando LIGAR/DESLIGAR a própria flag pela API: recusado
+  const ctxPropria = {
+    ...sessao('recepcao'),
+    id: 'usuario-recepcao',
+    '@request.auth.id': 'usuario-recepcao',
+    '@request.body.pode_lancar_financeiro:changed': true,
+  }
   assert.equal(
-    campoFlag,
-    undefined,
-    `campo de flag financeira apareceu em users ("${campoFlag}"): a Fase 2 criou o campo — adicione aqui a prova da regra campo a campo (só admin altera a flag; nem a própria recepção muda a dela)`,
+    avaliarRegra(regra('users', 'update'), ctxPropria),
+    false,
+    'recepção não pode alterar a própria flag (nem pela API)',
   )
+
+  // a própria recepção tentando mudar a flag de OUTRO usuário: recusado
+  const ctxOutro = { ...sessao('recepcao'), '@request.body.pode_lancar_financeiro:changed': true }
+  assert.equal(
+    avaliarRegra(regra('users', 'update'), ctxOutro),
+    false,
+    'recepção não pode alterar a flag de outro usuário',
+  )
+
+  // o admin altera a flag de qualquer conta (inclusive a dele): permitido
+  const ctxAdmin = { ...sessao('admin'), '@request.body.pode_lancar_financeiro:changed': true }
+  assert.equal(avaliarRegra(regra('users', 'update'), ctxAdmin), true, 'admin altera a flag de qualquer usuário')
+
+  // a conta de leitura não altera nada, nem a própria flag
+  const ctxLeitura = {
+    ...sessao('leitura'),
+    id: 'usuario-leitura',
+    '@request.auth.id': 'usuario-leitura',
+    '@request.body.pode_lancar_financeiro:changed': true,
+  }
+  assert.equal(avaliarRegra(regra('users', 'update'), ctxLeitura), false, 'leitura não altera a própria flag')
+
+  // conta nova não nasce com a flag ligada, mesmo que o pedido peça
+  const ctxCriar = { ...sessao('admin'), '@request.body.pode_lancar_financeiro': true }
+  assert.equal(avaliarRegra(regra('users', 'create'), ctxCriar), false, 'conta nova não nasce com a flag ligada')
+  const ctxCriarOk = { ...sessao('admin'), '@request.body.pode_lancar_financeiro': false }
+  assert.equal(avaliarRegra(regra('users', 'create'), ctxCriarOk), true, 'admin cria conta sem a flag ligada')
 })
 
-// ---------- 4. financeiro (S5 — comportamento atual congelado até a Fase 2) ----------
+// ---------- 4. financeiro (S5 fechado na Fase 2: escrita pela flag por usuário) ----------
 
 const COLECOES_FINANCEIRO = [
   'financeiro_areas_receita',
@@ -288,13 +331,31 @@ test('financeiro: visitante sem login é recusado em tudo (todas as coleções)'
   }
 })
 
-test('financeiro: CONGELADO o comportamento atual (S5) — lançamento/edição aceitos de qualquer conta logada, INCLUSIVE a de leitura; exclusão só admin. Quando a Fase 2 fechar o S5, atualize este teste', () => {
+test('financeiro: lançamento/edição só de ADMIN ou de recepção COM a flag; conta de leitura e visitante recusados (Fase 2)', () => {
   for (const nome of COLECOES_FINANCEIRO) {
     esperarPermitido(nome, 'list', ['admin', 'recepcao', 'leitura'])
     esperarPermitido(nome, 'view', ['admin', 'recepcao', 'leitura'])
-    esperarPermitido(nome, 'create', ['admin', 'recepcao', 'leitura'])
-    esperarPermitido(nome, 'update', ['admin', 'recepcao', 'leitura'])
+    esperarPermitido(nome, 'create', ['admin'])
+    esperarPermitido(nome, 'update', ['admin'])
     esperarPermitido(nome, 'delete', ['admin'])
+  }
+})
+
+test('financeiro: recepção SEM a flag é recusada ao lançar/baixar; COM a flag ligada é aceita', () => {
+  for (const nome of COLECOES_FINANCEIRO) {
+    assert.equal(
+      avaliarRegra(regra(nome, 'create'), sessao('recepcao')),
+      false,
+      `${nome}.create recusa recepção sem a flag (flag desligada)`,
+    )
+    assert.equal(
+      avaliarRegra(regra(nome, 'update'), sessao('recepcao')),
+      false,
+      `${nome}.update recusa recepção sem a flag (flag desligada)`,
+    )
+    const comFlag = { ...sessao('recepcao'), '@request.auth.pode_lancar_financeiro': true }
+    assert.equal(avaliarRegra(regra(nome, 'create'), comFlag), true, `${nome}.create aceita recepção com a flag`)
+    assert.equal(avaliarRegra(regra(nome, 'update'), comFlag), true, `${nome}.update aceita recepção com a flag`)
   }
 })
 
@@ -326,7 +387,7 @@ test('logs de auditoria: CONGELADO o cenário do auditor (S4) — a gravação d
   esperarPermitido('logs_auditoria', 'create', ['admin', 'recepcao'])
 })
 
-// ---------- 6. arquivos protegidos (migrações 0058 e 0059) ----------
+// ---------- 6. migrações do plano (0058, 0059, 0060 e 0061) ----------
 
 function lerMigracao(prefixo) {
   const pasta = new URL('../pocketbase/migrations/', import.meta.url)
@@ -348,6 +409,37 @@ test('migração 0059: fecha a exclusão de pacientes no servidor (regra imposs�
   assert.match(conteudo, /delete/i, `${nome} deve alterar a regra de exclusão`)
   // e a regra resultante no esquema real é a impossível:
   assert.equal(regra('pacientes', 'delete'), "id = ''", 'regra de exclusão de pacientes deve ser a impossível (id = vazio)')
+})
+
+test('migração 0060: cria o flag "Pode lançar no financeiro" e liga para os usuários atuais', () => {
+  const { nome, conteudo } = lerMigracao('0060')
+  assert.match(conteudo, /pode_lancar_financeiro/, `${nome} cria o campo da flag`)
+  assert.match(conteudo, /BoolField/, `${nome} cria o campo como booleano`)
+  assert.match(conteudo, /set\(CAMPO, true\)/, `${nome} liga a flag dos usuários existentes`)
+  assert.ok(
+    (colecao('users').fields ?? []).some((f) => f.name === 'pode_lancar_financeiro'),
+    'campo da flag presente no esquema real',
+  )
+})
+
+test('migração 0061: escrita do financeiro travada no servidor (admin, ou recepção com a flag)', () => {
+  const { nome, conteudo } = lerMigracao('0061')
+  assert.match(conteudo, /pode_lancar_financeiro/, `${nome} trava a escrita pela flag`)
+  const esperadoEscrita =
+    "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )"
+  const esperadoExclusao =
+    "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
+  for (const nomeFin of COLECOES_FINANCEIRO) {
+    assert.equal(regra(nomeFin, 'create'), esperadoEscrita, `${nomeFin}.create aceita só admin/recepção com flag`)
+    assert.equal(regra(nomeFin, 'update'), esperadoEscrita, `${nomeFin}.update aceita só admin/recepção com flag`)
+    assert.equal(regra(nomeFin, 'delete'), esperadoExclusao, `${nomeFin}.delete continua só admin`)
+  }
+  // e a regra do users.update trava a flag campo a campo:
+  assert.match(
+    regra('users', 'update') ?? '',
+    /pode_lancar_financeiro:changed = false/,
+    'users.update só deixa a recepção editar o cadastro se a flag não mudou',
+  )
 })
 
 // ---------- 7. cuidados que não vivem numa regra SQL (código do app) ----------

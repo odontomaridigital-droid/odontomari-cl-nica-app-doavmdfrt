@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T21:46:43.443Z",
+  "generatedAt": "2026-12-05T22:11:50.279Z",
   "collections": [
     {
       "name": "users",
@@ -7,8 +7,8 @@
       "apiRules": {
         "list": "(@request.auth.role = 'leitura' && id = @request.auth.id) || (@request.auth.role != 'leitura' && (@request.auth.id != ''))",
         "view": "(@request.auth.role = 'leitura' && id = @request.auth.id) || (@request.auth.role != 'leitura' && (@request.auth.id != ''))",
-        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
-        "update": "(@request.auth.role != 'leitura') && ( (@request.auth.id = id && @request.body.role:changed = false) || (@request.auth.role = 'admin') )",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin' && @request.body.pode_lancar_financeiro = false",
+        "update": "(@request.auth.role != 'leitura') && ( (@request.auth.id = id && @request.body.role:changed = false && @request.body.pode_lancar_financeiro:changed = false) || (@request.auth.role = 'admin') )",
         "delete": "(@request.auth.role != 'leitura') && (id = @request.auth.id || @request.auth.role = 'admin')"
       },
       "fields": [
@@ -47,6 +47,12 @@
         },
         {
           "name": "inativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pode_lancar_financeiro",
           "type": "bool",
           "required": false,
           "system": false
@@ -2577,9 +2583,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+        "create": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "update": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "delete": "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -2629,9 +2635,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+        "create": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "update": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "delete": "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -2721,9 +2727,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+        "create": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "update": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "delete": "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -2811,9 +2817,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+        "create": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "update": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "delete": "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -2857,9 +2863,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+        "create": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "update": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "delete": "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -2978,9 +2984,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+        "create": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "update": "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )",
+        "delete": "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
       },
       "fields": [
         {
