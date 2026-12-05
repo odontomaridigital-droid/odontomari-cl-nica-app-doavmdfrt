@@ -9,6 +9,10 @@ import { doc as modulo5 } from './modulo5'
 import { doc as modulo6 } from './modulo6'
 import { doc as modulo7 } from './modulo7'
 import { doc as modulo8 } from './modulo8'
+import { doc as modulo9 } from './modulo9'
+import { doc as modulo10 } from './modulo10'
+import { doc as modulo11 } from './modulo11'
+import { doc as modulo12 } from './modulo12'
 
 export interface DocumentoAuditoria {
   /** Identificador estável do módulo (sem espaços, sem acento). */
@@ -51,5 +55,25 @@ export const MODULOS_AUDITORIA: DocumentoAuditoria[] = [
     id: modulo8.mod,
     nomeArquivo: 'Auditoria Odontomari - Modulo 8 - Oportunidades',
     doc: modulo8,
+  },
+  {
+    id: modulo9.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 9 - Anamnese',
+    doc: modulo9,
+  },
+  {
+    id: modulo10.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 10 - Mensagens e WhatsApp',
+    doc: modulo10,
+  },
+  {
+    id: modulo11.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 11 - Assinatura do Paciente',
+    doc: modulo11,
+  },
+  {
+    id: modulo12.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 12 - Configuracoes',
+    doc: modulo12,
   },
 ]
