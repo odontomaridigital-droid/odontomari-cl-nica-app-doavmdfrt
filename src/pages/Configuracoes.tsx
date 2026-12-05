@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { configuracoesService, tiposAtendimentoService, bloqueiosService } from '@/services/clinica'
 import { CatalogoProcedimentos } from '@/components/config/CatalogoProcedimentos'
 import { CatalogoPagamentos } from '@/components/config/CatalogoPagamentos'
 import { CatalogoMensagens } from '@/components/config/CatalogoMensagens'
 import { GestaoUsuarios } from '@/components/config/GestaoUsuarios'
 import { ClinicaConfig, TipoAtendimento, BloqueioAgenda } from '@/types'
-import { formatCurrency, formatDateBr } from '@/lib/formatters'
+import { formatCurrency, formatDateBr, formatValorInput, parseValorInput } from '@/lib/formatters'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +39,7 @@ import {
   Shield,
   Stethoscope,
   CalendarClock,
+  Target,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
@@ -45,6 +47,9 @@ import { BotaoDitar } from '@/components/voz/BotaoDitar'
 export const ConfiguracoesPage: React.FC = () => {
   const { isAdmin } = useAuth()
   const { toast } = useToast()
+  const [searchParams] = useSearchParams()
+  /** Aba inicial: /configuracoes?aba=financeiro abre direto na aba do Financeiro */
+  const [aba, setAba] = useState<string>(() => searchParams.get('aba') || 'geral')
 
   const [loading, setLoading] = useState<boolean>(true)
   const [config, setConfig] = useState<ClinicaConfig | null>(null)
@@ -62,6 +67,10 @@ export const ConfiguracoesPage: React.FC = () => {
   const [dentistaNome, setDentistaNome] = useState('')
   const [dentistaCro, setDentistaCro] = useState('')
   const [savingConfig, setSavingConfig] = useState(false)
+
+  // Meta de faturamento mensal (aba Financeiro): um valor único, vale para todos os meses
+  const [metaMensal, setMetaMensal] = useState('')
+  const [savingMeta, setSavingMeta] = useState(false)
 
   // Tipos Atendimento Dialog
   const [tipoDialogOpen, setTipoDialogOpen] = useState(false)
@@ -105,6 +114,9 @@ export const ConfiguracoesPage: React.FC = () => {
       setMensagemLembrete(cfg.mensagem_lembrete_padrao)
       setDentistaNome(cfg.dentista_nome || '')
       setDentistaCro(cfg.dentista_cro || '')
+      setMetaMensal(
+        cfg.meta_faturamento_mensal ? formatValorInput(cfg.meta_faturamento_mensal) : '',
+      )
     } catch (err: any) {
       toast({
         title: 'Erro ao carregar configurações',
@@ -148,6 +160,30 @@ export const ConfiguracoesPage: React.FC = () => {
       })
     } finally {
       setSavingConfig(false)
+    }
+  }
+
+  const handleSalvarMeta = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!isAdmin) return
+
+    setSavingMeta(true)
+    try {
+      const valor = parseValorInput(metaMensal)
+      await configuracoesService.saveConfig(
+        'meta_faturamento_mensal',
+        valor > 0 ? Math.round(valor * 100) / 100 : 0,
+      )
+      toast({ title: 'Meta de faturamento mensal salva!' })
+      setMetaMensal(valor > 0 ? formatValorInput(valor) : '')
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar a meta',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingMeta(false)
     }
   }
 
@@ -298,7 +334,7 @@ export const ConfiguracoesPage: React.FC = () => {
         </p>
       </div>
 
-      <Tabs defaultValue="geral" className="w-full">
+      <Tabs value={aba} onValueChange={setAba} className="w-full">
         <TabsList className="bg-white border border-slate-200 p-1">
           <TabsTrigger value="geral" className="text-xs sm:text-sm">
             Horários & Geral
@@ -575,6 +611,45 @@ export const ConfiguracoesPage: React.FC = () => {
 
         {/* Cadastros do Financeiro: áreas de recebimento (nome + cor) e categorias de despesa */}
         <TabsContent value="financeiro" className="space-y-4 pt-2">
+          <Card className="border-slate-200 bg-white shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Target className="w-4 h-4 text-marca-vermelho" />
+                Meta de Faturamento Mensal
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Um único valor de meta, válido para todos os meses. O Dashboard Financeiro compara
+                os recebimentos do mês com esta meta.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                onSubmit={handleSalvarMeta}
+                className="flex flex-col sm:flex-row sm:items-end gap-3"
+              >
+                <div className="flex-1 max-w-xs">
+                  <Label htmlFor="meta-mensal" className="text-xs">
+                    Meta mensal (R$)
+                  </Label>
+                  <Input
+                    id="meta-mensal"
+                    inputMode="decimal"
+                    placeholder="Ex.: 10.000,00"
+                    value={metaMensal}
+                    onChange={(e) => setMetaMensal(e.target.value)}
+                    className="mt-1 text-xs sm:text-sm"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
+                  disabled={savingMeta}
+                >
+                  {savingMeta ? 'Salvando...' : 'Salvar Meta'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
           <CatalogoFinanceiro />
         </TabsContent>
 

@@ -10,6 +10,7 @@ import { NOME_CLINICA_PADRAO } from '@/lib/mensagens'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { CardMetaMes } from '@/components/financeiro/CardMetaMes'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -123,6 +124,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [areas, setAreas] = useState<AreaReceita[]>([])
   const [nomeClinica, setNomeClinica] = useState(NOME_CLINICA_PADRAO)
+  const [metaMensal, setMetaMensal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [mes, setMes] = useState(hojeIso().slice(0, 7))
   /** Origem aberta: lista de lançamentos que o card pediu para ver. */
@@ -148,6 +150,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
       setDespesas(ds)
       setAreas(as)
       if (cfg?.nome_clinica) setNomeClinica(cfg.nome_clinica)
+      if (cfg?.meta_faturamento_mensal) setMetaMensal(cfg.meta_faturamento_mensal)
     } catch (e: any) {
       toast({
         title: 'Erro ao carregar o financeiro',
@@ -351,7 +354,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
 
       {loading ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
           <Skeleton className="h-64 w-full col-span-2 lg:col-span-4" />
@@ -360,6 +363,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
         <>
           {/* Cards clicáveis */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <CardMetaMes meta={metaMensal} recebido={resumo.recebido} />
             <CardResumo
               titulo="Recebido no mês"
               valor={resumo.recebido}

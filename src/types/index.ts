@@ -510,6 +510,8 @@ export interface ClinicaConfig {
   /** Dados do dentista para assinatura de receitas */
   dentista_nome?: string
   dentista_cro?: string
+  /** Meta de faturamento mensal da clínica, em R$ — um único valor, vale para todos os meses */
+  meta_faturamento_mensal?: number
 }
 
 import type { RespostasAnamnese } from '@/lib/anamneseModelo'

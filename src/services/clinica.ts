@@ -1605,6 +1605,7 @@ export const DEFAULT_CONFIGS: ClinicaConfig = {
     'Olá {paciente}, confirmamos sua consulta no {clinica} no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.',
   dentista_nome: '',
   dentista_cro: '',
+  meta_faturamento_mensal: 0,
 }
 
 const ROTULOS_CONFIG: Partial<Record<keyof ClinicaConfig, string>> = {
@@ -1617,6 +1618,7 @@ const ROTULOS_CONFIG: Partial<Record<keyof ClinicaConfig, string>> = {
   mensagem_lembrete_padrao: 'mensagem padrão de lembrete',
   dentista_nome: 'nome do dentista',
   dentista_cro: 'CRO do dentista',
+  meta_faturamento_mensal: 'meta de faturamento mensal',
 }
 
 export const configuracoesService = {
