@@ -231,11 +231,13 @@ export const PacientesPage: React.FC = () => {
     setArquivandoPaciente(p)
     setConsultasFuturas([])
     try {
-      const futuras = await consultasService.getAll(
-        `paciente="${p.id}" && status='agendada' || paciente="${p.id}" && status='confirmada'`,
-      )
+      const doPaciente = await consultasService.getByPaciente(p.id)
       const hoje = hojeIso()
-      setConsultasFuturas(futuras.filter((c) => c.data >= hoje))
+      setConsultasFuturas(
+        doPaciente.filter(
+          (c) => (c.status === 'agendada' || c.status === 'confirmada') && c.data >= hoje,
+        ),
+      )
     } catch {
       // Sem o aviso de consulta futura o arquivamento continua possível.
     }
