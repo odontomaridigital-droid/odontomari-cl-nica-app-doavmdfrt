@@ -3,7 +3,7 @@
 
 export const doc = {
   titulo: 'Módulo 1 — Acesso e Segurança',
-  mod: 'módulo1-acesso-e-seguranca',
+  mod: 'modulo1-acesso-e-seguranca',
   secoes: [
     {
       titulo: '1. Tela de entrada (login)',
