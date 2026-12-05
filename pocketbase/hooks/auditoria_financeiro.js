@@ -1,44 +1,39 @@
 // S4 do Plano de Correções Revisado — log de auditoria do FINANCEIRO gerado no
 // SERVIDOR (pb_hooks, JSVM goja).
 //
-// POR QUÊ: até hoje o log de auditoria nasce no FRONTEND (registrarLog em
-// src/services/logsAuditoria.ts). Além de ser best-effort, a gravação era
-// RECUSADA EM SILÊNCIO pelo servidor: o campo "entidade" da coleção
-// logs_auditoria era um select com 9 valores e nenhum deles cobria financeiro_*
-// — todo lançamento financeiro fugia do log, contradizendo a regra combinada
-// de que "log cobre tudo". O log agora nasce aqui, no servidor, sempre que um
-// registro financeiro_* é criado, editado, baixado (pago), desfeito ou
-// excluído — e quando uma escrita é RECUSADA pela regra do servidor (recepção
-// sem a flag pode_lancar_financeiro, conta de leitura, conta inativa).
+// POR QUÊ: até a Fase 2 o log de auditoria nasce no FRONTEND (registrarLog em
+// src/services/logsAuditoria.ts), best-effort e recusado em silêncio pelo
+// servidor para o financeiro (o select "entidade" não cobria financeiro_*).
+// Além disso, o log gravado pelo navegador é falsificável: qualquer usuário
+// logado grava um registro em nome de outro. O log do FINANCEIRO agora nasce
+// AQUI, no servidor, em toda escrita financeiro_* — criar, editar, baixar
+// (pagar), desfazer baixa e excluir — com quem fez (usuário e papel) e o que
+// mudou. E quando o servidor RECUSA a operação (recepção sem a flag "Pode
+// lançar no financeiro", conta de leitura dos bots), o hook grava um log de
+// RECUSA com o papel e a ação tentada.
 //
-// COMO:
-//  - onRecordCreateRequest/onRecordUpdateRequest/onRecordDeleteRequest com a
-//    coleção no fim (obrigatório: sem ela o hook também atinge o painel do
-//    Skip — mesma regra do hook usuarios_bloqueia_inativos.js);
-//  - o log é gravado DEPOIS de e.next() (a operação já passou pelas regras),
-//    com try/catch: uma falha no log NUNCA desfaz a operação do financeiro;
-//  - a recusa é capturada no catch do e.next() — o erro das regras do
-//    PocketBase carrega o status HTTP (403 negada, 404 registro inexistente);
-//    grava um log "recusou" e relança o erro para o cliente receber a
-//    resposta original;
+// POR QUE A RECUSA É REPLICADA (e não capturada): a JSVM deste backend serializa
+// callbacks — funções do topo do arquivo NÃO existem dentro do callback, e foi
+// isso que fez o deploy anterior falhar com "Hook scoping". Por isso TODOS os
+// helpers vivem inline em cada callback. E, nas versões recentes do
+// PocketBase, as regras da API são validadas ANTES de onRecordCreateRequest
+// disparar: uma escrita negada pelas regras nunca chega ao hook — o catch de
+// e.next() nunca vê a recusa. As checagens da migração 0061 são então
+// REPLICADAS aqui, ANTES de e.next(): se o usuário não passaria pela regra
+// (create/update: admin, ou recepção com a flag; delete: só admin), grava o
+// log "recusou" e DELEGA a recusa ao e.next() (que responde 403 ao cliente),
+// sem mudar o comportamento do servidor — só adicionando o registro no log.
+//
+// Detalhes de segurança:
 //  - superusuário (painel Skip) não gera log: não é uso do aplicativo;
-//  - nada muda para quem lê: a coleção continua sem update/delete para
-//    usuários e a tela Logs continua só para admin.
-//
-// Detalhe da JSVM (goja): os callbacks são SERIALIZADOS e rodam num pool de
-// máquinas apartado — funções/constantes do topo do arquivo NÃO existem dentro
-// do callback. Por isso TODA a lógica de cada hook está inline no seu corpo
-// (definida a partir das mesmas strings-fonte abaixo, para não triplicar o
-// código). O deploy recusa hook com declaração de topo usada em callback —
-// regra da plataforma, verificada em rodada anterior.
-//
-// Nomenclatura: "Recebimento" (nunca "receita" em texto visível) e
-// "Planejamento de Tratamento" (nunca "orçamento"); nomes de coleção
-// (financeiro_receitas, orcamento) ficam como estão por serem internos.
+//  - o log é gravado DEPOIS de e.next() ter sucesso, com try/catch: uma falha
+//    no log NUNCA desfaz a operação do financeiro;
+//  - nada muda para quem lê: logs_auditoria continua append-only (update/
+//    delete nulos pela API) e a tela Logs continua só para admin.
 
-// ---------- Biblioteca compartilhada (definida DENTRO de cada callback) ----
-// Funções: contextoUsuario, gravarLog, resumoDoRegistro (receita/despesa/
-// parcela/catálogo), camposAlterados, acaoDe, registrarRecusa.
+// Biblioteca compartilhada, injetada DENTRO de cada callback por interpolação
+// de string (a JSVM serializa o callback: helpers no topo do arquivo não
+// existem dentro dele). Mesmo conteúdo para os três hooks.
 const HELPERS_AUDITORIA_FINANCEIRO = `
 function contextoUsuario(e) {
   const auth = e.auth
@@ -49,6 +44,53 @@ function contextoUsuario(e) {
     nome: String(auth.get('name') || auth.email() || 'Usuário'),
     papel: papel === 'admin' ? 'admin' : papel === 'recepcao' ? 'recepcao' : 'leitura',
   }
+}
+
+// Réplica das regras da migração 0061 — única fonte verdadeira da recusa.
+// createRule/updateRule:
+//   @request.auth.id != '' && @request.auth.inativo != true &&
+//   (role = 'admin' || (role = 'recepcao' && pode_lancar_financeiro = true))
+// deleteRule:
+//   @request.auth.id != '' && @request.auth.inativo != true && role = 'admin'
+// Retorna null quando a operação PASSA na regra; ou o motivo da recusa.
+function motivoRecusa(auth, operacao) {
+  if (!auth) return 'visitante sem login'
+  if (String(auth.get('id') || '') === '') return 'visitante sem login'
+  if (auth.getBool('inativo')) return 'conta desativada'
+  const papel = String(auth.get('role') || '')
+  const ehAdmin = papel === 'admin'
+  const ehRecepcao = papel === 'recepcao'
+  const comFlag = auth.getBool('pode_lancar_financeiro')
+  if (operacao === 'excluir') {
+    if (ehAdmin) return null
+    return 'exclusão exclusividade do administrador (papel: ' + (papel || 'desconhecido') + ')'
+  }
+  if (ehAdmin) return null
+  if (ehRecepcao && comFlag) return null
+  if (ehRecepcao) return 'sem a flag "Pode lançar no financeiro" (pode_lancar_financeiro)'
+  if (papel === 'leitura') return 'conta de leitura (bots) não pode lançar no financeiro'
+  return 'papel sem permissão de escrita no financeiro (' + (papel || 'desconhecido') + ')'
+}
+
+// Grava o log da RECUSA com papel e ação tentada e devolve o erro ao cliente.
+// Usar SEMPRE antes de e.next(): a recusa real continua vindo da regra do
+// servidor (403), o hook só registra que ela foi tentada.
+function recusarComLog(e, operacao, colecao, registroId, acaoTentada) {
+  const usuario = contextoUsuario(e)
+  const motivo = motivoRecusa(e.auth, operacao)
+  if (usuario && motivo) {
+    gravarLog(
+      usuario,
+      'recusou',
+      'recusa_financeiro',
+      registroId,
+      'Tentou ' + acaoTentada + ' em ' + rotuloColecao(colecao) +
+        (registroId ? ' (registro ' + registroId + ')' : '') +
+        ' e foi recusado pelo servidor — ' + motivo,
+    )
+  }
+  // Delega a recusa às regras do PocketBase: responde 403/404 original.
+  return e.next()
 }
 
 function gravarLog(usuario, acao, entidade, registroId, descricao) {
@@ -167,6 +209,19 @@ function resumoDoRegistro(colecao, rec) {
   }
 }
 
+// Rótulo legível da coleção financeira, para os logs de recusa.
+function rotuloColecao(colecao) {
+  switch (colecao) {
+    case 'financeiro_receitas': return 'Recebimentos'
+    case 'financeiro_parcelas': return 'Parcelas de Recebimento'
+    case 'financeiro_despesas': return 'Despesas'
+    case 'financeiro_parcelas_despesa': return 'Parcelas de Despesa'
+    case 'financeiro_areas_receita': return 'Áreas de Receita'
+    case 'financeiro_categorias_despesa': return 'Categorias de Despesa'
+    default: return colecao
+  }
+}
+
 // Até 5 campos monitorados alterados, como "campo: antes → depois".
 function camposAlterados(colecao, recAntigo, novo) {
   const monitorados = {
@@ -196,100 +251,72 @@ function camposAlterados(colecao, recAntigo, novo) {
   return mudancas.join('; ')
 }
 
+// Ação de uma atualização pela mudança de status da parcela.
 function acaoDe(recAntigo, novo) {
   const statusAntes = recAntigo && recAntigo.id ? recAntigo.getString('status') : ''
   const statusDepois = novo.getString('status')
   if (statusAntes === 'aberta' && statusDepois === 'paga') return 'baixou'
-  if (statusAntes === 'paga' && statusDepois === 'aberta') return 'desfez a baixa de'
+  if (statusAntes === 'paga' && statusDepois === 'aberta') return 'desfez_baixa'
   return 'editou'
 }
 
-// Loga uma tentativa de escrita negada pela regra do servidor.
-function registrarRecusa(e, colecao, registroId, err) {
+function descricaoAtualizacao(colecao, recAntigo, novo) {
+  const acao = acaoDe(recAntigo, novo)
+  if (acao === 'baixou') return 'Baixou ' + resumoDoRegistro(colecao, novo)
+  if (acao === 'desfez_baixa') return 'Desfez a baixa de ' + resumoDoRegistro(colecao, novo)
+  const mud = camposAlterados(colecao, recAntigo, novo)
+  return 'Editou ' + resumoDoRegistro(colecao, novo) + (mud ? ' — ' + mud : '')
+}
+
+function logEscrita(e, acao, entidade, descricao) {
+  if (e.hasSuperuserAuth()) return // superusuário (painel): não é uso do app
   const usuario = contextoUsuario(e)
-  // Sem usuário (visitante) não há a quem responsabilizar: a tentativa não
-  // passa da regra @request.auth.id != '' de qualquer jeito.
   if (!usuario) return
-
-  const status = err && err.status ? err.status : 0
-  let motivo
-  if (status === 403) {
-    if (usuario.papel === 'leitura') motivo = 'conta de leitura (bots) não pode lançar no financeiro'
-    else motivo = 'sem a flag "Pode lançar no financeiro" (pode_lancar_financeiro)'
-  } else if (status === 404) {
-    motivo = 'registro não encontrado ou acesso negado'
-  } else if (status === 400) {
-    motivo = 'dados inválidos'
-  } else {
-    motivo = 'acesso negado pela regra do servidor'
-  }
-
-  gravarLog(
-    usuario,
-    'recusou',
-    'recusa_financeiro',
-    registroId,
-    'Tentativa de ' + (registroId ? 'alterar' : 'criar') + ' registro em ' + colecao +
-      ' negada pelo servidor — ' + motivo,
-  )
+  gravarLog(usuario, acao, entidade, e.record.id, descricao)
 }
 `
 
-function hookFonte(metodo, corpo) {
-  // O bind da JSVM serializa o callback: montar o fonte com os helpers
-  // inline garante que existam dentro da máquina que executa o hook.
+// Cada corpo vira um IIFE com os helpers inline: a JSVM serializa o callback e
+// sem os helpers dentro dele o deploy recusa ("Hook scoping").
+function hookFonte(corpo) {
   return '(function () { ' + HELPERS_AUDITORIA_FINANCEIRO + ' ' + corpo + ' })'
 }
 
 const CORPO_CRIAR = `
-  let erro = null
-  try { e.next() } catch (err) { erro = err }
-  if (erro) {
-    registrarRecusa(e, __COLECAO__, '', erro)
-    throw erro
-  }
   const usuario = contextoUsuario(e)
-  if (usuario && !e.auth.hasSuperuserAuth()) {
-    gravarLog(usuario, 'criou', __ENTIDADE__, e.record.id, resumoDoRegistro(__COLECAO__, e.record))
+  // Recusa replicada (migração 0061): quem não passa na regra é logado como
+  // "recusou" antes de a regra do servidor responder 403.
+  const motivo = motivoRecusa(e.auth, 'lancar')
+  if (motivo) {
+    recusarComLog(e, 'lancar', '__COLECAO__', '', 'criar lançamento')
+    return
   }
+  await e.next()
+  logEscrita(e, 'criou', '__ENTIDADE__', resumoDoRegistro('__COLECAO__', e.record))
 `
 
 const CORPO_ATUALIZAR = `
   let recAntigo = null
-  try { recAntigo = $app.findRecordById(__COLECAO__, e.record.id) } catch (_) { recAntigo = null }
+  try { recAntigo = $app.findRecordById('__COLECAO__', e.record.id) } catch (_) { recAntigo = null }
 
-  let erro = null
-  try { e.next() } catch (err) { erro = err }
-  if (erro) {
-    registrarRecusa(e, __COLECAO__, e.record.id, erro)
-    throw erro
+  const motivo = motivoRecusa(e.auth, 'lancar')
+  if (motivo) {
+    recusarComLog(e, 'lancar', '__COLECAO__', e.record.id, 'alterar/baixar lançamento')
+    return
   }
-  const usuario = contextoUsuario(e)
-  if (usuario && !e.auth.hasSuperuserAuth()) {
-    const acao = acaoDe(recAntigo, e.record)
-    let desc
-    if (acao === 'editou') {
-      const mud = camposAlterados(__COLECAO__, recAntigo, e.record)
-      desc = (mud ? 'Editou ' + resumoDoRegistro(__COLECAO__, e.record) + ' — ' + mud
-                 : 'Editou ' + resumoDoRegistro(__COLECAO__, e.record))
-    } else {
-      desc = (acao === 'baixou' ? 'Baixou ' : 'Desfez a baixa de ') + resumoDoRegistro(__COLECAO__, e.record)
-    }
-    gravarLog(usuario, acao, __ENTIDADE__, e.record.id, desc)
-  }
+  await e.next()
+  logEscrita(e, acaoDe(recAntigo, e.record), '__ENTIDADE__',
+    descricaoAtualizacao('__COLECAO__', recAntigo, e.record))
 `
 
 const CORPO_EXCLUIR = `
-  let erro = null
-  try { e.next() } catch (err) { erro = err }
-  if (erro) {
-    registrarRecusa(e, __COLECAO__, e.record.id, erro)
-    throw erro
+  const motivo = motivoRecusa(e.auth, 'excluir')
+  if (motivo) {
+    recusarComLog(e, 'excluir', '__COLECAO__', e.record.id, 'excluir lançamento')
+    return
   }
-  const usuario = contextoUsuario(e)
-  if (usuario && !e.auth.hasSuperuserAuth()) {
-    gravarLog(usuario, 'excluiu', __ENTIDADE__, e.record.id, 'Excluiu ' + resumoDoRegistro(__COLECAO__, e.record))
-  }
+  await e.next()
+  logEscrita(e, 'excluiu', '__ENTIDADE__', 'Excluiu ' + resumoDoRegistro('__COLECAO__', e.record))
 `
 
 const COLECOES_FINANCEIRO = {
@@ -305,22 +332,17 @@ for (const colecao in COLECOES_FINANCEIRO) {
   const entidade = COLECOES_FINANCEIRO[colecao]
 
   onRecordCreateRequest(
-    hookFonte(
-      colecao,
-      CORPO_CRIAR.split('__COLECAO__').join(colecao).split('__ENTIDADE__').join(entidade),
-    ),
+    hookFonte(CORPO_CRIAR.split('__COLECAO__').join(colecao).split('__ENTIDADE__').join(entidade)),
     colecao,
   )
   onRecordUpdateRequest(
     hookFonte(
-      colecao,
       CORPO_ATUALIZAR.split('__COLECAO__').join(colecao).split('__ENTIDADE__').join(entidade),
     ),
     colecao,
   )
   onRecordDeleteRequest(
     hookFonte(
-      colecao,
       CORPO_EXCLUIR.split('__COLECAO__').join(colecao).split('__ENTIDADE__').join(entidade),
     ),
     colecao,

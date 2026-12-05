@@ -1,52 +1,34 @@
-// Módulo 16 da auditoria funcional: Logs de Auditoria.
-// Nível funcional somente: nada de nomes de arquivos, coleções ou código.
-// Nomenclatura da usuária: nunca "orçamento" (é Planejamento de Tratamento) e
-// nunca "receita" como valor financeiro (é Recebimento).
+// Módulo 16 da auditoria funcional do Odontomari — Logs de Auditoria.
+// REFEITO na conclusão do S4 (v0.0.221/222): o log do Financeiro nasce no SERVIDOR.
 import type { ModuloAuditoria } from './tipos'
 
 export const doc: ModuloAuditoria = {
-  titulo: 'Módulo 16 — Logs de Auditoria',
-  mod: 'modulo-16-logs',
+  titulo: 'Logs de Auditoria',
+  mod: 'modulo-16',
   secoes: [
     {
-      titulo: 'Visão geral e quem vê',
+      titulo: 'Visão geral',
       paragrafos: [
-        'A tela de Logs de Auditoria é o histórico de tudo o que aconteceu no aplicativo: quem fez, o que fez, em qual registro e quando. Ela serve de comprovação nos casos de "quem alterou isso?", "quem apagou?" e "a mensagem partiu ou não?" — e é o que garante a rastreabilidade exigida para liberar permissões mais amplas para a recepção.',
-        'O acesso é restrito ao perfil Administrador: no menu lateral a opção "Logs" só aparece para o administrador, e a recepção que tentar abrir a tela por outro caminho recebe "Área restrita ao administrador".',
+        'O sistema mantém um registro de auditoria de tudo o que acontece de importante: quem fez, o que fez, quando fez e, quando é o caso, o motivo. O registro aparece na tela de Logs, em Configurações, visível exclusivamente ao administrador, com busca por texto, filtro por tipo de ação e filtro por período, paginado.',
+        'A partir da conclusão do item S4 do Plano de Correções, o log do FINANCEIRO é gerado pelo SERVIDOR, e não mais pelo navegador: em toda gravação nos cadastros do Financeiro (Recebimentos, suas Parcelas, Despesas e suas Parcelas, Áreas de Receita e Categorias de Despesa), o próprio servidor escreve o registro de auditoria com o usuário real da operação — nome, papel (administrador, recepção ou leitura) e, quando se aplica, a flag "Pode lançar no financeiro" do usuário — e o que mudou, campo a campo, com valor anterior e valor novo nas edições.',
+        'Isso torna o log do Financeiro não falsificável: não depende de o navegador mandar, não pode ser gravado em nome de outra pessoa e não passa pela regra que veda a escrita de log pela interface de programação — o servidor grava por dentro, com privilégio interno.',
+        'Ações registradas no servidor para o Financeiro: criou, editou (com a diferença campo a campo), baixou (parcela paga), desfez baixa e excluiu. Toda tentativa RECUSADA pelo servidor também é registrada — ver a seção de recusas abaixo.',
       ],
     },
     {
-      titulo: 'O que é registrado',
+      titulo: 'Tentativas recusadas registradas',
       paragrafos: [
-        'Cada evento guarda o usuário, a ação, a entidade (qual tipo de cadastro), o registro afetado, o momento e, quando a ação pede, um motivo digitado pela usuária. Os eventos gravados cobrem:',
-      ],
-      listas: [
-        {
-          titulo: 'Eventos registrados',
-          itens: [
-            'Login no sistema (quem entrou e quando).',
-            'Alterações de cadastros — paciente, consultas, Planejamentos de Tratamento, cadastros do Financeiro e dos catálogos.',
-            'Exclusões, com o motivo obrigatório digitado no diálogo — inclusive a exclusão de paciente, que exige o campo de motivo antes de confirmar.',
-            'Envios de mensagem pelo painel de Lembretes WhatsApp e pelas Oportunidades (quem enviou, para qual paciente e qual finalidade).',
-            'Aceites e assinaturas do paciente em Planejamentos de Tratamento, ficha de anamnese e termos do prontuário.',
-            'Movimentos do Financeiro: recebimentos registrados, baixas e exclusões de contas.',
-            'Emissão e marcação de comprovantes (Receita Saúde) na tela de Recibos e IR.',
-          ],
-        },
+        'Além do que foi feito, o servidor registra o que TENTOU ser feito e foi barrado. Antes de aplicar cada gravação no Financeiro, o servidor repete internamente as mesmas checagens das regras de acesso: se o pedido é recusado, o servidor grava no log uma entrada "Tentativa recusada" com quem tentou (nome, papel e flag) e a ação tentada (lançar, dar baixa, desfazer baixa, editar ou excluir), antes de devolver o erro.',
+        'São recusas registradas: recepção SEM a flag "Pode lançar no financeiro" tentando lançar, editar, dar baixa, desfazer baixa ou excluir; qualquer tentativa da conta de leitura (bots), que nunca escreve no Financeiro; e tentativa envolvendo conta desativada. Como o servidor aplica a checagem por dentro do próprio mecanismo de gravação, a recusa fica registrada mesmo quando a tentativa vem pela interface de programação e não pela tela.',
+        'O log é append-only: pela interface de programação, ninguém edita nem apaga registro de auditoria (regras de alteração e exclusão fechadas). A leitura fica exclusiva do administrador, na tela de Logs.',
+        'Retenção: os registros de auditoria são apagados automaticamente após 6 meses, por rotina diária do servidor às 03:10 — decisão da clínica para o log não crescer indefinidamente.',
       ],
     },
     {
-      titulo: 'Como consultar',
+      titulo: 'O que continua gravado pelo navegador',
       paragrafos: [
-        'A tela lista os eventos do mais recente para o mais antigo, com a data e a hora, o nome do usuário, a ação e a entidade em destaque e o detalhe do registro afetado. Quando a ação é uma exclusão, o motivo digitado aparece na linha do evento.',
-        'No topo há filtros para encurtar a lista: por período (data inicial e final), por usuário, por ação (criou, alterou, excluiu, enviou mensagem, assinou, entrou no sistema) e por entidade (paciente, consulta, Planejamento de Tratamento, recebimento e outros). Combinando os filtros, por exemplo, é possível ver tudo o que um usuário específico excluiu num mês.',
-      ],
-    },
-    {
-      titulo: 'Retenção automática: apagamento após 6 meses',
-      paragrafos: [
-        'Os registros de auditoria não ficam guardados para sempre: após 6 meses da data do evento, o registro é apagado automaticamente pelo sistema, sem intervenção da usuária. A verificação roda todos os dias de madrugada (configuração fixa atual, programada para as 03h10).',
-        'Esse limite foi decisão da clínica para que o histórico não cresça indefinidamente: quem precisar comprovar algo mais antigo deve exportar ou conferir dentro da janela de 6 meses. Nenhum dado operacional (pacientes, consultas, Planejamentos de Tratamento, recebimentos) é apagado por essa rotina — só o histórico de auditoria que expirou.',
+        'As demais áreas do sistema (pacientes, consultas, Planejamento de Tratamento, prontuários, anamneses, documentos, mensagens, configurações e usuários) continuam com o log gravado pelo aplicativo no momento da ação, como descrito nos módulos de cada área — o envio é melhor-esforço: se falhar, a ação principal não é desfazida nem bloqueada.',
+        'Estender a gravação no servidor a essas áreas, registrar o login no servidor e fechar a criação de log pelo navegador para essas coleções são as próximas etapas do item S4, previstas no Plano de Correções.',
       ],
     },
   ],

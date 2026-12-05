@@ -383,7 +383,50 @@ test('logs de auditoria: leitura dos logs SOMENTE admin (recepção, leitura e v
   esperarPermitido('logs_auditoria', 'view', ['admin'])
 })
 
-test('logs de auditoria: CONGELADO o cenário do auditor (S4) — a gravação de log ainda é aceita de qualquer usuário logado (falsificável); leitura e visitante recusados. Quando a Fase 2 mover o log para o servidor, atualize este teste', () => {
+test('S4: log de auditoria do FINANCEIRO nasce no SERVIDOR (hook pocketbase/hooks/auditoria_financeiro.js)', () => {
+  const hook = lerFonte('pocketbase/hooks/auditoria_financeiro.js')
+
+  // cobre TODAS as coleções financeiro_*, nas três operações de escrita
+  for (const nome of COLECOES_FINANCEIRO) {
+    assert.match(hook, new RegExp(nome), `o hook cita a coleção ${nome}`)
+  }
+  for (const registrar of ['onRecordCreateRequest', 'onRecordUpdateRequest', 'onRecordDeleteRequest']) {
+    assert.match(hook, new RegExp(registrar), `o hook registra ${registrar} (criar/editar/baixar/excluir)`)
+  }
+
+  // o log diz quem fez (usuário, papel) e o que mudou
+  assert.match(hook, /usuario_id/, 'o log guarda o id do usuário')
+  assert.match(hook, /usuario_nome/, 'o log guarda o nome do usuário')
+  assert.match(hook, /'papel', usuario\.papel/, 'o log guarda o papel de quem fez')
+  assert.match(hook, /camposAlterados/, 'o log descreve o que mudou (campo: antes → depois)')
+
+  // ações específicas de baixa: baixou / desfez_baixa / recusou
+  assert.match(hook, /'baixou'/, 'a baixa de parcela tem ação própria (baixou)')
+  assert.match(hook, /'desfez_baixa'/, 'desfazer baixa tem ação própria (desfez_baixa)')
+  assert.match(hook, /'recusou'/, 'a tentativa negada é registrada (recusou)')
+  assert.match(hook, /recusa_financeiro/, 'a entidade da recusa existe no log')
+
+  // a RECUSA é replicada (regras da migração 0061 dentro do hook): PocketBase
+  // valida as regras ANTES de disparar onRecordCreateRequest, então uma escrita
+  // negada nunca chega ao hook pelo e.next() — checagem precisa ser própria
+  assert.match(hook, /motivoRecusa/, 'o hook replica a checagem das regras 0061')
+  assert.match(hook, /pode_lancar_financeiro/, 'a recusa olha a flag "Pode lançar no financeiro"')
+  assert.match(hook, /inativo/, 'a recusa também cobre conta desativada')
+
+  // exigência da JSVM (goja): callbacks são serializados — helpers no topo do
+  // arquivo não existem dentro do callback (foi o "Hook scoping" que recusou o
+  // deploy anterior). Os helpers têm de viver dentro de cada callback.
+  assert.match(hook, /HELPERS_AUDITORIA_FINANCEIRO/, 'helpers definidos como texto injetado')
+  assert.match(hook, /hookFonte\(/, 'cada callback recebe os helpers inline')
+})
+
+test('S4: o log do financeiro é append-only pela API (ninguém edita nem apaga log) e leitura só admin', () => {
+  assert.equal(regra('logs_auditoria', 'update'), null, 'update de log continua nulo')
+  assert.equal(regra('logs_auditoria', 'delete'), null, 'delete de log continua nulo')
+  esperarPermitido('logs_auditoria', 'list', ['admin'])
+  // create continua aberto a usuários logados não-bots: é o canal do registrarLog
+  // do frontend para as entidades NÃO-financeiro (paciente, consulta, ...);
+  // o log do FINANCEIRO agora é gravado pelo hook do servidor
   esperarPermitido('logs_auditoria', 'create', ['admin', 'recepcao'])
 })
 
