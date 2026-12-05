@@ -26,13 +26,14 @@ export type ChaveMensagemOportunidade =
   | 'sem_voltar_6m'
   | 'sem_telefone'
 
-/** Toda finalidade de mensagem do app: aniversário, histórico e as 6 listas. */
+/** Toda finalidade de mensagem do app: aniversário, histórico, as 6 listas e faltas recorrentes. */
 export type FinalidadeMensagem =
   | 'aniversario'
   | 'retorno'
   | 'pos_operatorio'
   | 'outro'
   | ChaveMensagemOportunidade
+  | 'faltas_recorrentes'
 
 export const TIPOS_OPORTUNIDADE_MENSAGEM: ChaveMensagemOportunidade[] = [
   'planejamento_aberto',
@@ -71,6 +72,14 @@ export const NOME_OPORTUNIDADE: Record<ChaveMensagemOportunidade, string> = {
   sem_voltar_6m: 'Contato — Sem voltar há 6 meses',
   sem_telefone: 'Contato — Sem telefone',
 }
+
+/**
+ * Mensagem de reativação da lista "Faltas e desmarcações repetidas".
+ * {faltas_total} vira o número de faltas/desmarcações no período (preenchido
+ * pela tela de Oportunidades); texto aprovado: sem emoji e sem apelo.
+ */
+export const TEXTO_FALTAS_RECORRENTES_PADRAO =
+  'Olá {primeiro_nome}. Aqui é do {clinica}. Sentimos sua falta nas últimas visitas e queremos cuidar do seu sorriso. Quer que a gente encontre um dia e horário melhores para você? Pode responder por aqui.'
 
 /** Mensagem de aniversário (mensagens_automaticas, finalidade `aniversario`) */
 export const TEXTO_ANIVERSARIO_PADRAO =
@@ -128,6 +137,11 @@ export const VARIAVEIS_MENSAGEM: { tag: string; descricao: string; exemplo: stri
     tag: '{dias_sem_voltar}',
     descricao: 'Número de dias desde a última consulta realizada',
     exemplo: '193',
+  },
+  {
+    tag: '{faltas_total}',
+    descricao: 'Total de faltas/desmarcações nos últimos 12 meses (lista de faltas)',
+    exemplo: '3',
   },
   {
     tag: '{aniversario_data}',
@@ -198,6 +212,8 @@ export interface DadosMensagem {
   dentistaCro?: string
   /** Dias desde a última consulta realizada */
   diasSemVoltar?: number | string | null
+  /** Total de faltas/desmarcações no período ({faltas_total}, lista de faltas) */
+  faltasTotal?: number | string | null
   /** Data do aniversário do paciente (dd/mm) */
   aniversarioData?: string
   /** Data da próxima consulta agendada (vazio se não houver) */
@@ -228,6 +244,7 @@ export function preencherMensagem(texto: string, dados: DadosMensagem = {}): str
     .replace(/\{plano_valor\}/g, dados.planoValor || '')
     .replace(/\{dentista_cro\}/g, dados.dentistaCro || '')
     .replace(/\{dias_sem_voltar\}/g, dados.diasSemVoltar != null ? String(dados.diasSemVoltar) : '')
+    .replace(/\{faltas_total\}/g, dados.faltasTotal != null ? String(dados.faltasTotal) : '')
     .replace(/\{aniversario_data\}/g, dados.aniversarioData || '')
     .replace(/\{proximo_dia\}/g, dados.proximoDia || '')
     .replace(/\{proximo_horario\}/g, dados.proximoHorario || '')
