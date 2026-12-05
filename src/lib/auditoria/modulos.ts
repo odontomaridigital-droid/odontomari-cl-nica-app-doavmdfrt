@@ -13,6 +13,11 @@ import { doc as modulo9 } from './modulo9'
 import { doc as modulo10 } from './modulo10'
 import { doc as modulo11 } from './modulo11'
 import { doc as modulo12 } from './modulo12'
+import { doc as modulo13 } from './modulo13'
+import { doc as modulo14 } from './modulo14'
+import { doc as modulo15 } from './modulo15'
+import { doc as modulo16 } from './modulo16'
+import { doc as modulo17 } from './modulo17'
 
 export interface DocumentoAuditoria {
   /** Identificador estável do módulo (sem espaços, sem acento). */
@@ -75,5 +80,30 @@ export const MODULOS_AUDITORIA: DocumentoAuditoria[] = [
     id: modulo12.mod,
     nomeArquivo: 'Auditoria Odontomari - Modulo 12 - Configuracoes',
     doc: modulo12,
+  },
+  {
+    id: modulo13.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 13 - Importacao',
+    doc: modulo13,
+  },
+  {
+    id: modulo14.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 14 - Esterilizacao',
+    doc: modulo14,
+  },
+  {
+    id: modulo15.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 15 - Recibos e IR',
+    doc: modulo15,
+  },
+  {
+    id: modulo16.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 16 - Logs de Auditoria',
+    doc: modulo16,
+  },
+  {
+    id: modulo17.mod,
+    nomeArquivo: 'Auditoria Odontomari - Modulo 17 - Mobile PWA',
+    doc: modulo17,
   },
 ]
