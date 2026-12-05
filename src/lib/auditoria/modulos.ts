@@ -18,6 +18,7 @@ import { doc as modulo14 } from './modulo14'
 import { doc as modulo15 } from './modulo15'
 import { doc as modulo16 } from './modulo16'
 import { doc as modulo17 } from './modulo17'
+import { doc as planoCorrecoes } from './planoCorrecoes'
 
 export interface DocumentoAuditoria {
   /** Identificador estável do módulo (sem espaços, sem acento). */
@@ -105,5 +106,10 @@ export const MODULOS_AUDITORIA: DocumentoAuditoria[] = [
     id: modulo17.mod,
     nomeArquivo: 'Auditoria Odontomari - Modulo 17 - Mobile PWA',
     doc: modulo17,
+  },
+  {
+    id: planoCorrecoes.mod,
+    nomeArquivo: 'Auditoria Odontomari - Plano de Correcoes',
+    doc: planoCorrecoes,
   },
 ]
