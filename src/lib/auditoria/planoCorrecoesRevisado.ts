@@ -105,9 +105,14 @@ export const doc: ModuloAuditoria = {
           ],
         },
         {
-          titulo: 'Passo obrigatório antes da Fase 2 — testes das regras de acesso (Q1)',
+          titulo:
+            'Passo obrigatório antes da Fase 2 — testes das regras de acesso (Q1) — PARCIALMENTE CONCLUÍDO',
           itens: [
-            'Antes de a Fase 2 começar, criar os testes automáticos das regras de acesso (item Q1 da auditoria original): eles provam que o servidor está alinhado às telas e continuam provando a cada mudança de permissão desta fase. Sem esses testes, uma regra recuada no servidor passaria despercebida.',
+            'PARCIALMENTE CONCLUÍDO: a suíte de testes automáticos das regras de acesso foi CRIADA (arquivo tests/regrasAcesso.test.mjs, cerca de 20 testes). Ela congela a matriz de permissões do sistema, cobrindo as regras de pacientes, consultas, Planejamentos de Tratamento, prontuários, anamneses, anexos, financeiro, usuários e logs — incluindo as alterações já feitas no servidor pelas migrações 0058/0059 (arquivos protegidos e exclusão de pacientes fechada) e uma varredura contra link direto de arquivo sem token.',
+            'ANTES de a Fase 2 começar, criar os testes automáticos das regras de acesso (item Q1 da auditoria original): eles provam que o servidor está alinhado às telas e continuam provando a cada mudança de permissão desta fase. Sem esses testes, uma regra recuada no servidor passaria despercebida.',
+            'EXECUÇÃO MANUAL: a plataforma NÃO engata a suíte na compilação do aplicativo (a tentativa de execução automática foi recusada). A suíte roda apenas por comando manual, com node --test tests/ — e ainda NÃO foi executada por ninguém.',
+            'PASSO OBRIGATÓRIO antes de iniciar a Fase 2: RODAR A SUÍTE (node --test tests/) E AJUSTAR O QUE FALHAR. Nenhum trabalho da Fase 2 começa antes de a suíte passar inteira.',
+            'EXCEÇÃO ESPERADA: o teste da flag financeira ("Pode lançar no financeiro") FALHA DE PROPÓSITO enquanto o campo não existir no sistema — ele congela a regra que a Fase 2 vai criar. Quando a Fase 2 criar a flag, o teste deixa de falhar e a Fase 2 deve atualizá-lo e conferi-lo campo a campo.',
           ],
         },
         {
