@@ -1,0 +1,174 @@
+// Conteúdo funcional do documento de auditoria — Módulo 1: Acesso e Segurança.
+// Nível funcional somente: nada de nomes de arquivos, coleções ou código.
+
+export const doc = {
+  titulo: 'Módulo 1 — Acesso e Segurança',
+  mod: 'módulo1-acesso-e-seguranca',
+  secoes: [
+    {
+      titulo: '1. Tela de entrada (login)',
+      paragrafos: [
+        'A entrada no sistema é feita em uma tela com a identidade visual da clínica (logo, slogan e a cor vermelha da marca), acessível somente à equipe. É a porta única do aplicativo: sem entrar, nenhuma tela é aberta.',
+      ],
+      listas: [
+        {
+          titulo: 'Como entrar',
+          itens: [
+            'Informe o e-mail cadastrado e a senha.',
+            'Toque em "Entrar no Sistema".',
+            'Se os dados estiverem corretos, o sistema abre direto na Agenda do dia.',
+            'Se algo estiver errado, aparece uma mensagem em vermelho avisando para conferir o e-mail e a senha.',
+          ],
+        },
+        {
+          titulo: 'Detalhes práticos',
+          itens: [
+            'O campo de senha tem o ícone de olhinho: tocar nele mostra a senha enquanto estiver pressionado, para conferir o que foi digitado.',
+            'O campo de e-mail completa sozinho (o navegador pode sugerir o e-mail salvo da pessoa).',
+            'Enquanto o sistema verifica os dados, o botão fica desabilitado e mostra "Entrando...", evitando cliques repetidos.',
+            'Na parte de baixo da tela há um aviso de que o acesso é restrito à equipe da clínica e o número da versão do sistema.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '2. Recuperação de senha',
+      paragrafos: [
+        'Quem esqueceu a senha resolve sozinho, pela tela de entrada, sem depender de outra pessoa.',
+      ],
+      listas: [
+        {
+          titulo: 'Passo a passo',
+          itens: [
+            'Na tela de entrada, toque em "Esqueceu a senha?" (link ao lado do campo de senha).',
+            'A mesma tela muda para o modo "Recuperar Senha".',
+            'Informe o e-mail cadastrado e toque em "Enviar Link de Recuperação".',
+            'O sistema envia um e-mail com as instruções; a tela confirma em verde que o envio foi feito.',
+            'No e-mail, o link abre uma tela própria para definir a senha nova, que precisa ser digitada duas vezes para conferência.',
+            'Depois de redefinir, volte à tela de entrada e acesse com a senha nova.',
+          ],
+        },
+        {
+          titulo: 'Se o e-mail não chegar',
+          itens: [
+            'Confira a caixa de spam/lixo eletrônico.',
+            'Se o e-mail cadastrado estiver errado ou o acesso não puder ser recuperado, a própria tela orienta: fale com a administração da clínica.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '3. Perfis de acesso: o que cada um vê e pode fazer',
+      paragrafos: [
+        'O sistema tem dois perfis de uso: "Dentista / Administrador" (admin) e "Recepção". O perfil define o que a pessoa vê no menu e o que pode gravar, editar ou excluir. Cada usuário tem login próprio; as ações de cada um ficam registradas em nome de quem as fez.',
+      ],
+      listas: [
+        {
+          titulo: 'Recepção pode',
+          itens: [
+            'Agenda: criar, editar, cancelar e marcar faltas de consultas; ver a agenda completa.',
+            'Pacientes: cadastrar, consultar, editar e abrir o prontuário.',
+            'Consultar todas as telas de consulta: histórico, planejamentos, anamnese, anexos, receituários, documentos e a aba financeira do prontuário (somente leitura).',
+            'Lembretes e Painel de Oportunidades: consultar e enviar mensagens preparadas (WhatsApp e cópia).',
+            'Registrar no log de auditoria as ações que fizer (com exceção de exclusões, que são só do admin).',
+          ],
+        },
+        {
+          titulo: 'Recepção não pode',
+          itens: [
+            'Excluir nada (pacientes, consultas, registros financeiros, anexos, configurações).',
+            'Escrever anotações/evolução no prontuário (só leitura) nem registrar atendimentos no odontograma.',
+            'Criar ou alterar Planejamentos de Tratamento.',
+            'Lançar ou dar baixa em valores; ver os relatórios financeiros completos com edição liberada.',
+            'Alterar Configurações do sistema (procedimentos, tipos de atendimento, mensagens, áreas e categorias, usuários).',
+          ],
+        },
+        {
+          titulo: 'Administrador (Dentista) pode — além de tudo da Recepção',
+          itens: [
+            'Excluir registros com motivo obrigatório (ex.: paciente, consulta, anexo), sempre com registro no log de auditoria.',
+            'Gravar anotações/evolução no prontuário e registrar atendimentos no odontograma.',
+            'Criar/editar Planejamentos de Tratamento e gerar Recebimentos a partir deles.',
+            'Lançar e dar baixa em valores no financeiro, e ver os dashboards.',
+            'Configurar o sistema inteiro: procedimentos, tipos de atendimento (com retorno sugerido), mensagens automáticas, áreas de receita e categorias de despesa, usuários e a Meta de Faturamento.',
+            'Ver a tela completa de Logs de Auditoria com todos os filtros.',
+            'Ao marcar uma consulta como "Realizada", abrir o diálogo "Depois / Abrir prontuário" para já registrar o atendimento.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '4. Minha conta — troca de senha pelo próprio usuário',
+      paragrafos: [
+        'Cada pessoa da equipe tem uma tela "Minha conta" no menu, onde vê seu nome, e-mail e perfil, e troca a própria senha na hora, sem depender de e-mail.',
+      ],
+      listas: [
+        {
+          titulo: 'Como trocar a senha',
+          itens: [
+            'Abra "Minha conta" no menu.',
+            'Informe a senha atual, a senha nova e a repetição da senha nova.',
+            'Toque em "Salvar nova senha".',
+            'Regras aplicadas na hora: senha nova com no mínimo 8 caracteres, igual à repetição e diferente da atual; a atual precisa estar correta.',
+            'Na próxima entrada, use a senha nova.',
+          ],
+        },
+        {
+          titulo: 'Regras de segurança por trás',
+          itens: [
+            'Ninguém — nem o administrador — consegue ver a senha de outra pessoa; só trocá-la em nome dela.',
+            'A troca vale sempre para a própria conta de quem está logado; não há como alterar a senha de outro usuário nesta tela.',
+            'Esqueceu a senha atual? Saia e use "Esqueceu a senha?" na tela de entrada, ou peça ao administrador.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '5. Logs de auditoria — o rastro de tudo que acontece',
+      paragrafos: [
+        'Toda ação importante do sistema fica registrada em um histórico de auditoria: quem fez, o que fez, quando e em qual registro. É o mecanismo de rastreabilidade da clínica: diante de qualquer dúvida ("quem excluiu este paciente?", "quem alterou esta consulta?"), a resposta está lá.',
+        'A tela "Logs de Auditoria" fica no menu e mostra a lista das ações mais recentes primeiro, com filtros por período, usuário, ação e módulo.',
+      ],
+      listas: [
+        {
+          titulo: 'O que é registrado (exemplos reais)',
+          itens: [
+            'Entrada no sistema (login) de cada usuário.',
+            'Criação, alteração e exclusão de consultas, incluindo mudanças de status (falta, cancelamento, realizada).',
+            'Cadastro, edição e EXCLUSÃO de pacientes — a exclusão exige motivo e o motivo vai para o log.',
+            'Gravação de anotações/evolução no prontuário, odontograma, anamneses, receituários, documentos e Planejamentos de Tratamento.',
+            'Movimentos financeiros: criação e baixa de Recebimentos e despesas.',
+            'Alterações de configuração: procedimentos, tipos de atendimento, mensagens automáticas, áreas/categorias, usuários.',
+          ],
+        },
+        {
+          titulo: 'Como usar a tela',
+          itens: [
+            'Filtre por período (data inicial e final), por usuário, por tipo de ação (criou, alterou, excluiu, entrou) ou por módulo (Agenda, Pacientes, Prontuário, Financeiro...).',
+            'Cada linha mostra: data e hora, nome de quem fez, a ação, o módulo e a descrição do registro afetado.',
+            'Exclusões aparecem destacadas em faixa vermelha, com o motivo informado.',
+            'Os registros de auditoria são mantidos por 6 meses e depois apagados automaticamente (limpeza diária às 03:10 da manhã) — decisão da clínica para o histórico não crescer indefinidamente.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '6. Proteção dos dados',
+      paragrafos: [
+        'O sistema só funciona logado: nenhum dado de paciente, consulta ou financeiro é acessível sem autenticação. Em resumo:',
+      ],
+      listas: [
+        {
+          titulo: 'Resumo das proteções',
+          itens: [
+            'Login obrigatório com e-mail e senha próprios; senhas nunca são exibidas.',
+            'Perfis que limitam o que cada pessoa vê e pode fazer (admin e recepção).',
+            'Exclusões restritas ao administrador e sempre com motivo + registro no log.',
+            'Log de auditoria com retenção de 6 meses cobrindo quem fez o quê.',
+            'Funcionamento offline: o app avisa quando está sem conexão ("Indicador offline") e não perde o que já está na tela; ao voltar a conexão, tudo volta a sincronizar.',
+          ],
+        },
+      ],
+    },
+  ],
+}
