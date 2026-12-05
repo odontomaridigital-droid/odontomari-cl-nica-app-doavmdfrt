@@ -51,10 +51,23 @@ const formatarDataCurta = (iso?: string): string => {
 
 const nomePaciente = (p?: Paciente | null): string => p?.nome || 'paciente'
 
+const nomePacientePorId = async (id: string): Promise<string> => {
+  try {
+    const p = await pb.collection('pacientes').getOne<{ nome?: string }>(id)
+    return p?.nome || ''
+  } catch {
+    return ''
+  }
+}
+
 // =================== PACIENTES ===================
+// S2 (Fase 2): pacientes ARQUIVADOS não aparecem na busca nem nas listas comuns
+// (agenda, oportunidades, prontuário, financeiro…). Ficam visíveis apenas na
+// aba "Arquivados" da tela de Pacientes, exclusiva do administrador.
 export const pacientesService = {
   async getAll(): Promise<Paciente[]> {
     return await pb.collection('pacientes').getFullList<Paciente>({
+      filter: 'motivo_arquivamento = ""',
       sort: 'nome',
     })
   },
@@ -63,6 +76,7 @@ export const pacientesService = {
   async getAllParaOportunidades(): Promise<Paciente[]> {
     return await pb.collection('pacientes').getFullList<Paciente>({
       fields: 'id,nome,telefone,data_nascimento,foto,origem,origem_complemento',
+      filter: 'motivo_arquivamento = ""',
       sort: 'nome',
     })
   },
@@ -71,9 +85,51 @@ export const pacientesService = {
     const q = query.trim()
     if (!q) return this.getAll()
     return await pb.collection('pacientes').getFullList<Paciente>({
-      filter: `nome ~ "${q}" || telefone ~ "${q}" || cpf ~ "${q}"`,
+      filter: `motivo_arquivamento = "" && (nome ~ "${q}" || telefone ~ "${q}" || cpf ~ "${q}")`,
       sort: 'nome',
     })
+  },
+
+  /** Pacientes arquivados (aba exclusiva do administrador). */
+  async getArquivados(): Promise<Paciente[]> {
+    return await pb.collection('pacientes').getFullList<Paciente>({
+      filter: 'motivo_arquivamento != ""',
+      sort: 'nome',
+    })
+  },
+
+  /**
+   * Arquiva o paciente em vez de excluir (S2): os dados ficam guardados para
+   * consulta futura (guarda legal de 20 anos, Lei 13.787/2018). O motivo é
+   * obrigatório e o servidor só aceita a mudança vinda do administrador
+   * (migração 0064, campo a campo).
+   */
+  async arquivarPaciente(id: string, motivo: string): Promise<Paciente> {
+    const nome = await nomePacientePorId(id)
+    const arquivado = await pb.collection('pacientes').update<Paciente>(id, {
+      motivo_arquivamento: motivo.trim(),
+      arquivado_em: new Date().toISOString(),
+      arquivado_por: pb.authStore.record?.name || '',
+    })
+    registrarLog(
+      'arquivou',
+      'paciente',
+      `Arquivou paciente ${nome || '(id ' + id + ')'} — motivo: ${motivo.trim()}`,
+      id,
+    )
+    return arquivado
+  },
+
+  /** Desfaz o arquivamento: o paciente volta às listas comuns (só admin). */
+  async desarquivarPaciente(id: string): Promise<Paciente> {
+    const nome = await nomePacientePorId(id)
+    const ativo = await pb.collection('pacientes').update<Paciente>(id, {
+      motivo_arquivamento: '',
+      arquivado_em: null,
+      arquivado_por: '',
+    })
+    registrarLog('desarquivou', 'paciente', `Desarquivou paciente ${nome || '(id ' + id + ')'}`, id)
+    return ativo
   },
 
   async getById(id: string): Promise<Paciente> {
@@ -98,36 +154,16 @@ export const pacientesService = {
   },
 
   /**
-   * Exclusão SUSPENSA no servidor (remendo provisório da S2 do plano de
-   * correções, migração 0059): a regra do servidor recusa qualquer exclusão
-   * até o arquivamento definitivo ficar pronto (Fase 2). Capturamos o erro
-   * aqui para todas as telas mostrarem a mesma mensagem amigável.
+   * Exclusão de pacientes: NÃO EXISTE mais (S2, Fase 2). O servidor recusa
+   * qualquer pedido (migração 0059, regra impossível) e o arquivamento com
+   * motivo assumiu o lugar da exclusão — ver arquivarPaciente acima.
+   * O método permanece só para recusar com uma mensagem clara em português,
+   * caso algum código antigo ainda tente.
    */
-  async delete(id: string, motivo?: string): Promise<boolean> {
-    let nome = ''
-    try {
-      const p = await pb.collection('pacientes').getOne<{ nome?: string }>(id)
-      nome = p?.nome || ''
-    } catch {
-      // segue sem nome; o id continua na mensagem de erro
-    }
-    try {
-      const ok = await pb.collection('pacientes').delete(id)
-      registrarLog(
-        'excluiu',
-        'paciente',
-        `Excluiu paciente ${nome || `(id ${id})`}${motivo ? ` — motivo: ${motivo}` : ''}`,
-        id,
-      )
-      return ok
-    } catch (err) {
-      if (err instanceof ClientResponseError && (err.status === 403 || err.status === 400)) {
-        throw new Error(
-          `A exclusão de ${nome || 'pacientes'} está temporariamente suspensa; o arquivamento chegará em breve.`,
-        )
-      }
-      throw err
-    }
+  async delete(_id: string, _motivo?: string): Promise<boolean> {
+    throw new Error(
+      'A exclusão de pacientes não existe mais: use o arquivamento (somente administrador), que guarda os dados para consulta futura.',
+    )
   },
 }
 

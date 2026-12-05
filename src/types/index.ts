@@ -90,6 +90,10 @@ export interface Paciente {
   extras?: Record<string, unknown> | null
   /** Foto do paciente (arquivo no PocketBase) */
   foto?: string
+  /** S2 (Fase 2): arquivamento em vez de exclusão — campos só alteráveis pelo admin */
+  motivo_arquivamento?: string
+  arquivado_em?: string
+  arquivado_por?: string
   created?: string
   updated?: string
 }

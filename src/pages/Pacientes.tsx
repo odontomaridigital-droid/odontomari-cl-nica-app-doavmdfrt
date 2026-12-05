@@ -20,6 +20,10 @@ import { urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { CampoComIA } from '@/components/voz/CampoComIA'
+import { DialogArquivarPaciente } from '@/components/pacientes/DialogArquivarPaciente'
+import { PacientesArquivadosAba } from '@/components/pacientes/PacientesArquivadosAba'
+import { hojeIso } from '@/lib/datas'
+import { Archive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -56,9 +60,9 @@ import {
   enderecoDeRegistro,
 } from '@/lib/endereco'
 
-/** Aviso exibido no lugar da exclusão enquanto o arquivamento não chega (S2). */
+/** Aviso do S2 — exclusão não existe mais; arquivamento é a alternativa. */
 export const AVISO_EXCLUSAO_SUSPENSA =
-  'A exclusão de pacientes está temporariamente suspensa; o arquivamento chegará em breve.'
+  'A exclusão de pacientes não existe mais: o cadastro pode ser arquivado (somente pelo administrador) e os dados ficam guardados para consulta futura.'
 
 export const PacientesPage: React.FC = () => {
   const { isAdmin, isLeitura } = useAuth()
@@ -68,6 +72,14 @@ export const PacientesPage: React.FC = () => {
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [loading, setLoading] = useState<boolean>(true)
+
+  // S2 — aba Arquivados (só admin): lista própria + fluxo de arquivar/desarquivar
+  const [aba, setAba] = useState<'ativos' | 'arquivados'>('ativos')
+  const [arquivados, setArquivados] = useState<Paciente[]>([])
+  const [carregandoArquivados, setCarregandoArquivados] = useState<boolean>(false)
+  const [arquivandoPaciente, setArquivandoPaciente] = useState<Paciente | null>(null)
+  const [consultasFuturas, setConsultasFuturas] = useState<Consulta[]>([])
+  const [desarquivandoId, setDesarquivandoId] = useState<string | null>(null)
 
   // Dialog State
   const [dialogOpen, setDialogOpen] = useState<boolean>(false)
@@ -190,6 +202,73 @@ export const PacientesPage: React.FC = () => {
 
   // Busca enquanto digita: espera a pessoa parar por um instante e busca sozinha.
   const buscaComAtraso = useDebounce(searchQuery, 350)
+
+  // S2 — pacientes arquivados (somente admin vê a aba e carrega a lista).
+  const carregarArquivados = async () => {
+    if (!isAdmin || isLeitura) return
+    setCarregandoArquivados(true)
+    try {
+      setArquivados(await pacientesService.getArquivados())
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao carregar arquivados',
+        description: err.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setCarregandoArquivados(false)
+    }
+  }
+
+  useEffect(() => {
+    if (aba === 'arquivados') carregarArquivados()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba])
+
+  // S2 — abre o diálogo de arquivamento; busca consultas futuras para avisar.
+  const handleAbrirArquivar = async (p: Paciente, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setArquivandoPaciente(p)
+    setConsultasFuturas([])
+    try {
+      const futuras = await consultasService.getAll(
+        `paciente="${p.id}" && status='agendada' || paciente="${p.id}" && status='confirmada'`,
+      )
+      const hoje = hojeIso()
+      setConsultasFuturas(futuras.filter((c) => c.data >= hoje))
+    } catch {
+      // Sem o aviso de consulta futura o arquivamento continua possível.
+    }
+  }
+
+  const handleConfirmarArquivar = async (motivo: string) => {
+    if (!arquivandoPaciente) return
+    await pacientesService.arquivarPaciente(arquivandoPaciente.id, motivo)
+    toast({
+      title: 'Paciente arquivado',
+      description: 'Os dados ficam guardados para consulta futura.',
+    })
+    setArquivandoPaciente(null)
+    setAba('ativos')
+    await Promise.all([loadPacientes(searchQuery), carregarArquivados()])
+  }
+
+  const handleDesarquivar = async (p: Paciente) => {
+    setDesarquivandoId(p.id)
+    try {
+      await pacientesService.desarquivarPaciente(p.id)
+      toast({ title: 'Paciente desarquivado', description: `${p.nome} voltou às listas comuns.` })
+      await Promise.all([loadPacientes(searchQuery), carregarArquivados()])
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao desarquivar',
+        description: err.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setDesarquivandoId(null)
+    }
+  }
 
   useEffect(() => {
     loadPacientes(buscaComAtraso)
@@ -361,202 +440,286 @@ export const PacientesPage: React.FC = () => {
         )}
       </div>
 
-      {/* Search Bar */}
-      <Card className="border-slate-200 shadow-sm bg-white">
-        <CardContent className="p-3">
-          <form onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-              <Input
-                placeholder="Buscar paciente por nome, telefone ou CPF..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 text-xs sm:text-sm"
-              />
-            </div>
-            <Button type="submit" variant="secondary" className="text-xs sm:text-sm">
-              {loading ? 'Buscando...' : 'Buscar'}
-            </Button>
-            {searchQuery && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setSearchQuery('')
-                  loadPacientes('')
-                }}
-                className="text-xs sm:text-sm"
-              >
-                Limpar
-              </Button>
+      {/* S2 — abas Ativos / Arquivados (a de arquivados só existe para admin) */}
+      <div className="flex items-center gap-1.5" role="tablist" aria-label="Listas de pacientes">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={aba === 'ativos'}
+          onClick={() => setAba('ativos')}
+          className={`text-xs sm:text-sm px-3.5 py-1.5 rounded-full border font-medium transition-colors ${
+            aba === 'ativos'
+              ? 'bg-marca-vermelho text-white border-marca-vermelho'
+              : 'bg-white text-slate-600 border-slate-200 hover:border-marca-vermelho'
+          }`}
+        >
+          Ativos
+        </button>
+        {isAdmin && !isLeitura && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={aba === 'arquivados'}
+            onClick={() => setAba('arquivados')}
+            className={`text-xs sm:text-sm px-3.5 py-1.5 rounded-full border font-medium transition-colors flex items-center gap-1.5 ${
+              aba === 'arquivados'
+                ? 'bg-slate-700 text-white border-slate-700'
+                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+            }`}
+          >
+            <Archive className="w-3.5 h-3.5" />
+            Arquivados
+            {arquivados.length > 0 && (
+              <span className="text-[10px] bg-white/20 rounded-full px-1.5 py-0.5">
+                {arquivados.length}
+              </span>
             )}
-          </form>
-        </CardContent>
-      </Card>
+          </button>
+        )}
+      </div>
 
-      {/* Pacientes List */}
-      <div className="space-y-3">
-        {loading ? (
-          <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
-            <div className="w-8 h-8 border-3 border-marca-vermelho border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-            <p className="text-xs text-slate-500">Carregando lista de pacientes...</p>
-          </div>
-        ) : pacientes.length === 0 ? (
-          <Card className="border-dashed border-2 border-slate-200 shadow-none text-center p-8 bg-white">
-            <Users className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-            <h3 className="font-medium text-slate-700 text-sm">Nenhum paciente cadastrado</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-              {searchQuery
-                ? 'Nenhum resultado encontrado para a busca.'
-                : 'Cadastre os pacientes para gerenciar consultas, histórico e planejamentos.'}
-            </p>
-            {!isLeitura && (
-              <Button
-                size="sm"
-                className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
-                onClick={handleOpenCreate}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Cadastrar Primeiro Paciente
-              </Button>
-            )}
+      {aba === 'arquivados' ? (
+        <PacientesArquivadosAba
+          pacientes={arquivados}
+          loading={carregandoArquivados}
+          desarquivandoId={desarquivandoId}
+          onDesarquivar={handleDesarquivar}
+        />
+      ) : (
+        <>
+          {/* Search Bar */}
+          <Card className="border-slate-200 shadow-sm bg-white">
+            <CardContent className="p-3">
+              <form onSubmit={handleSearchSubmit} className="flex gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <Input
+                    placeholder="Buscar paciente por nome, telefone ou CPF..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 text-xs sm:text-sm"
+                  />
+                </div>
+                <Button type="submit" variant="secondary" className="text-xs sm:text-sm">
+                  {loading ? 'Buscando...' : 'Buscar'}
+                </Button>
+                {searchQuery && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setSearchQuery('')
+                      loadPacientes('')
+                    }}
+                    className="text-xs sm:text-sm"
+                  >
+                    Limpar
+                  </Button>
+                )}
+              </form>
+            </CardContent>
           </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {pacientes.map((p) => (
-              <Card
-                key={p.id}
-                onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
-                className="border-slate-200 shadow-sm hover:shadow-md transition-shadow cursor-pointer bg-white group"
-              >
-                <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <PacienteAvatar paciente={p} className="w-10 h-10" textClassName="text-sm" />
-                      <div className="min-w-0">
-                        <h3 className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-marca-vermelho transition-colors">
-                          {p.nome}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
-                          <span className="flex items-center gap-1 font-medium text-slate-700">
-                            <Phone className="w-3 h-3 text-marca-vermelho" />
-                            {formatPhone(p.telefone)}
-                          </span>
-                          {p.email && (
-                            <span className="flex items-center gap-1 text-slate-500">
-                              <Mail className="w-3 h-3 text-slate-400" />
-                              {p.email}
-                            </span>
+
+          {/* Pacientes List */}
+          <div className="space-y-3">
+            {loading ? (
+              <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
+                <div className="w-8 h-8 border-3 border-marca-vermelho border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <p className="text-xs text-slate-500">Carregando lista de pacientes...</p>
+              </div>
+            ) : pacientes.length === 0 ? (
+              <Card className="border-dashed border-2 border-slate-200 shadow-none text-center p-8 bg-white">
+                <Users className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                <h3 className="font-medium text-slate-700 text-sm">Nenhum paciente cadastrado</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                  {searchQuery
+                    ? 'Nenhum resultado encontrado para a busca.'
+                    : 'Cadastre os pacientes para gerenciar consultas, histórico e planejamentos.'}
+                </p>
+                {!isLeitura && (
+                  <Button
+                    size="sm"
+                    className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
+                    onClick={handleOpenCreate}
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    Cadastrar Primeiro Paciente
+                  </Button>
+                )}
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {pacientes.map((p) => (
+                  <Card
+                    key={p.id}
+                    onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
+                    className="border-slate-200 shadow-sm hover:shadow-md transition-shadow cursor-pointer bg-white group"
+                  >
+                    <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <PacienteAvatar
+                            paciente={p}
+                            className="w-10 h-10"
+                            textClassName="text-sm"
+                          />
+                          <div className="min-w-0">
+                            <h3 className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-marca-vermelho transition-colors">
+                              {p.nome}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                              <span className="flex items-center gap-1 font-medium text-slate-700">
+                                <Phone className="w-3 h-3 text-marca-vermelho" />
+                                {formatPhone(p.telefone)}
+                              </span>
+                              {p.email && (
+                                <span className="flex items-center gap-1 text-slate-500">
+                                  <Mail className="w-3 h-3 text-slate-400" />
+                                  {p.email}
+                                </span>
+                              )}
+                              {p.data_nascimento && (
+                                <span className="flex items-center gap-1 text-slate-500">
+                                  <Calendar className="w-3 h-3 text-slate-400" />
+                                  Nasc: {formatDateBr(p.data_nascimento)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          {!isLeitura && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                              onClick={(e) => handleOpenEdit(p, e)}
+                              title="Editar dados"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </Button>
                           )}
-                          {p.data_nascimento && (
-                            <span className="flex items-center gap-1 text-slate-500">
-                              <Calendar className="w-3 h-3 text-slate-400" />
-                              Nasc: {formatDateBr(p.data_nascimento)}
-                            </span>
+                          {/* S2 — Arquivar (somente administrador) */}
+                          {isAdmin && !isLeitura && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                              onClick={(e) => handleAbrirArquivar(p, e)}
+                              title="Arquivar paciente"
+                              aria-label={`Arquivar paciente ${p.nome}`}
+                            >
+                              <Archive className="w-3.5 h-3.5" />
+                            </Button>
                           )}
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-1">
-                      {!isLeitura && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                          onClick={(e) => handleOpenEdit(p, e)}
-                          title="Editar dados"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
+                      {p.observacoes && (
+                        <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 line-clamp-2">
+                          <span className="font-medium text-slate-700">Obs:</span> {p.observacoes}
+                        </p>
                       )}
-                    </div>
-                  </div>
 
-                  {p.observacoes && (
-                    <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 line-clamp-2">
-                      <span className="font-medium text-slate-700">Obs:</span> {p.observacoes}
-                    </p>
-                  )}
-
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
-                    {(() => {
-                      const ultima = ultimos[p.id]
-                      if (carregandoUltimos && !ultima) {
-                        return (
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" />
-                            Último atendimento: carregando...
-                          </span>
-                        )
-                      }
-                      if (!ultima) {
-                        return (
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" />
-                            Último atendimento: —
-                          </span>
-                        )
-                      }
-                      return (
-                        <button
-                          type="button"
-                          title="Ver a consulta como foi registrada"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setConsultaAberta(ultima)
-                          }}
-                          className="text-[11px] text-left text-marca-vermelho font-medium flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
-                        >
-                          <Clock className="w-3.5 h-3.5" />
-                          Último atendimento: {formatDateBr(ultima.data)}
-                        </button>
-                      )
-                    })()}
-                    <span className="text-marca-vermelho font-medium flex items-center gap-1 shrink-0">
-                      <FileText className="w-3.5 h-3.5" />
-                      Abrir Prontuário & Histórico →
-                    </span>
-                    {!isLeitura && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-[11px] px-2 text-slate-600"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          navigate(`/novo-agendamento?pacienteId=${p.id}`)
-                        }}
-                      >
-                        <Clock className="w-3 h-3 mr-1" />
-                        Agendar Consulta
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
+                        {(() => {
+                          const ultima = ultimos[p.id]
+                          if (carregandoUltimos && !ultima) {
+                            return (
+                              <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" />
+                                Último atendimento: carregando...
+                              </span>
+                            )
+                          }
+                          if (!ultima) {
+                            return (
+                              <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" />
+                                Último atendimento: —
+                              </span>
+                            )
+                          }
+                          return (
+                            <button
+                              type="button"
+                              title="Ver a consulta como foi registrada"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setConsultaAberta(ultima)
+                              }}
+                              className="text-[11px] text-left text-marca-vermelho font-medium flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                              Último atendimento: {formatDateBr(ultima.data)}
+                            </button>
+                          )
+                        })()}
+                        <span className="text-marca-vermelho font-medium flex items-center gap-1 shrink-0">
+                          <FileText className="w-3.5 h-3.5" />
+                          Abrir Prontuário & Histórico →
+                        </span>
+                        {!isLeitura && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px] px-2 text-slate-600"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/novo-agendamento?pacienteId=${p.id}`)
+                            }}
+                          >
+                            <Clock className="w-3 h-3 mr-1" />
+                            Agendar Consulta
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {/* Consulta realizada aberta "como foi" (toque no último atendimento) */}
       <DialogConsultaRealizada consulta={consultaAberta} onFechar={() => setConsultaAberta(null)} />
 
-      {/* Aviso de exclusão suspensa (S2 do plano de correções) — o servidor
-          também recusa a operação; arquivamento definitivo chega na Fase 2. */}
-      {isAdmin && !isLeitura && (
+      {/* S2: exclusão não existe mais. Admin vê o botão Arquivar; recepção vê o aviso. */}
+      {!isAdmin || isLeitura ? (
         <div
           className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
           role="note"
         >
           <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" aria-hidden="true" />
           <span>
-            <span className="font-semibold">Exclusão temporariamente suspensa:</span> o arquivamento
-            de pacientes chegará em breve. Enquanto isso, nenhum cadastro pode ser apagado — nem
-            aqui, nem pelo servidor.
+            <span className="font-semibold">Arquivamento somente pelo administrador.</span> A
+            exclusão de pacientes não existe mais; os dados ficam guardados para consulta futura.
+          </span>
+        </div>
+      ) : (
+        <div
+          className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600"
+          role="note"
+        >
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">A exclusão de pacientes não existe mais.</span> Use o
+            botão <span className="font-semibold">Arquivar</span> no cartão do paciente — os dados
+            ficam guardados para consulta futura e podem ser desarquivados na aba Arquivados.
           </span>
         </div>
       )}
+
+      {/* S2 — diálogo de arquivamento (motivo obrigatório + confirmação + avisos) */}
+      <DialogArquivarPaciente
+        paciente={arquivandoPaciente}
+        consultasFuturas={consultasFuturas}
+        onConfirmar={handleConfirmarArquivar}
+        onFechar={() => setArquivandoPaciente(null)}
+      />
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

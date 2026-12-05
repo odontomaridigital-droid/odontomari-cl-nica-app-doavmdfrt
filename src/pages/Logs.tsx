@@ -30,6 +30,8 @@ const OPCOES_ACAO: { valor: AcaoLog | 'todas'; rotulo: string }[] = [
   { valor: 'criou', rotulo: 'Criou' },
   { valor: 'editou', rotulo: 'Editou' },
   { valor: 'excluiu', rotulo: 'Excluiu' },
+  { valor: 'arquivou', rotulo: 'Arquivou' },
+  { valor: 'desarquivou', rotulo: 'Desarquivou' },
   { valor: 'baixou', rotulo: 'Baixou (pagou)' },
   { valor: 'desfez_baixa', rotulo: 'Desfez baixa' },
   { valor: 'login', rotulo: 'Login' },
@@ -69,6 +71,8 @@ const COR_ACAO: Record<string, string> = {
   baixou: 'bg-green-50 text-green-700 border-green-200',
   desfez_baixa: 'bg-orange-50 text-orange-700 border-orange-200',
   excluiu: 'bg-red-50 text-red-700 border-red-200',
+  arquivou: 'bg-gray-100 text-gray-700 border-gray-300',
+  desarquivou: 'bg-cyan-50 text-cyan-700 border-cyan-200',
   login: 'bg-slate-100 text-slate-600 border-slate-200',
   recusou: 'bg-purple-50 text-purple-700 border-purple-200',
 }
@@ -84,9 +88,9 @@ const formatarDataHora = (iso?: string): string => {
   }
 }
 
-/** Extrai o motivo do texto "Excluiu paciente NOME — motivo: X" das exclusões de paciente. */
+/** Extrai o motivo do texto "Arquivou paciente NOME — motivo: X" (S2: arquivamento). */
 const extrairMotivoPaciente = (log: LogAuditoria): string | null => {
-  if (log.acao !== 'excluiu' || log.entidade !== 'paciente') return null
+  if (log.acao !== 'arquivou' || log.entidade !== 'paciente') return null
   const m = log.descricao.match(/motivo:\s*(.+)$/i)
   return m ? m[1] : null
 }
@@ -342,10 +346,10 @@ export const LogsPage: React.FC = () => {
                 {/* Descrição */}
                 <p className="text-xs text-slate-700 flex-1 min-w-0 break-words">{log.descricao}</p>
 
-                {/* Motivo da exclusão de paciente — em destaque, para ler o porquê depois */}
+                {/* Motivo do arquivamento de paciente — em destaque, para ler o porquê depois */}
                 {motivoPaciente && (
-                  <p className="sm:w-full basis-full bg-red-50 border border-red-200 rounded-md px-2.5 py-1.5 text-xs text-red-800">
-                    <span className="font-semibold">Motivo:</span> {motivoPaciente}
+                  <p className="sm:w-full basis-full bg-gray-50 border border-gray-300 rounded-md px-2.5 py-1.5 text-xs text-gray-800">
+                    <span className="font-semibold">Motivo do arquivamento:</span> {motivoPaciente}
                   </p>
                 )}
               </div>

@@ -7,6 +7,8 @@ export type AcaoLog =
   | 'login'
   | 'baixou'
   | 'desfez_baixa'
+  | 'arquivou'
+  | 'desarquivou'
   | 'recusou'
 
 export type EntidadeLog =
