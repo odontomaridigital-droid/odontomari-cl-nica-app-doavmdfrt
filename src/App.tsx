@@ -26,6 +26,7 @@ import { FinanceiroPagarPage } from './pages/FinanceiroPagar'
 import { FinanceiroFluxoPage } from './pages/FinanceiroFluxo'
 import { FinanceiroDashboardPage } from './pages/FinanceiroDashboard'
 import { MinhaContaPage } from './pages/MinhaConta'
+import { AuditoriaPage } from './pages/Auditoria'
 import { ResetPasswordPage } from './pages/ResetPassword'
 import NotFound from './pages/NotFound'
 
@@ -71,6 +72,7 @@ const App = () => (
             <Route path="/recibos" element={<RecibosPage />} />
             <Route path="/logs" element={<LogsPage />} />
             <Route path="/minha-conta" element={<MinhaContaPage />} />
+            <Route path="/auditoria" element={<AuditoriaPage />} />
           </Route>
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="*" element={<NotFound />} />

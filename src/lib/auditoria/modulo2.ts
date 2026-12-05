@@ -1,0 +1,183 @@
+// Conteúdo funcional do documento de auditoria — Módulo 2: Agenda.
+import type { ModuloAuditoria } from './tipos'
+
+export const doc: ModuloAuditoria = {
+  titulo: 'Módulo 2 — Agenda',
+  mod: 'modulo2-agenda',
+  secoes: [
+    {
+      titulo: '1. Visão semanal',
+      paragrafos: [
+        'A Agenda é a tela inicial do sistema. Ela mostra a semana inteira em colunas, uma por dia, com todas as consultas do período. Cada consulta aparece com hora, paciente, tipo de atendimento (procedimento) e uma etiqueta colorida com o status: Agendada, Presença confirmada, Realizada, Cancelada ou Faltou.',
+        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação.',
+      ],
+      listas: [
+        {
+          titulo: 'Navegação',
+          itens: [
+            'Botões "semana anterior" e "próxima semana" movem o período inteiro.',
+            'Um seletor de data permite pular direto para qualquer dia; a semana exibida se ajusta a ele.',
+            'Um botão "Hoje" (quando a semana visível não é a atual) traz de volta a semana corrente.',
+            'Os dias de sábado e domingo aparecem na grade, mas começam bloqueados para marcação (ver seção 6).',
+          ],
+        },
+        {
+          titulo: 'Destaques visuais',
+          itens: [
+            'O dia de hoje fica evidenciado na semana.',
+            'O paciente aniversariante do dia aparece em destaque dourado na própria coluna do dia, com o selo de aniversário.',
+            'Consultas de pacientes com aniversário nos próximos dias ganham o aviso "Consulta perto do aniversário" (ver seção 7).',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '2. Criar consulta (novo agendamento)',
+      paragrafos: [
+        'O botão de novo agendamento abre a tela de marcação. É nela que a agenda se conecta aos tipos de atendimento: ao escolher o tipo, a duração e o valor dele preenchem automaticamente o horário de fim e os dados da consulta.',
+      ],
+      listas: [
+        {
+          titulo: 'Passo a passo',
+          itens: [
+            'Escolha o paciente (busca por nome; se ainda não existir, dá para cadastrar ali mesmo).',
+            'Escolha o tipo de atendimento — a duração cadastrada define automaticamente o horário de término.',
+            'Escolha a data e o horário de início; o sistema respeita o tempo de duração do procedimento.',
+            'Confirme o status inicial (padrão: Agendada) e, se quiser, escreva observações.',
+            'Salve: a consulta aparece imediatamente na coluna do dia.',
+          ],
+        },
+        {
+          titulo: 'Proteções ao agendar',
+          itens: [
+            'O sistema impede agendar dois atendimentos no mesmo horário para o mesmo profissional.',
+            'Dias bloqueados (fins de semana por padrão e bloqueios criados na agenda) não aceitam marcação.',
+            'Ao salvar, o agendamento entra na contagem do Painel de Oportunidades e das mensagens automáticas (lembretes).',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '3. Editar, cancelar e marcar falta',
+      paragrafos: [
+        'Ao abrir uma consulta existente, a recepção e o admin podem alterar qualquer dado (paciente, tipo, data, hora, status, observações) e salvar. As mudanças ficam registradas no log de auditoria em nome de quem fez.',
+      ],
+      listas: [
+        {
+          titulo: 'Status possíveis e o que significam',
+          itens: [
+            'Agendada: marcação normal, ainda vai acontecer.',
+            'Presença confirmada: o paciente confirmou que virá (usado nas confirmações de lembrete).',
+            'Realizada: o atendimento aconteceu. Ao marcar, um diálogo pergunta o próximo passo (ver seção 8).',
+            'Cancelada: o paciente ou a clínica desmarcou; a consulta continua no histórico.',
+            'Faltou: o paciente não compareceu. Faltas alimentam a lista "Faltas e desmarcações repetidas" do Painel de Oportunidades (3 ou mais em 12 meses).',
+          ],
+        },
+        {
+          titulo: 'Cancelar ou marcar falta',
+          itens: [
+            'Abra a consulta e mude o status para Cancelada ou Faltou, ou use os botões rápidos no resumo da consulta.',
+            'Confirme a ação; o status muda na agenda e o histórico do paciente passa a mostrar essa consulta com a nova etiqueta.',
+            'Cancelamentos e faltas também entram no log de auditoria.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '4. Tipos de atendimento: duração e valor preenchendo o horário',
+      paragrafos: [
+        'A marcação é guiada pelos tipos de atendimento cadastrados em Configurações (ex.: Consulta de Avaliação, Limpeza, Restauração). Cada tipo tem duração em minutos e valor — e é isso que a agenda usa.',
+      ],
+      listas: [
+        {
+          titulo: 'O que isso significa na prática',
+          itens: [
+            'Ao escolher o tipo de atendimento no agendamento, o horário de fim é calculado sozinho pela duração do tipo — ninguém precisa contar minutos na cabeça.',
+            'Cada tipo tem também um "Retorno sugerido (dias)": ele alimenta o alerta de retornos do Painel de Oportunidades (pacientes que fizeram um procedimento e estão sem marcar o retorno).',
+            'Tipos podem ser criados, editados e desativados em Configurações, por quem tem perfil de administrador.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '5. Bloqueios de agenda',
+      paragrafos: [
+        'Além das consultas, a agenda aceita bloqueios: períodos em que não se pode marcar nada (ex.: almoço, reunião, treinamento, falta prevista). Um bloqueio aparece na grade da semana como uma faixa distinta das consultas.',
+      ],
+      listas: [
+        {
+          titulo: 'Como funciona',
+          itens: [
+            'Somente o administrador cria e remove bloqueios.',
+            'O bloqueio tem data, horário de início e de fim, e uma descrição do motivo.',
+            'Enquanto o bloqueio está ativo, o horário coberto por ele não aceita novas consultas.',
+            'A recepção vê os bloqueios na grade, mas não pode criá-los nem removê-los.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '6. Dia inteiro e fins de semana',
+      paragrafos: [
+        'Além de consultas com hora marcada, a agenda suporta compromissos de "dia inteiro", que aparecem no topo da coluna do dia, fora da grade de horários.',
+      ],
+      listas: [
+        {
+          titulo: 'Regras',
+          itens: [
+            'Compromisso de dia inteiro ocupa o dia sem horário específico — útil para eventos, folgas e compromissos externos.',
+            'Sábado e domingo começam bloqueados por padrão: a clínica não atende, e o sistema impede marcação nesses dias.',
+            'Se a clínica quiser atender em um fim de dia específico, o bloqueio do dia pode ser ajustado pelas pessoas com perfil de administrador.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '7. Aniversariante do dia e consulta perto do aniversário (novo em 2026)',
+      paragrafos: [
+        'A agenda olha a data de nascimento dos pacientes e cria dois avisos automáticos — nenhum deles precisa de ação da recepção para funcionar.',
+      ],
+      listas: [
+        {
+          titulo: 'Aniversariante do dia',
+          itens: [
+            'O paciente que faz aniversário no dia fica em destaque dourado na coluna do dia em que tem consulta.',
+            'A etiqueta de aniversário acompanha a consulta na grade e no resumo.',
+            'Se o aniversariante do dia não tiver consulta marcada, o sistema avisa — oportunidade de parabenizar e tentar o retorno.',
+          ],
+        },
+        {
+          titulo: 'Consulta perto do aniversário (3 a 7 dias antes)',
+          itens: [
+            'Quando uma consulta marcada acontece de 3 a 7 dias antes do aniversário do paciente, um cartão de aviso surge na agenda com o nome da pessoa e a data do aniversário.',
+            'Ao abrir a consulta, um aviso âmbar dentro do diálogo repete a informação para quem está ligando/confirmando.',
+            'Funciona para admin e recepção, sem configuração.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '8. Marcar "Realizada" e o diálogo "Depois / Abrir prontuário"',
+      paragrafos: [
+        'Marcar que o atendimento aconteceu é o fechamento do ciclo da consulta. Quando isso é feito por um administrador, o sistema oferece encadear o próximo passo.',
+      ],
+      listas: [
+        {
+          titulo: 'Fluxo',
+          itens: [
+            'Na consulta, mude o status para "Realizada" (ou use o botão rápido no resumo).',
+            'Para o admin, um diálogo abre em seguida com duas opções: "Depois" (só fecha a consulta) ou "Abrir prontuário" (vai direto para a evolução do paciente naquele dia).',
+            'Para a recepção, a consulta fica marcada como realizada e o registro do atendimento fica para o dentista.',
+            'Consultas realizadas alimentam o relatório de retornos (Painel de Oportunidades) conforme o "Retorno sugerido (dias)" do tipo de atendimento.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '9. Lembretes e mensagens ligadas à agenda',
+      paragrafos: [
+        'A tela "Lembretes" trabalha junto com a agenda: lista as consultas dos próximos dias separadas por paciente, com o texto de lembrete pronto para enviar por WhatsApp ou copiar. O texto padrão é configurável em Configurações > Mensagens. O envio é manual (a recepção decide quando enviar), e cada envio fica registrado.',
+      ],
+    },
+  ],
+}

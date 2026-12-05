@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Receipt,
   Wallet,
+  FileDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -129,6 +130,14 @@ export default function Layout() {
       href: '/logs',
       icon: ScrollText,
       role: 'admin', // Admin only
+    },
+    {
+      // Documento vivo da auditoria funcional: um Word por módulo, gerado no
+      // navegador a partir do conteúdo portado em src/lib/auditoria/.
+      title: 'Auditoria',
+      href: '/auditoria',
+      icon: FileDown,
+      role: 'equipe', // Admin e recepção
     },
     {
       // Todos que entram no app (menos a conta só-leitura dos bots) trocam a

@@ -1,0 +1,146 @@
+// Conteúdo funcional do documento de auditoria — Módulo 4: Prontuário do Paciente.
+import type { ModuloAuditoria } from './tipos'
+
+export const doc: ModuloAuditoria = {
+  titulo: 'Módulo 4 — Prontuário do Paciente',
+  mod: 'modulo4-prontuario',
+  secoes: [
+    {
+      titulo: '1. Visão geral da ficha',
+      paragrafos: [
+        'O prontuário é a ficha completa do paciente, organizada em abas. Ele abre pela lista de Pacientes, por um toque no nome na Agenda, ou pelo diálogo "Abrir prontuário" que aparece ao marcar uma consulta como Realizada.',
+        'No topo ficam sempre os dados de identificação — foto (ou iniciais), nome, idade a partir da data de nascimento, telefone com atalho para WhatsApp, e-mail, endereço e a origem ("como chegou até nós"). Abaixo, as abas com o conteúdo clínico e administrativo.',
+      ],
+      listas: [
+        {
+          titulo: 'Abas do prontuário',
+          itens: [
+            'Histórico — todas as consultas do paciente, passadas e futuras, com status.',
+            'Anotações — evolução/atendimentos gravados pelo dentista.',
+            'Planejamento — os Planejamentos de Tratamento e seus itens.',
+            'Anamnese — o questionário de saúde respondido pelo paciente.',
+            'Receituários — receitas médicas emitidas.',
+            'Documentos — documentos e declarações emitidos.',
+            'Anexos — radiografias, fotos e arquivos.',
+            'Financeiro — os Recebimentos vinculados ao paciente.',
+          ],
+        },
+        {
+          titulo: 'Quem vê o quê',
+          itens: [
+            'Admin e recepção veem todas as abas; as de escrita clínica (anotações, odontograma, planejamento) são só do admin.',
+            'Na aba financeira, recepção é somente leitura; admin lança e dá baixa.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '2. Dados pessoais no topo',
+      paragrafos: [
+        'A identificação do paciente fica sempre visível, em qualquer aba, para não ser preciso voltar à lista para saber com quem se está falando. Ali ficam também os botões de ação rápida: editar cadastro (admin/recepção) e, para o admin, excluir paciente com motivo obrigatório (ver módulo Pacientes).',
+      ],
+    },
+    {
+      titulo: '3. Histórico de consultas',
+      paragrafos: [
+        'A aba de histórico reúne todas as consultas do paciente em ordem, com data, tipo de atendimento, profissional, status (Agendada, Presença confirmada, Realizada, Cancelada, Faltou) e observações.',
+      ],
+      listas: [
+        {
+          titulo: 'O que dá para fazer',
+          itens: [
+            'Ver de relance o "caminho" do paciente na clínica: quando veio, o que fez, quando volta.',
+            'Consultas futuras aparecem separadas das passadas, facilitando ver o próximo retorno.',
+            'A consulta futura pode ser editada/cancelada direto daqui (respeitando os perfis).',
+            'Faltas e cancelamentos aparecem com a etiqueta própria — e alimentam a lista de "Faltas e desmarcações repetidas" do Painel de Oportunidades.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '4. Anotações / evolução (só admin)',
+      paragrafos: [
+        'É o registro clínico do atendimento, feito pelo dentista. A recepção consulta, mas não grava.',
+      ],
+      listas: [
+        {
+          titulo: 'Como registrar um atendimento',
+          itens: [
+            'Toque em "Nova Anotação no Prontuário".',
+            'Preencha: Data da Sessão, Dente/Região (opcional), Retorno em (dias) — a data prevista do retorno aparece calculada — e Procedimentos Realizados.',
+            'Escreva as Anotações do Dentista / Conduta / Próximos Passos.',
+            'Toque em "Gravar no Prontuário": o registro entra na lista com data e autor.',
+          ],
+        },
+        {
+          titulo: 'Atalhos de preenchimento',
+          itens: [
+            'Ditado por voz: cada campo de texto tem um botão de microfone para ditar em vez de digitar.',
+            'Ditado estruturado com IA: descreva o atendimento falando normalmente e a inteligência artificial separa o texto nos campos certos (procedimentos, anotações, dente, retorno); antes de gravar, aparece a confirmação para conferir.',
+            'Se a IA não conseguir separar os campos, o texto integral vai para as anotações — nada é perdido.',
+            'Correções de interpretação da IA podem ser cadastradas em Configurações para melhorar as próximas transcrições.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '5. Odontograma (dentro do prontuário)',
+      paragrafos: [
+        'O prontuário abre o odontograma do paciente: a visão gráfica dos dentes com a condição de cada um (ex.: saudável, restaurado, cariado, ausente) e o histórico de eventos por dente. Somente o administrador registra ou altera condições; a recepção visualiza.',
+        'É de onde saem os registros que alimentam o Planejamento de Tratamento (ex.: "dente 26 precisa de restauração"). A tela completa do odontograma com histórico detalhado fica descrita no módulo 11 (dentro do módulo Prontuário, esta é a visão resumida).',
+      ],
+    },
+    {
+      titulo: '6. Anexos (inclusive foto por câmera no celular)',
+      paragrafos: [
+        'A aba de anexos guarda os arquivos do paciente: radiografias, fotos clínicas, documentos digitalizados e PDFs.',
+      ],
+      listas: [
+        {
+          titulo: 'Como funciona',
+          itens: [
+            'Envio de arquivos do computador ou, no celular, tirando a foto direto pela câmera.',
+            'Cada anexo tem descrição e data; a lista mostra tudo em ordem.',
+            'Os anexos abrem em visualização própria (imagens e PDFs).',
+            'Envio e exclusão de anexos são ações do administrador; a recepção visualiza.',
+            'A exclusão é registrada no log de auditoria.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '7. Aba financeira no prontuário',
+      paragrafos: [
+        'A aba financeira mostra, dentro da ficha do paciente, tudo o que está ligado a dinheiro: os Recebimentos (parcelas pagas, pendentes e vencidas), os planos de pagamento e a situação geral.',
+      ],
+      listas: [
+        {
+          titulo: 'Comportamento por perfil',
+          itens: [
+            'Admin: lança novos Recebimentos, divide em parcelas, registra pagamentos e dá baixa.',
+            'Recepção: consulta tudo (valores, vencimentos, status), mas não lança nem recebe — tela somente leitura.',
+            'Cada parcela mostra data, valor, meio de pagamento e status, com as etiquetas visuais usadas em todo o sistema financeiro.',
+            'O conteúdo desta aba é o mesmo do módulo Financeiro, recortado para este paciente.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '8. Navegação para Planejamento, Anamnese e demais abas',
+      paragrafos: [
+        'As abas do prontuário são caminhos para os módulos completos, sempre já posicionados no paciente atual:',
+      ],
+      listas: [
+        {
+          titulo: 'Para onde cada aba leva',
+          itens: [
+            'Planejamento: abre a tela de Planejamentos de Tratamento deste paciente (itens, valores, aceite com assinatura, geração de Recebimentos — detalhes no módulo próprio).',
+            'Anamnese: abre o questionário de saúde; respostas ficam versionadas por data (módulo próprio).',
+            'Receituários e Documentos: emissão e impressão/PDF com a identidade da clínica (módulo próprio).',
+            'No fim da lista de cada aba existe o botão de adicionar ("Novo Planejamento", "Nova anamnese" etc.) — a ação vem depois de ver o que já existe.',
+          ],
+        },
+      ],
+    },
+  ],
+}
