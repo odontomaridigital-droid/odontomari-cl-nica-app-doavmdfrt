@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T10:08:15.793Z",
+  "generatedAt": "2026-12-05T10:31:50.950Z",
   "collections": [
     {
       "name": "users",
@@ -2145,7 +2145,13 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["aniversario", "retorno", "pos_operatorio", "outro"]
+          "selectValues": [
+            "aniversario",
+            "retorno",
+            "pos_operatorio",
+            "outro",
+            "faltas_recorrentes"
+          ]
         },
         {
           "name": "ano_referencia",
