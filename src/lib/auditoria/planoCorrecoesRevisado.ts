@@ -16,6 +16,7 @@ export const doc: ModuloAuditoria = {
         'Este documento substitui a primeira versão do Plano de Correções. A revisão corrigiu erros de diagnóstico que constavam na versão anterior: a quantidade de itens apontados pela auditoria externa, a descrição de dois itens de segurança que haviam sido trocados por outros, a descrição dos dois sistemas de contas a receber e a ordem de alguns passos. A estrutura em fases e as decisões aprovadas pela clínica permanecem.',
         'Cada fase abaixo corresponde a uma rodada de construção, um recorte por vez, com verificação antes de registrar a versão e máximo cuidado com o sistema em produção. Ao concluir cada correção, o módulo correspondente da auditoria funcional é atualizado (ver a seção "Efeito nos documentos vivos"), mantendo a auditoria como documento vivo.',
         'Esta versão inclui ainda um cuidado novo: antes de unificar as contas a receber, será feita uma rodada exclusivamente de mapeamento, apenas de leitura, para garantir que nenhum gerador de contas fique de fora.',
+        'Esta edição incorpora uma nova rodada de revisão da clínica, com sete ajustes: a alteração que cria a flag financeira deve LIGAR a flag dos usuários atuais e ser conferida após gravar; uso da aba Usuários JÁ EXISTENTE em Configurações (sem criar aba paralela); regra de lançamento restrita a administrador ou recepção com a flag, recusando qualquer outro tipo de conta, incluída a de leitura; medida provisória que fecha a exclusão de pacientes no servidor; testes automáticos das regras de acesso como passo obrigatório antes da Fase 2; backup manual na hora, antes da migração das contas a receber; e a lista completa dos módulos de documentos afetados por cada correção.',
       ],
     },
     {
@@ -68,8 +69,9 @@ export const doc: ModuloAuditoria = {
         'Decisão da clínica, registrada textualmente — mantida da versão anterior do plano, com um cuidado novo confirmado na revisão:',
         'O lançamento e a baixa no financeiro passam a depender de uma flag de permissão por usuário, chamada "Pode lançar no financeiro". Somente o administrador liga e desliga essa flag por usuário, e o administrador sempre pode lançar, independentemente da flag.',
         'O usuário da recepção com a flag LIGADA pode: lançar recebimentos e pagamentos, dar baixa de parcelas e editar lançamentos. Sem a flag, a recepção vê o financeiro somente para consulta — sem os botões de lançar e de dar baixa.',
-        'Os usuários existentes começam com a flag LIGADA: ninguém perde função hoje com a mudança.',
-        'Será criada a aba Configurações → Usuários (visível só ao administrador), onde a flag de cada usuário é gerenciada.',
+        'Os usuários existentes devem começar com a flag LIGADA: ninguém perde função hoje com a mudança. COMO ISSO É GARANTIDO: um campo novo nasce DESLIGADO, então a alteração que cria a flag no sistema deve JÁ LIGAR a flag de todos os usuários ativos; e, depois de gravar, o administrador CONFERE usuário por usuário se a flag ficou mesmo ligada. Sem esse cuidado, a recepção perderia o acesso ao financeiro no dia da publicação.',
+        'Será usada a aba Usuários JÁ EXISTENTE em Configurações (visível só ao administrador), onde a flag de cada usuário é gerenciada — não será criada aba paralela.',
+        'Quem pode lançar: o ADMINISTRADOR, sempre; ou a RECEPÇÃO com a flag ligada. Qualquer outro tipo de conta é recusado no lançamento e na baixa — incluída a conta de leitura usada por serviços externos (bots), mesmo que a operação seja tentada pela interface de programação.',
         'A regra vale no servidor, não apenas nas telas: mesmo que alguém tente a operação por outro caminho, o servidor recusa quem não tem permissão.',
         'CUIDADO CONFIRMADO NA REVISÃO: hoje qualquer usuário (exceto o de leitura) consegue editar o próprio cadastro pela interface de programação. Se a flag for apenas um campo comum, a recepção poderia LIGAR a própria permissão sem passar pelo administrador. Por isso a mudança precisa ser garantida CAMPO A CAMPO no servidor: a flag "Pode lançar no financeiro" só pode ser alterada pelo administrador — nem a própria recepção muda a flag dela; os demais campos do cadastro seguem a regra de hoje. O mesmo vale pela interface de programação: a tentativa da recepção de ligar a própria flag é recusada pelo servidor.',
         'As demais permissões divergentes (S5) serão alinhadas à decisão da clínica na mesma fase: as regras do servidor passam a dizer a mesma coisa que os documentos e as telas — inclusive fechando a escrita da conta de leitura no financeiro e nas coleções criadas depois dela.',
@@ -80,6 +82,7 @@ export const doc: ModuloAuditoria = {
       paragrafos: [
         'A versão anterior deste plano descrevia ERRADO quais são os dois sistemas em paralelo. A descrição correta: o sistema antigo é usado por Recibos, pelo Resumo do IR e pelo aceite com pagamento do Planejamento de Tratamento; o sistema novo é usado pelo Financeiro e pelo botão "Gerar recebível" do Planejamento de Tratamento. Um pagamento feito num sistema não aparece no outro, e pelo Planejamento é possível cobrar em dobro.',
         'ORDEM REVISADA — antes de unificar, será feita uma rodada exclusiva de MAPEAMENTO: apenas leitura do sistema, sem escrever nada, listando TODOS os geradores de conta a receber que existem no aplicativo — incluindo explicitamente Recibos e o Resumo do IR — e apontando qual caminho de tela alimenta cada um. Só depois desse mapa, aprovado pela clínica, começa a unificação.',
+        'BACKUP MANUAL ANTES DA MIGRAÇÃO: o projeto ainda não tem backup automático. Por isso, na hora da unificação e ANTES de migrar qualquer registro, será feito um backup manual dos dados (cópia/exportação guardada fora do sistema). Só com essa cópia em mãos a migração dos registros começa.',
         'A unificação em si: escolher a estrutura nova, migrar os registros existentes do sistema antigo para ela, apontar Recibos, o Resumo do IR e o aceite do Planejamento para a estrutura unificada e desativar a antiga. O objetivo é o caminho único: aceite → forma de pagamento → parcelas no Financeiro → pendência em Recibos e IR.',
       ],
     },
@@ -95,12 +98,19 @@ export const doc: ModuloAuditoria = {
             'S1 — Apagar as planilhas de pacientes do repositório E limpar o histórico do repositório (recomendação: recomeçar com um repositório novo e limpo, opção mais segura para quem não tem experiência com controle de versão — a alternativa é a ferramenta de limpeza de histórico). Remover também os arquivos temporários que leem as planilhas. Registrar em ata/documento que os dados ficaram expostos no histórico até hoje (nota LGPD).',
             'S3 — Proteger anexos, radiografias e fotos: acesso somente autenticado, com token de arquivo buscado pelo próprio aplicativo (sem link aberto), e limitar os tipos aceitos nos anexos (imagens e PDF).',
             'Q2 — Atualizar as dependências com falhas de segurança (planilhas, roteador de telas, sanitização de HTML).',
+            'S2 (medida provisória, recorte mínimo) — Fechar no SERVIDOR a exclusão de pacientes: hoje a tela limita, mas o servidor ainda aceita o pedido de exclusão. Correção provisória de uma linha, para valer até o arquivamento definitivo ficar pronto na Fase 2.',
+          ],
+        },
+        {
+          titulo: 'Passo obrigatório antes da Fase 2 — testes das regras de acesso (Q1)',
+          itens: [
+            'Antes de a Fase 2 começar, criar os testes automáticos das regras de acesso (item Q1 da auditoria original): eles provam que o servidor está alinhado às telas e continuam provando a cada mudança de permissão desta fase. Sem esses testes, uma regra recuada no servidor passaria despercebida.',
           ],
         },
         {
           titulo: 'Fase 2 — permissões, log, paciente e contas a receber',
           itens: [
-            'C1 e S5 — Flag "Pode lançar no financeiro" por usuário, aba Configurações → Usuários e regra garantida no servidor CAMPO A CAMPO (só o administrador altera a flag, inclusive pela interface de programação — decisão registrada acima). Na mesma fase, alinhar às regras do servidor as demais permissões divergentes (S5) e fechar a escrita da conta de leitura.',
+            'C1 e S5 — Flag "Pode lançar no financeiro" por usuário, gerenciada na aba Usuários EXISTENTE em Configurações, com a alteração que cria a flag já LIGANDO a flag dos usuários ativos (conferir após gravar) e a regra garantida no servidor CAMPO A CAMPO (só o administrador altera a flag, inclusive pela interface de programação — decisão registrada acima). Na mesma fase, alinhar às regras do servidor as demais permissões divergentes (S5) e fechar a escrita da conta de leitura.',
             'S4 — Log de auditoria gerado no servidor (não falsificável) e completo: os registros passam a ser criados pelo servidor em toda criação, alteração e exclusão, com o usuário real da operação; incluir o registro de login; e fechar a criação de log pelo navegador.',
             'S2 — Arquivamento de paciente em vez de exclusão destrutiva: campo de arquivado com motivo e data; o paciente some das listas, mas o prontuário fica guardado para a guarda legal de 20 anos (Lei 13.787/2018); exclusão definitiva só pelo superusuário, quando o prazo legal vencer. Corrigir também a contradição com o Módulo 3 (hoje o servidor recusa excluir paciente que tem consultas).',
             'C2 — Rodada de MAPEAMENTO de todos os geradores de conta a receber (incluindo Recibos e o Resumo do IR), e depois a unificação em um só sistema, com migração dos dados (decisão registrada acima).',
@@ -119,7 +129,7 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Fase 4 — contínuo',
           itens: [
-            'Q1 e Q5 — Testes automáticos das regras de acesso e do financeiro, divisão dos arquivos grandes, modo estrito do TypeScript aos poucos, mensagens de erro em português e organização geral do projeto.',
+            'Q1 e Q5 — Completar os testes automáticos (os das regras de acesso já ficam prontos antes da Fase 2; restam os do financeiro), divisão dos arquivos grandes, modo estrito do TypeScript aos poucos, mensagens de erro em português e organização geral do projeto.',
             'Melhorias de fluxo aprovadas, conforme prioridade da clínica: Agenda — remarcar arrastando, confirmação em lote de lembretes, encaixe ao cancelar, horários livres já descontando bloqueios e consultas, status "Em atendimento" e "Chegou" separados; Prontuário — Planejamento direto do odontograma, linha do tempo única, alertas de saúde no topo e aviso de anamnese vencida; Financeiro — caminho único do Planejamento ao dinheiro, baixa rápida, conciliação com a maquininha; Telas — abertura mais rápida, busca global, confirmação de ações com o nome do paciente na frase.',
           ],
         },
@@ -160,15 +170,17 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Correção → módulo atualizado',
           itens: [
-            'Flag "Pode lançar no financeiro" e alinhamento de permissões → Módulo 1 (Acesso e Segurança) e Módulo 7 (Financeiro).',
+            'Flag "Pode lançar no financeiro" e alinhamento de permissões → Módulos 1 (Acesso e Segurança), 7 (Financeiro) e 12 (Configurações, onde a flag é gerenciada na aba Usuários).',
             'Arquivamento de paciente no lugar da exclusão destrutiva → Módulo 3 (Pacientes).',
             'Remarcação de consulta e bloqueio parcial → Módulo 2 (Agenda).',
             'Log de auditoria gerado no servidor → Módulo 16 (Logs de Auditoria).',
-            'Unificação das contas a receber → Módulo 6 (Planejamento de Tratamento) e Módulo 7 (Financeiro).',
+            'Unificação das contas a receber → Módulos 6 (Planejamento de Tratamento), 7 (Financeiro) e 15 (Recibos e IR).',
             'Anexos e fotos protegidos por token → Módulo 4 (Prontuário do Paciente).',
             'Norma de esterilização conferida com a vigilância sanitária → Módulo 14 (Esterilização).',
             'Conta de leitura limitada e dados clínicos em terceiros → Módulos 15 (Recibos e IR) e 16 (Logs de Auditoria).',
             'Desempenho no celular (telas sob demanda, listas paginadas) → Módulo 17 (Mobile PWA).',
+            'REFERÊNCIA CRUZADA A CORRIGIR no Módulo 4 (Prontuário do Paciente): o odontograma é o Módulo 5 (Odontograma), e não o Módulo 11 (Assinatura do Paciente); a correção entra no Módulo 4.',
+            'Módulos de documentos afetados pelas correções deste plano, no total: 1, 2, 3, 4, 5, 6, 7, 12, 14, 15, 16 e 17.',
             'Quando a rodada da tela de Marketing acontecer, será criado o documento dela como módulo 18 da auditoria.',
           ],
         },
