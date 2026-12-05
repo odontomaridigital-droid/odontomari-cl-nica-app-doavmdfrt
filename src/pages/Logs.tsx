@@ -30,7 +30,10 @@ const OPCOES_ACAO: { valor: AcaoLog | 'todas'; rotulo: string }[] = [
   { valor: 'criou', rotulo: 'Criou' },
   { valor: 'editou', rotulo: 'Editou' },
   { valor: 'excluiu', rotulo: 'Excluiu' },
+  { valor: 'baixou', rotulo: 'Baixou (pagou)' },
+  { valor: 'desfez_baixa', rotulo: 'Desfez baixa' },
   { valor: 'login', rotulo: 'Login' },
+  { valor: 'recusou', rotulo: 'Tentativa recusada' },
 ]
 
 const ROTULO_ENTIDADE: Record<string, string> = {
@@ -43,13 +46,31 @@ const ROTULO_ENTIDADE: Record<string, string> = {
   tipo_atendimento: 'Tipo de Atendimento',
   configuracoes: 'Configurações',
   bloqueio: 'Bloqueio de Agenda',
+  // Financeiro (S4) — log gerado no servidor, pelos hooks
+  financeiro_receita: 'Financeiro — Recebimento',
+  financeiro_parcela: 'Financeiro — Parcela de Recebimento',
+  financeiro_despesa: 'Financeiro — Despesa',
+  financeiro_parcela_despesa: 'Financeiro — Parcela de Despesa',
+  financeiro_area_receita: 'Financeiro — Área de Receita',
+  financeiro_categoria_despesa: 'Financeiro — Categoria de Despesa',
+  recusa_financeiro: 'Financeiro — Tentativa recusada',
+  usuario: 'Usuário / Acesso',
+  procedimento: 'Procedimento',
+  mensagem: 'Mensagem',
+  maquina: 'Máquina de cartão',
+  condicao: 'Condição de pagamento',
+  financeiro: 'Financeiro',
+  prontuario: 'Prontuário',
 }
 
 const COR_ACAO: Record<string, string> = {
   criou: 'bg-blue-50 text-blue-700 border-blue-200',
   editou: 'bg-amber-50 text-amber-700 border-amber-200',
+  baixou: 'bg-green-50 text-green-700 border-green-200',
+  desfez_baixa: 'bg-orange-50 text-orange-700 border-orange-200',
   excluiu: 'bg-red-50 text-red-700 border-red-200',
   login: 'bg-slate-100 text-slate-600 border-slate-200',
+  recusou: 'bg-purple-50 text-purple-700 border-purple-200',
 }
 
 const formatarDataHora = (iso?: string): string => {
@@ -296,7 +317,11 @@ export const LogsPage: React.FC = () => {
                         log.papel === 'admin' ? 'text-marca-vermelho' : 'text-slate-400',
                       )}
                     >
-                      {log.papel === 'admin' ? 'Administrador' : 'Recepção'}
+                      {log.papel === 'admin'
+                        ? 'Administrador'
+                        : log.papel === 'leitura'
+                          ? 'Leitura (bots)'
+                          : 'Recepção'}
                     </span>
                   </div>
                 </div>

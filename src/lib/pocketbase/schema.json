@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T22:41:33.032Z",
+  "generatedAt": "2026-12-05T23:15:08.276Z",
   "collections": [
     {
       "name": "users",
@@ -955,14 +955,14 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["admin", "recepcao"]
+          "selectValues": ["admin", "recepcao", "leitura"]
         },
         {
           "name": "acao",
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["criou", "editou", "excluiu", "login"]
+          "selectValues": ["criou", "editou", "excluiu", "login", "recusou"]
         },
         {
           "name": "entidade",
@@ -978,7 +978,21 @@
             "medicamento",
             "tipo_atendimento",
             "configuracoes",
-            "bloqueio"
+            "bloqueio",
+            "financeiro_receita",
+            "financeiro_parcela",
+            "financeiro_despesa",
+            "financeiro_parcela_despesa",
+            "financeiro_area_receita",
+            "financeiro_categoria_despesa",
+            "recusa_financeiro",
+            "usuario",
+            "procedimento",
+            "mensagem",
+            "maquina",
+            "condicao",
+            "financeiro",
+            "prontuario"
           ]
         },
         {

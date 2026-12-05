@@ -1,6 +1,13 @@
 import pb from '@/lib/pocketbase/client'
 
-export type AcaoLog = 'criou' | 'editou' | 'excluiu' | 'login'
+export type AcaoLog =
+  | 'criou'
+  | 'editou'
+  | 'excluiu'
+  | 'login'
+  | 'baixou'
+  | 'desfez_baixa'
+  | 'recusou'
 
 export type EntidadeLog =
   | 'paciente'
@@ -18,12 +25,22 @@ export type EntidadeLog =
   | 'condicao'
   | 'financeiro'
   | 'prontuario'
+  // Financeiro (S4) — um valor por coleção financeiro_* + recusas; o log
+  // dessas entidades nasce no SERVIDOR (pocketbase/hooks/auditoria_financeiro.js)
+  | 'financeiro_receita'
+  | 'financeiro_parcela'
+  | 'financeiro_despesa'
+  | 'financeiro_parcela_despesa'
+  | 'financeiro_area_receita'
+  | 'financeiro_categoria_despesa'
+  | 'recusa_financeiro'
+  | 'usuario'
 
 export interface LogAuditoria {
   id: string
   usuario_id: string
   usuario_nome: string
-  papel: 'admin' | 'recepcao'
+  papel: 'admin' | 'recepcao' | 'leitura'
   acao: AcaoLog
   entidade: EntidadeLog
   registro_id?: string
