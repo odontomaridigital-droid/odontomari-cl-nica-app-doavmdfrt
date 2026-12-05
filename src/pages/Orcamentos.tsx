@@ -62,6 +62,8 @@ import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { useDebounce } from '@/hooks/use-debounce'
 import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
 import { GerarReceitaPlanejamentoDialog } from '@/components/financeiro/GerarReceitaPlanejamentoDialog'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
 import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
 import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
@@ -72,6 +74,7 @@ export const OrcamentosPage: React.FC = () => {
   const initialPacienteId = searchParams.get('pacienteId') || ''
   const abrirId = searchParams.get('abrir') || ''
   const { isAdmin, isLeitura, user } = useAuth()
+  const podeLancar = usePodeLancarFinanceiro()
   const { toast } = useToast()
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([])
@@ -1062,16 +1065,19 @@ export const OrcamentosPage: React.FC = () => {
                   )}
                 </div>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={gerandoContas || !condicaoEscolhida}
-                  onClick={() => activeOrcamento && aceitarComPagamento(activeOrcamento.id)}
-                  className="w-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                  {gerandoContas ? 'Gerando...' : 'Aceitar e gerar contas a receber'}
-                </Button>
+                {podeLancar && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={gerandoContas || !condicaoEscolhida}
+                    onClick={() => activeOrcamento && aceitarComPagamento(activeOrcamento.id)}
+                    className="w-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                    {gerandoContas ? 'Gerando...' : 'Aceitar e gerar contas a receber'}
+                  </Button>
+                )}
+                {!podeLancar && <AvisoSomenteConsulta className="mt-1" />}
               </div>
 
               {/* Aceite e execução — só para quem grava */}
@@ -1160,7 +1166,7 @@ export const OrcamentosPage: React.FC = () => {
             </div>
 
             <DialogFooter className="gap-2 flex-wrap">
-              {!isLeitura && activeOrcamento.status === 'aceito' && (
+              {podeLancar && activeOrcamento.status === 'aceito' && (
                 <Button
                   type="button"
                   className="bg-violet-600 hover:bg-violet-700 text-white"

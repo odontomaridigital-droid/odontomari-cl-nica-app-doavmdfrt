@@ -14,6 +14,9 @@ import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { hojeIso } from '@/lib/datas'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Wallet, Plus, Undo2, Loader2 } from 'lucide-react'
@@ -56,6 +59,11 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
 }) => {
   const { toast } = useToast()
   const navigate = useNavigate()
+  // Flag da Fase 2: admin sempre pode; recepção depende de "Pode lançar no
+  // financeiro" (o prontuário passa isAdmin, mas quem decide é a flag).
+  const podeLancar = usePodeLancarFinanceiro()
+  const { isLeitura } = useAuth()
+  const podeMexer = isAdmin && podeLancar && !isLeitura
   const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [areas, setAreas] = useState<AreaReceita[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -188,7 +196,7 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
             ? 'Nenhum recebimento lançado para este paciente.'
             : `${linhas.length} parcela(s) de recebimento.`}
         </p>
-        {isAdmin && (
+        {podeMexer && (
           <Button
             size="sm"
             className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-8"
@@ -200,11 +208,7 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
         )}
       </div>
 
-      {!isAdmin && linhas.length > 0 && (
-        <p className="text-[11px] text-slate-400">
-          Perfil recepção: visualização somente leitura — lançamentos e baixas são do administrador.
-        </p>
-      )}
+      {!podeMexer && <AvisoSomenteConsulta />}
 
       {/* Lista de parcelas */}
       <div className="space-y-2">
@@ -281,7 +285,7 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
                         )}
                       </div>
                     </div>
-                    {isAdmin && l.parcela.status === 'aberta' && (
+                    {podeMexer && l.parcela.status === 'aberta' && (
                       <Button
                         size="sm"
                         className="bg-green-600 hover:bg-green-700 text-white text-xs h-8"
@@ -290,7 +294,7 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
                         Dar baixa
                       </Button>
                     )}
-                    {isAdmin && l.parcela.status === 'paga' && (
+                    {podeMexer && l.parcela.status === 'paga' && (
                       <Button
                         variant="ghost"
                         size="icon"
@@ -337,8 +341,8 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
         })}
       </div>
 
-      {/* Lançar novo recebimento (admin) */}
-      {isAdmin && (
+      {/* Lançar novo recebimento (quem tem a flag) */}
+      {podeMexer && (
         <NovaReceitaDialog
           open={dialogNova}
           onOpenChange={setDialogNova}
@@ -351,7 +355,7 @@ export const ProntuarioFinanceiroTab: React.FC<Props> = ({
         />
       )}
 
-      {/* Baixa de parcela (admin) */}
+      {/* Baixa de parcela (quem tem a flag) */}
       <DialogBaixa
         open={!!baixa}
         onOpenChange={(o) => !o && setBaixa(null)}
