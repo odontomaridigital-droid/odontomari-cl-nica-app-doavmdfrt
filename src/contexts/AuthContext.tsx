@@ -14,6 +14,14 @@ interface AuthContextType {
    * botão que só devolve erro.
    */
   isLeitura: boolean
+  /**
+   * Flag financeira (Fase 2, migração 0060): pode lançar/dar baixa no
+   * financeiro. Admin tem SEMPRE (é regra do servidor, migração 0061);
+   * recepção depende do campo `pode_lancar_financeiro` do seu registro;
+   * a conta de leitura nunca pode. O servidor recusa quem não tem a flag —
+   * aqui a interface apenas esconde os botões que só devolveriam erro.
+   */
+  podeLancarFinanceiro: boolean
   isLoading: boolean
   login: (email: string, password: string) => Promise<User>
   logout: () => void
@@ -33,6 +41,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       name: record.name || record.email?.split('@')[0] || 'Usuário',
       role: (record.role as 'admin' | 'recepcao' | 'leitura') || 'recepcao',
       inativo: Boolean(record.inativo),
+      pode_lancar_financeiro: Boolean(record.pode_lancar_financeiro),
       avatar: record.avatar,
       created: record.created,
       updated: record.updated,
@@ -99,6 +108,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAdmin = role === 'admin'
   const isRecepcao = role === 'recepcao'
   const isLeitura = role === 'leitura'
+  // Admin tem sempre (regra do servidor). Recepção: depende da flag.
+  // Leitura: nunca. Não-logado: false.
+  const podeLancarFinanceiro = isAdmin || (isRecepcao && Boolean(user?.pode_lancar_financeiro))
 
   return (
     <AuthContext.Provider
@@ -108,6 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAdmin,
         isRecepcao,
         isLeitura,
+        podeLancarFinanceiro,
         isLoading,
         login,
         logout,

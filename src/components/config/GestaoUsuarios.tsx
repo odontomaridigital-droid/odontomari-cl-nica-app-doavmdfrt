@@ -31,7 +31,9 @@ import {
   AlertCircle,
   Mail,
   Power,
+  Wallet,
 } from 'lucide-react'
+import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/hooks/use-toast'
 import { usuariosService, UsuarioSistema, PapelUsuario } from '@/services/usuarios'
 import { useAuth } from '@/contexts/AuthContext'
@@ -262,6 +264,37 @@ export const GestaoUsuarios: React.FC = () => {
     }
   }
 
+  /**
+   * Liga/desliga a flag "Pode lançar no financeiro" (Fase 2). Só existe para
+   * recepção — admin tem sempre, leitura nunca. O servidor recusa quem não é
+   * admin (regra campo a campo, migração 0061).
+   */
+  const alternarFlagFinanceiro = async (u: UsuarioSistema, pode: boolean) => {
+    // Atualização otimista: o interruptor responde na hora; se o servidor
+    // recusar, volta ao valor anterior e avisa.
+    setUsuarios((atual) =>
+      atual.map((x) => (x.id === u.id ? { ...x, pode_lancar_financeiro: pode } : x)),
+    )
+    try {
+      await usuariosService.alternarFlagFinanceiro(u.id, pode)
+      toast({
+        title: pode ? 'Pode lançar no financeiro' : 'Somente consulta',
+        description: pode
+          ? `${u.name || u.email} já pode lançar e dar baixa no financeiro.`
+          : `${u.name || u.email} agora só consulta o financeiro (sem lançar).`,
+      })
+    } catch (err: any) {
+      setUsuarios((atual) =>
+        atual.map((x) => (x.id === u.id ? { ...x, pode_lancar_financeiro: !pode } : x)),
+      )
+      toast({
+        title: 'Não foi possível alterar a permissão',
+        description: err?.message,
+        variant: 'destructive',
+      })
+    }
+  }
+
   const excluir = async (u: UsuarioSistema) => {
     if (u.id === user?.id) {
       toast({
@@ -376,6 +409,25 @@ export const GestaoUsuarios: React.FC = () => {
                           )}
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5 break-all">{u.email}</p>
+                        {!ehAdmin && u.role !== 'leitura' && (
+                          <div className="flex items-center gap-2 mt-2">
+                            <Switch
+                              id={`flag-fin-${u.id}`}
+                              checked={Boolean(u.pode_lancar_financeiro)}
+                              onCheckedChange={(v) => alternarFlagFinanceiro(u, v)}
+                              aria-label={`Pode lançar no financeiro: ${u.name || u.email}`}
+                            />
+                            <Label
+                              htmlFor={`flag-fin-${u.id}`}
+                              className={`text-[11px] cursor-pointer ${
+                                u.pode_lancar_financeiro ? 'text-emerald-700' : 'text-slate-500'
+                              }`}
+                            >
+                              <Wallet className="w-3 h-3 inline mr-1 -mt-0.5" aria-hidden="true" />
+                              Pode lançar no financeiro
+                            </Label>
+                          </div>
+                        )}
                       </div>
                     </div>
 

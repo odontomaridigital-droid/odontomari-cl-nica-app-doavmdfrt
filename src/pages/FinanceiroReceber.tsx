@@ -24,6 +24,8 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { pacientesService } from '@/services/clinica'
 import { NovaReceitaDialog } from '@/components/financeiro/NovaReceitaDialog'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
 import {
   MEIOS_PAGAMENTO,
   areasReceitaService,
@@ -61,6 +63,7 @@ const rotuloAba: Record<AbaFiltro, string> = {
 /** Lista de recebimentos e parcelas (Contas a Receber) com filtros, lançamento e baixa. */
 export function FinanceiroReceberPage() {
   const { toast } = useToast()
+  const podeLancar = usePodeLancarFinanceiro()
   const [parcelas, setParcelas] = useState<ParcelaLinha[]>([])
   const [areas, setAreas] = useState<AreaReceita[]>([])
   const [pacientes, setPacientes] = useState<{ id: string; nome: string }[]>([])
@@ -173,14 +176,17 @@ export function FinanceiroReceberPage() {
             Recebimentos lançados manualmente ou gerados de planejamentos aceitos.
           </p>
         </div>
-        <Button
-          onClick={() => setDialogAberto(true)}
-          className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white w-full sm:w-auto"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Lançar recebimento
-        </Button>
+        {podeLancar && (
+          <Button
+            onClick={() => setDialogAberto(true)}
+            className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white w-full sm:w-auto"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Lançar recebimento
+          </Button>
+        )}
       </div>
+      {!podeLancar && <AvisoSomenteConsulta />}
 
       {/* Cards de resumo */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -356,37 +362,40 @@ export function FinanceiroReceberPage() {
                     ) : (
                       <span />
                     )}
-                    {p.status === 'aberta' ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setParcelaBaixa(p)}
-                        className="h-7 text-xs"
-                      >
-                        Marcar como paga
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={async () => {
-                          try {
-                            await parcelasService.desmarcarPago(p.id)
-                            toast({ title: 'Parcela reaberta' })
-                            await carregar()
-                          } catch (err) {
-                            toast({
-                              title: 'Erro ao reabrir parcela',
-                              description: err instanceof Error ? err.message : 'Tente novamente.',
-                              variant: 'destructive',
-                            })
-                          }
-                        }}
-                        className="h-7 text-xs text-slate-500"
-                      >
-                        Reabrir
-                      </Button>
-                    )}
+                    {p.status === 'aberta'
+                      ? podeLancar && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setParcelaBaixa(p)}
+                            className="h-7 text-xs"
+                          >
+                            Marcar como paga
+                          </Button>
+                        )
+                      : podeLancar && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={async () => {
+                              try {
+                                await parcelasService.desmarcarPago(p.id)
+                                toast({ title: 'Parcela reaberta' })
+                                await carregar()
+                              } catch (err) {
+                                toast({
+                                  title: 'Erro ao reabrir parcela',
+                                  description:
+                                    err instanceof Error ? err.message : 'Tente novamente.',
+                                  variant: 'destructive',
+                                })
+                              }
+                            }}
+                            className="h-7 text-xs text-slate-500"
+                          >
+                            Reabrir
+                          </Button>
+                        )}
                   </div>
                 </CardContent>
               </Card>

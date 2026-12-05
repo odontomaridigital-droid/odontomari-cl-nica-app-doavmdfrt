@@ -12,6 +12,8 @@ import {
 } from '@/services/financeiro'
 import { AreaReceita, Despesa, ParcelaDespesa, ParcelaFinanceira } from '@/types'
 import { useToast } from '@/hooks/use-toast'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -45,6 +47,7 @@ const MES_ATUAL = () => hojeIso().slice(0, 7) // YYYY-MM
 
 export const FinanceiroFluxoPage: React.FC = () => {
   const { toast } = useToast()
+  const podeLancar = usePodeLancarFinanceiro()
   const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [parcelasDespesa, setParcelasDespesa] = useState<ParcelaDespesa[]>([])
@@ -210,6 +213,10 @@ export const FinanceiroFluxoPage: React.FC = () => {
           </h1>
           <p className="text-sm text-slate-500 mt-1 capitalize">{nomeMes}</p>
         </div>
+      </div>
+      {!podeLancar && <AvisoSomenteConsulta />}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span />
         <div className="flex items-end gap-2">
           <div className="space-y-1.5">
             <Label htmlFor="fluxo-mes" className="sr-only">

@@ -11,6 +11,12 @@ export interface UsuarioSistema {
   name?: string
   role?: PapelUsuario
   inativo?: boolean
+  /**
+   * Flag financeira (Fase 2, migração 0060): pode lançar/dar baixa no
+   * financeiro. Só o admin altera (regra campo a campo da migração 0061) —
+   * nem o próprio usuário consegue ligar/desligar pela API.
+   */
+  pode_lancar_financeiro?: boolean
   verified?: boolean
   created?: string
   updated?: string
@@ -36,6 +42,8 @@ export const usuariosService = {
   /**
    * Cria um usuário novo.
    * A senha precisa ser confirmada — o PocketBase exige `passwordConfirm`.
+   * Conta NOVA nunca nasce com a flag financeira ligada: se a clínica quiser
+   * que ela lance, o admin liga depois na aba Usuários.
    */
   async create(dados: {
     email: string
@@ -52,6 +60,7 @@ export const usuariosService = {
       passwordConfirm: dados.passwordConfirm,
       emailVisibility: true,
       inativo: false,
+      pode_lancar_financeiro: false,
       // `verified` NÃO é enviado: o PocketBase recusa essa alteração pela API
       // (validation_values_mismatch). A conta nasce não verificada, mas entra
       // normalmente — a verificação só é exigida se a clínica ativá-la.
@@ -69,6 +78,24 @@ export const usuariosService = {
     const oQue =
       dados.inativo === true ? 'Desativou' : dados.inativo === false ? 'Reativou' : 'Editou'
     registrarLog('editou', 'configuracoes', `${oQue} usuário: ${atualizado.email}`, id)
+    return atualizado
+  },
+
+  /**
+   * Liga ou desliga a flag "Pode lançar no financeiro" de um usuário.
+   * A regra campo a campo do servidor (migração 0061) recusa a alteração de
+   * quem não é admin — aqui o caminho só é oferecido na tela de admin.
+   */
+  async alternarFlagFinanceiro(id: string, pode: boolean): Promise<UsuarioSistema> {
+    const atualizado = await pb.collection(COLECAO).update<UsuarioSistema>(id, {
+      pode_lancar_financeiro: pode,
+    })
+    registrarLog(
+      'editou',
+      'configuracoes',
+      `${pode ? 'Ligou' : 'Desligou'} "Pode lançar no financeiro" de um usuário`,
+      id,
+    )
     return atualizado
   },
 

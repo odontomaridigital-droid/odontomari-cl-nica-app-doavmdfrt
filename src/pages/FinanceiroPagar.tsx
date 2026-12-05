@@ -9,6 +9,8 @@ import {
 } from '@/services/financeiro'
 import { CategoriaDespesa, Despesa, MeioPagamento, ParcelaDespesa } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -73,6 +75,8 @@ interface LinhaDespesa {
 export const FinanceiroPagarPage: React.FC = () => {
   const { isLeitura } = useAuth()
   const { toast } = useToast()
+  const podeLancar = usePodeLancarFinanceiro()
+  const podeMexer = podeLancar && !isLeitura
 
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [parcelas, setParcelas] = useState<ParcelaDespesa[]>([])
@@ -267,7 +271,7 @@ export const FinanceiroPagarPage: React.FC = () => {
           <Button variant="outline" size="icon" onClick={carregar} aria-label="Recarregar">
             <RefreshCw className="w-4 h-4" />
           </Button>
-          {!isLeitura && (
+          {podeMexer && (
             <Button onClick={() => setDialogNova(true)}>
               <Plus className="w-4 h-4 mr-1" />
               Lançar despesa
@@ -275,6 +279,7 @@ export const FinanceiroPagarPage: React.FC = () => {
           )}
         </div>
       </div>
+      {!podeMexer && <AvisoSomenteConsulta />}
 
       {/* Resumo */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
@@ -425,7 +430,7 @@ export const FinanceiroPagarPage: React.FC = () => {
                       <BadgeMeioPagamento meio={l.meioPagamento} />
                     )}
                   </div>
-                  {!isLeitura && l.status === 'aberta' && (
+                  {podeMexer && l.status === 'aberta' && (
                     <Button
                       size="sm"
                       onClick={() =>
@@ -445,7 +450,7 @@ export const FinanceiroPagarPage: React.FC = () => {
                       Baixar
                     </Button>
                   )}
-                  {!isLeitura && l.status === 'paga' && (
+                  {podeMexer && l.status === 'paga' && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button size="sm" variant="outline" aria-label="Ações da despesa">

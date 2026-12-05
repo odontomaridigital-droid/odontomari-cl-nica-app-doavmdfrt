@@ -8,6 +8,8 @@ import { configuracoesService } from '@/services/clinica'
 import { AreaReceita, Despesa, ParcelaFinanceira } from '@/types'
 import { NOME_CLINICA_PADRAO } from '@/lib/mensagens'
 import { useToast } from '@/hooks/use-toast'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { CardMetaMes } from '@/components/financeiro/CardMetaMes'
@@ -120,6 +122,7 @@ function CardResumo({
 
 export const FinanceiroDashboardPage: React.FC = () => {
   const { toast } = useToast()
+  const podeLancar = usePodeLancarFinanceiro()
   const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [areas, setAreas] = useState<AreaReceita[]>([])
@@ -351,6 +354,7 @@ export const FinanceiroDashboardPage: React.FC = () => {
           </Button>
         </div>
       </div>
+      {!podeLancar && <AvisoSomenteConsulta />}
 
       {loading ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

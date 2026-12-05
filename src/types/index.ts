@@ -6,6 +6,12 @@ export interface User {
   role: 'admin' | 'recepcao' | 'leitura'
   /** true = acesso desativado: não entra no sistema, histórico preservado */
   inativo?: boolean
+  /**
+   * Flag financeira (Fase 2, migração 0060): pode lançar/dar baixa no
+   * financeiro. Admin tem sempre; recepção só com a flag ligada (só o admin
+   * altera — regra campo a campo da migração 0061).
+   */
+  pode_lancar_financeiro?: boolean
   avatar?: string
   created: string
   updated: string
