@@ -62,6 +62,9 @@ import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { useDebounce } from '@/hooks/use-debounce'
 import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
 import { GerarReceitaPlanejamentoDialog } from '@/components/financeiro/GerarReceitaPlanejamentoDialog'
+import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
+import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
+import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
 
 export const OrcamentosPage: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -99,6 +102,11 @@ export const OrcamentosPage: React.FC = () => {
   // View dialog
   const [viewDialogOpen, setViewDialogOpen] = useState<boolean>(false)
   const [activeOrcamento, setActiveOrcamento] = useState<Orcamento | null>(null)
+
+  // Assinatura do paciente no aceite (Item 1): o diálogo de assinar abre
+  // antes do aceite ser gravado; só grava o status com a assinatura feita.
+  const [assinaturaPendente, setAssinaturaPendente] = useState<Orcamento | null>(null)
+  const [assinaturaSalvando, setAssinaturaSalvando] = useState<boolean>(false)
 
   const loadData = async () => {
     setLoading(true)
@@ -299,16 +307,9 @@ export const OrcamentosPage: React.FC = () => {
         pacienteId: orc?.paciente,
       })
 
-      const atualizado = await orcamentosService.updateStatus(id, 'aceito', user?.id)
-      toast({
-        title: 'Planejamento aceito',
-        description: 'As contas a receber foram geradas.',
-      })
-      loadData()
-      if (activeOrcamento && activeOrcamento.id === id) {
-        setActiveOrcamento(atualizado)
-        carregarContas(id)
-      }
+      // O aceite com pagamento também pede a assinatura do paciente:
+      // ela é gravada junto do status "aceito".
+      setAssinaturaPendente(orc || ({ id } as Orcamento))
     } catch (err: any) {
       toast({
         title: 'Erro ao aceitar com pagamento',
@@ -332,6 +333,12 @@ export const OrcamentosPage: React.FC = () => {
   }
 
   const handleUpdateStatus = async (id: string, newStatus: Orcamento['status']) => {
+    // Aceite pede a assinatura do paciente antes de gravar (Código de Ética).
+    if (newStatus === 'aceito') {
+      const orc = orcamentos.find((o) => o.id === id) || activeOrcamento
+      if (orc) setAssinaturaPendente(orc)
+      return
+    }
     try {
       const atualizado: Orcamento = await orcamentosService.updateStatus(id, newStatus, user?.id)
       toast({ title: `Status atualizado para: ${newStatus.toUpperCase()}` })
@@ -347,6 +354,40 @@ export const OrcamentosPage: React.FC = () => {
         description: err.message,
         variant: 'destructive',
       })
+    }
+  }
+
+  /** Grava aceite + assinatura do paciente (imagem, data/hora, nome, usuário). */
+  const confirmarAceiteComAssinatura = async (id: string, imagem: string) => {
+    setAssinaturaSalvando(true)
+    try {
+      const orc = orcamentos.find((o) => o.id === id) || activeOrcamento
+      const nomePaciente = orc?.expand?.paciente?.nome || ''
+      // 1. A assinatura vai junto do registro do planejamento.
+      await salvarAssinatura(
+        'orcamentos',
+        id,
+        montarAssinatura(imagem, nomePaciente, user?.id),
+        `Assinatura do paciente capturada no aceite do Planejamento de Tratamento (${nomePaciente})`,
+      )
+      // 2. Só então o status vira aceito, com a data e o autor do aceite.
+      const atualizado: Orcamento = await orcamentosService.updateStatus(id, 'aceito', user?.id)
+      toast({ title: 'Planejamento aceito', description: 'Assinatura do paciente registrada.' })
+      loadData()
+      if (activeOrcamento && activeOrcamento.id === id) {
+        setActiveOrcamento(atualizado)
+        carregarContas(id)
+      }
+      setViewDialogOpen(false)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao registrar o aceite',
+        description: err?.message || 'A assinatura não foi salva. Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setAssinaturaSalvando(false)
+      setAssinaturaPendente(null)
     }
   }
 
@@ -1108,6 +1149,14 @@ export const OrcamentosPage: React.FC = () => {
                   )}
                 </div>
               )}
+
+              {/* Assinatura do paciente gravada no aceite */}
+              <AssinaturaView
+                imagem={activeOrcamento.assinatura_imagem}
+                data={activeOrcamento.assinatura_data}
+                nomePaciente={activeOrcamento.assinatura_paciente}
+                nomeRegistradoPor={activeOrcamento.expand?.assinatura_por?.name}
+              />
             </div>
 
             <DialogFooter className="gap-2 flex-wrap">
@@ -1159,6 +1208,42 @@ export const OrcamentosPage: React.FC = () => {
           }}
         />
       )}
+
+      {/* Diálogo de assinatura do paciente — aberto antes do aceite ser gravado */}
+      <DialogAssinatura
+        open={Boolean(assinaturaPendente)}
+        onOpenChange={(o) => {
+          if (!o) setAssinaturaPendente(null)
+        }}
+        tituloDocumento="Planejamento de Tratamento"
+        pacienteNome={assinaturaPendente?.expand?.paciente?.nome || ''}
+        salvando={assinaturaSalvando}
+        onConfirmar={(imagem) =>
+          assinaturaPendente && confirmarAceiteComAssinatura(assinaturaPendente.id, imagem)
+        }
+        textoPular="Aceitar sem assinatura"
+        onPular={async () => {
+          const id = assinaturaPendente?.id
+          setAssinaturaPendente(null)
+          if (!id) return
+          try {
+            const atualizado: Orcamento = await orcamentosService.updateStatus(
+              id,
+              'aceito',
+              user?.id,
+            )
+            toast({ title: 'Planejamento aceito', description: 'Sem assinatura do paciente.' })
+            loadData()
+            if (activeOrcamento && activeOrcamento.id === id) setActiveOrcamento(atualizado)
+          } catch (err: any) {
+            toast({
+              title: 'Erro ao aceitar',
+              description: err?.message || 'Tente novamente.',
+              variant: 'destructive',
+            })
+          }
+        }}
+      />
     </div>
   )
 }

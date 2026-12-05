@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { FileHeart, Pencil, Plus } from 'lucide-react'
 import { AnamneseRespostasView } from '@/components/anamnese/AnamneseRespostasView'
+import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { AnamneseDialog } from '@/components/anamnese/AnamneseDialog'
 import { Anamnese } from '@/types'
 import { formatDateBr } from '@/lib/formatters'
@@ -208,6 +209,13 @@ export const AnamneseTab: React.FC<AnamneseTabProps> = ({
           </DialogHeader>
           <div className="flex-1 overflow-y-auto px-4 py-3 min-h-0">
             <AnamneseRespostasView respostas={visualizando?.respostas || {}} />
+            {/* Assinatura gravada quando o paciente finalizou a anamnese */}
+            <AssinaturaView
+              imagem={visualizando?.assinatura_imagem}
+              data={visualizando?.assinatura_data}
+              nomePaciente={visualizando?.assinatura_paciente}
+              nomeRegistradoPor={visualizando?.expand?.assinatura_por?.name}
+            />
           </div>
         </DialogContent>
       </Dialog>

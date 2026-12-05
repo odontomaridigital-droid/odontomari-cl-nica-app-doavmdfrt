@@ -255,11 +255,17 @@ export interface DocumentoEmitido {
   data: string
   enviado_em?: string
   enviado_canal?: string
+  /** Assinatura do paciente no termo/documento (mig 0056) */
+  assinatura_imagem?: string
+  assinatura_data?: string
+  assinatura_paciente?: string
+  assinatura_por?: string
   created?: string
   updated?: string
   expand?: {
     paciente?: Paciente
     autor?: User
+    assinatura_por?: User
   }
 }
 
@@ -319,6 +325,11 @@ export interface Orcamento {
   maquina?: string
   /** Em quantas parcelas */
   num_parcelas?: number
+  /** Assinatura do paciente no aceite (mig 0056) */
+  assinatura_imagem?: string
+  assinatura_data?: string
+  assinatura_paciente?: string
+  assinatura_por?: string
   created?: string
   updated?: string
   expand?: {
@@ -326,6 +337,18 @@ export interface Orcamento {
     aceito_por?: User
     condicao_pagamento?: CondicaoPagamento
     maquina?: Maquina
+    assinatura_por?: User
+  }
+}
+
+/** Campos de assinatura do paciente, comuns a planejamento, anamnese e termo */
+export interface CamposAssinatura {
+  assinatura_imagem?: string
+  assinatura_data?: string
+  assinatura_paciente?: string
+  assinatura_por?: string
+  expand?: {
+    assinatura_por?: User
   }
 }
 
@@ -499,10 +522,16 @@ export interface Anamnese {
   modelo?: string
   respostas: RespostasAnamnese
   data: string
+  /** Assinatura do paciente ao finalizar (mig 0056) */
+  assinatura_imagem?: string
+  assinatura_data?: string
+  assinatura_paciente?: string
+  assinatura_por?: string
   created?: string
   updated?: string
   expand?: {
     autor?: User
+    assinatura_por?: User
   }
 }
 

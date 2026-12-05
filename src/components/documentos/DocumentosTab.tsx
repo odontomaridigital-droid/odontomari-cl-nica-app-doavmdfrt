@@ -20,13 +20,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { FileText, Plus, Printer, Send, Eye, Download } from 'lucide-react'
+import { FileText, Plus, Printer, Send, Eye, Download, PenLine } from 'lucide-react'
 import { DocumentoEmitido, DocumentoModelo } from '@/types'
 import { formatDateBr, createWhatsAppUrl } from '@/lib/formatters'
 import { gerarPdfDocumento, renderizarModelo } from '@/lib/documentoPdf'
 import { CampoComIA } from '@/components/voz/CampoComIA'
 import { documentosEmitidosService, documentosModelosService } from '@/services/clinica'
 import { useAuth } from '@/contexts/AuthContext'
+import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
+import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
+import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
+import { useToast } from '@/hooks/use-toast'
 
 interface DocumentosTabProps {
   documentos: DocumentoEmitido[]
@@ -75,6 +79,10 @@ export const DocumentosTab: React.FC<DocumentosTabProps> = ({
   const [data, setData] = useState<string>(new Date().toISOString().split('T')[0])
   const [salvando, setSalvando] = useState<boolean>(false)
   const [visualizando, setVisualizando] = useState<DocumentoEmitido | null>(null)
+  // Assinatura do paciente no termo/documento (Item 1)
+  const [assinando, setAssinando] = useState<DocumentoEmitido | null>(null)
+  const [assinaturaSalvando, setAssinaturaSalvando] = useState<boolean>(false)
+  const { toast } = useToast()
 
   const [config, setConfig] = useState<any>(null)
 
@@ -478,8 +486,26 @@ export const DocumentosTab: React.FC<DocumentosTabProps> = ({
             <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
               {visualizando?.corpo}
             </p>
+            {/* Assinatura gravada no documento (termo/atestado/declaração) */}
+            <AssinaturaView
+              imagem={visualizando?.assinatura_imagem}
+              data={visualizando?.assinatura_data}
+              nomePaciente={visualizando?.assinatura_paciente}
+              nomeRegistradoPor={visualizando?.expand?.assinatura_por?.name}
+            />
           </div>
-          <DialogFooter className="p-3 border-t border-slate-100">
+          <DialogFooter className="p-3 border-t border-slate-100 flex-wrap">
+            {visualizando && !visualizando.assinatura_imagem && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                onClick={() => setAssinando(visualizando)}
+              >
+                <PenLine className="w-3.5 h-3.5 mr-1" />
+                Assinatura do paciente
+              </Button>
+            )}
             {visualizando && (
               <Button
                 variant="outline"
@@ -504,6 +530,44 @@ export const DocumentosTab: React.FC<DocumentosTabProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Assinatura em tela para o termo/documento já salvo */}
+      <DialogAssinatura
+        open={Boolean(assinando)}
+        onOpenChange={(o) => {
+          if (!o) setAssinando(null)
+        }}
+        tituloDocumento={assinando?.titulo || 'Documento'}
+        pacienteNome={pacienteNome}
+        salvando={assinaturaSalvando}
+        onConfirmar={async (imagem) => {
+          if (!assinando) return
+          setAssinaturaSalvando(true)
+          try {
+            await salvarAssinatura(
+              'documentos_emitidos',
+              assinando.id,
+              montarAssinatura(imagem, pacienteNome, user?.id),
+              `Assinatura do paciente capturada no documento "${assinando.titulo}" (${pacienteNome})`,
+            )
+            toast({ title: 'Assinatura registrada no documento' })
+            onSaved()
+            setAssinando(null)
+            setVisualizando((atual) =>
+              atual && atual.id === assinando.id
+                ? {
+                    ...atual,
+                    ...montarAssinatura(imagem, pacienteNome, user?.id),
+                  }
+                : atual,
+            )
+          } catch (err: any) {
+            onError('Erro ao salvar assinatura', err?.message || 'Tente novamente.')
+          } finally {
+            setAssinaturaSalvando(false)
+          }
+        }}
+      />
     </div>
   )
 }
