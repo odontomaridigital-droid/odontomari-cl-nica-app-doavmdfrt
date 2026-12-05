@@ -29,6 +29,7 @@ import {
 } from '@/types'
 import {
   calcularOportunidades,
+  calcularFaltasRecorrentes,
   TipoOportunidade,
   tituloLista,
   descricaoLista,
@@ -37,6 +38,7 @@ import {
   TIPOS_OPORTUNIDADE,
   type Oportunidade,
 } from '@/lib/oportunidades'
+import { ColunaFaltasRecorrentes } from '@/components/oportunidades/ColunaFaltasRecorrentes'
 import { aniversarioDePaciente } from '@/lib/aniversario'
 import { createWhatsAppUrl } from '@/lib/formatters'
 import { Copy, MessageCircle } from 'lucide-react'
@@ -65,6 +67,7 @@ import {
   RotateCcw,
   MessageSquare,
   ChevronRight,
+  CalendarX2,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -136,6 +139,8 @@ export const OportunidadesPage: React.FC = () => {
   const [tipoAberto, setTipoAberto] = useState<TipoOportunidade | null>(null)
   /** Painel de aniversariantes da semana (celular) */
   const [painelAniversariantes, setPainelAniversariantes] = useState<boolean>(false)
+  /** Painel de faltas/desmarcações repetidas (celular) */
+  const [painelFaltas, setPainelFaltas] = useState<boolean>(false)
 
   const carregarDados = async () => {
     // Carga enxuta: só os campos que as listas usam, sem expand (os nomes saem
@@ -194,7 +199,13 @@ export const OportunidadesPage: React.FC = () => {
     () => calcularOportunidades(pacientes, consultas, orcamentos, prontuarios),
     [pacientes, consultas, orcamentos, prontuarios],
   )
-  const total = totalOportunidades(funis)
+  // Faltas/desmarcações repetidas: 3 ou mais nos últimos 12 meses (calculada
+  // direto das consultas, sem migração, visível a admin e recepção).
+  const faltasRecorrentes = React.useMemo(
+    () => calcularFaltasRecorrentes(consultas, pacientes),
+    [consultas, pacientes],
+  )
+  const total = totalOportunidades(funis) + faltasRecorrentes.length
   const tiposOrdenados = TIPOS_OPORTUNIDADE
 
   /** Mensagem em uso de cada lista, lida da coleção. */
@@ -375,6 +386,31 @@ export const OportunidadesPage: React.FC = () => {
         })}
       </div>
 
+      {/* Faltas e desmarcações repetidas — mesmo estilo das outras listas */}
+      <button
+        type="button"
+        onClick={() => setPainelFaltas(true)}
+        aria-label="Abrir a lista Faltas e desmarcações repetidas"
+        className="w-full text-left lg:hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho"
+      >
+        <Card className="border-slate-200 shadow-sm bg-white hover:border-marca-vermelho/50 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] leading-tight text-slate-500 font-medium">
+                Faltas e desmarcações repetidas
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">
+                {faltasRecorrentes.length}
+              </h3>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-marca-vermelho-claro flex items-center justify-center text-marca-vermelho shrink-0">
+              <CalendarX2 className="w-5 h-5" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 lg:hidden" />
+          </CardContent>
+        </Card>
+      </button>
+
       {/* Aniversariantes da semana — no celular, o cartão abre o painel com a lista */}
       {aniversariantes.length > 0 && (
         <>
@@ -445,6 +481,9 @@ export const OportunidadesPage: React.FC = () => {
             />
           </div>
         ))}
+        <div className="scroll-mt-6">
+          <ColunaFaltasRecorrentes lista={faltasRecorrentes} />
+        </div>
       </div>
 
       {/* Celular: painel sobreposto com a lista do card tocado */}
@@ -573,6 +612,21 @@ export const OportunidadesPage: React.FC = () => {
                   )
                 })}
               </div>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Celular: painel sobreposto com a lista de faltas/desmarcações repetidas */}
+      <Sheet open={painelFaltas} onOpenChange={setPainelFaltas}>
+        <SheetContent side="bottom" className="h-[88dvh] p-0 rounded-t-2xl flex flex-col">
+          <div className="flex flex-col h-full min-h-0">
+            <SheetTitle className="sr-only">Faltas e desmarcações repetidas</SheetTitle>
+            <SheetDescription className="sr-only">
+              Pacientes com 3 ou mais faltas ou desmarcações nos últimos 12 meses
+            </SheetDescription>
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <ColunaFaltasRecorrentes lista={faltasRecorrentes} />
             </div>
           </div>
         </SheetContent>

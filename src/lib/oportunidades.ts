@@ -389,6 +389,78 @@ export function totalOportunidades(funis: Record<TipoOportunidade, Oportunidade[
   )
 }
 
+// =================== FALTAS E DESMARCAÇÕES REPETIDAS ===================
+
+/** Uma linha da lista de faltas/desmarcações repetidas: paciente + total no período. */
+export interface OportunidadeFaltas {
+  pacienteId: string
+  pacienteNome: string
+  telefone: string
+  /** Faltas + desmarcações nos últimos 12 meses */
+  total: number
+  /** Data da falta/desmarcação mais recente no período */
+  ultimaData: string | undefined
+}
+
+/** Mínimo de ocorrências para entrar na lista. */
+export const MINIMO_FALTAS_LISTA = 3
+
+/** Janela da lista, em dias (12 meses ~ 365 dias, dia a dia, nunca UTC). */
+export const JANELA_FALTAS_DIAS = 365
+
+/**
+ * Pacientes com 3 ou mais faltas/desmarcações nos últimos 12 meses, sempre a
+ * partir de consultas (nada de migração): faltou ou cancelou pelo paciente.
+ *
+ * A janela é por DIA (chave AAAA-MM-DD contra AAAA-MM-DD, padrão de
+ * aniversarioAvisos) — nunca new Date('YYYY-MM-DD'), que cai em UTC.
+ */
+export function calcularFaltasRecorrentes(
+  consultas: Consulta[],
+  pacientes: Paciente[],
+): OportunidadeFaltas[] {
+  const limite = diaDeHoje() - JANELA_FALTAS_DIAS * UM_DIA_MS
+  const contagem = new Map<
+    string,
+    { total: number; ultima: string | undefined; ultimaDia: number }
+  >()
+  for (const c of consultas) {
+    if (c.status !== 'faltou' && c.status !== 'cancelada') continue
+    const dia = diaDaConsulta(c.data)
+    if (dia === null || dia < limite || dia > diaDeHoje()) continue
+    const atual = contagem.get(c.paciente) || { total: 0, ultima: undefined, ultimaDia: -1 }
+    atual.total += 1
+    if (dia > atual.ultimaDia) {
+      atual.ultimaDia = dia
+      atual.ultima = c.data
+    }
+    contagem.set(c.paciente, atual)
+  }
+
+  const pacientesPorId = new Map<string, Paciente>()
+  for (const p of pacientes) pacientesPorId.set(p.id, p)
+
+  const lista: OportunidadeFaltas[] = []
+  for (const [pacienteId, info] of contagem) {
+    if (info.total < MINIMO_FALTAS_LISTA) continue
+    const p = pacientesPorId.get(pacienteId)
+    // Paciente excluído depois das consultas: sem nome, não tem como contactar
+    if (!p) continue
+    lista.push({
+      pacienteId,
+      pacienteNome: p.nome || 'Paciente',
+      telefone: (p.telefone || '').trim(),
+      total: info.total,
+      ultimaData: info.ultima,
+    })
+  }
+  // Mais faltas primeiro; empate vai para o nome (pt-BR)
+  return lista.sort((a, b) => {
+    if (b.total !== a.total) return b.total - a.total
+    return a.pacienteNome.localeCompare(b.pacienteNome, 'pt-BR')
+  })
+}
+
 /** Resumo textual curto para exibir junto ao nome, ex.: "12/03/2025 · há 8 dias" */
 export function resumoReferencia(op: Oportunidade): string {
   const data = op.dataReferencia ? formatDateBr(op.dataReferencia) : ''
