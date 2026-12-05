@@ -18,7 +18,7 @@ import { doc as modulo14 } from './modulo14'
 import { doc as modulo15 } from './modulo15'
 import { doc as modulo16 } from './modulo16'
 import { doc as modulo17 } from './modulo17'
-import { doc as planoCorrecoes } from './planoCorrecoes'
+import { doc as planoCorrecoesRevisado } from './planoCorrecoesRevisado'
 
 export interface DocumentoAuditoria {
   /** Identificador estável do módulo (sem espaços, sem acento). */
@@ -108,8 +108,8 @@ export const MODULOS_AUDITORIA: DocumentoAuditoria[] = [
     doc: modulo17,
   },
   {
-    id: planoCorrecoes.mod,
-    nomeArquivo: 'Auditoria Odontomari - Plano de Correcoes',
-    doc: planoCorrecoes,
+    id: planoCorrecoesRevisado.mod,
+    nomeArquivo: 'Auditoria Odontomari - Plano de Correcoes Revisado',
+    doc: planoCorrecoesRevisado,
   },
 ]

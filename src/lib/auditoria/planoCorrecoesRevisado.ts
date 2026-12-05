@@ -1,0 +1,178 @@
+// Documento 18 da auditoria do Odontomari: Plano de Correções — VERSÃO REVISADA.
+// Substitui o plano anterior (apagado) com id e nome de arquivo diferentes, para
+// garantir que o documento baixado seja sempre o revisado.
+// Nível funcional somente: nada de nomes de arquivos, coleções ou código.
+// Nomenclatura da usuária: nunca "orçamento" (é Planejamento de Tratamento) e
+// nunca "receita" como valor financeiro (é Recebimento).
+import type { ModuloAuditoria } from './tipos'
+
+export const doc: ModuloAuditoria = {
+  titulo: 'Plano de Correções da Auditoria — Revisado',
+  mod: 'plano-correcoes-revisado',
+  secoes: [
+    {
+      titulo: 'Sobre este documento',
+      paragrafos: [
+        'Este documento substitui a primeira versão do Plano de Correções. A revisão corrigiu erros de diagnóstico que constavam na versão anterior: a quantidade de itens apontados pela auditoria externa, a descrição de dois itens de segurança que haviam sido trocados por outros, a descrição dos dois sistemas de contas a receber e a ordem de alguns passos. A estrutura em fases e as decisões aprovadas pela clínica permanecem.',
+        'Cada fase abaixo corresponde a uma rodada de construção, um recorte por vez, com verificação antes de registrar a versão e máximo cuidado com o sistema em produção. Ao concluir cada correção, o módulo correspondente da auditoria funcional é atualizado (ver a seção "Efeito nos documentos vivos"), mantendo a auditoria como documento vivo.',
+        'Esta versão inclui ainda um cuidado novo: antes de unificar as contas a receber, será feita uma rodada exclusivamente de mapeamento, apenas de leitura, para garantir que nenhum gerador de contas fique de fora.',
+      ],
+    },
+    {
+      titulo: 'Diagnóstico — resumo dos itens da auditoria externa',
+      paragrafos: [
+        'A auditoria externa apontou itens em três categorias: Segurança (S1 a S8), Consistência (C1 a C8) e Qualidade (Q1 a Q5). A versão anterior deste plano listava sete itens de segurança, sete de consistência e apenas três de qualidade — números que estão corrigidos aqui. Dois pontos foram confirmados diretamente no código real do sistema: as planilhas com dados de pacientes existem de fato no projeto, e os lançamentos financeiros realmente não são registrados no log de auditoria. Abaixo, o resumo de cada item.',
+      ],
+      listas: [
+        {
+          titulo: 'Segurança (S1 a S8)',
+          itens: [
+            'S1 (crítica) — Planilhas com dados reais de pacientes dentro do repositório do projeto: cerca de 3.600 consultas com nomes reais, dado sensível pela LGPD (Lei 13.709/2018). A simples remoção dos arquivos NÃO resolve o problema: os dados continuam no histórico do repositório e iriam, com ele, para o controle de versão interno da empresa. A correção exige apagar os arquivos E limpar o histórico do repositório — ou, mais seguro para quem não tem experiência com controle de versão, recomeçar com um repositório novo e limpo, preservando apenas o código atual. Também devem ser removidos os arquivos temporários que leem essas planilhas. NOTA LGPD: os dados já ficaram expostos no histórico do repositório até hoje; esse fato deve ficar registrado neste documento e avaliado junto ao responsável legal da clínica.',
+            'S2 (crítica) — A exclusão de um paciente apaga o prontuário inteiro (anotações, anamneses, receitas emitidas, odontograma, anexos, planejamentos, documentos e envios de mensagem), de forma permanente. A Lei 13.787/2018 exige guardar documentos de pacientes por no mínimo 20 anos. Detalhe revelado pela revisão: como consultas exigem paciente e não são apagadas junto, um paciente com consultas nem consegue ser excluído — o servidor recusa a operação, contradizendo o Módulo 3.',
+            'S3 (alta) — Radiografias, fotos de pacientes e anexos clínicos ficam acessíveis por link direto, sem exigir login: quem tiver o link abre o arquivo. Os links vazam com facilidade (histórico do navegador, prints, mensagens).',
+            'S4 (alta) — O log de auditoria é gravado pelo próprio navegador e o servidor aceita registro de qualquer usuário logado: qualquer um pode gravar um registro em nome de outra pessoa. Além disso, o campo de tipo de registro só aceita 9 valores e o código tenta gravar 6 tipos que o servidor recusa em silêncio — cerca de 30 dos 110 pontos que gravam log nunca chegam ao banco, incluindo todo o financeiro e as anotações do prontuário. O login nunca é registrado, embora os Módulos 1 e 16 digam que sim.',
+            'S5 (alta) — O servidor permite mais que os documentos e as telas: pela interface de programação, a recepção também pode excluir consulta, criar e remover bloqueio de agenda, criar e editar Planejamento de Tratamento e emitir documento ao paciente; e o financeiro aceita escrita de qualquer usuário logado, inclusive a conta de leitura dos bots.',
+            'S6 (média) — Uma conta desativada continua com acesso por até 7 dias: o login da conta é barrado, mas a sessão já aberta segue válida até o token expirar. Este item estava ausente da versão anterior do plano.',
+            'S7 (média) — Dados clínicos enviados a terceiros: a conta de leitura (usada por bots) lê todos os pacientes, prontuários e anamneses; e o ditado do prontuário é enviado a um modelo de inteligência artificial da plataforma do sistema. Este item também estava ausente da versão anterior.',
+            'S8 (menores) — Um administrador pode rebaixar ou desativar outro administrador pela interface de programação; a recepção pode excluir a própria conta; o arquivo de ambiente fica versionado de propósito (hoje só tem a URL pública, mas um segredo ali vazaria); a sessão fica no armazenamento local do navegador; e o Módulo 4 manda ver o odontograma no Módulo 11, quando o odontograma é o Módulo 5.',
+          ],
+        },
+        {
+          titulo: 'Consistência (C1 a C8)',
+          itens: [
+            'C1 (alta) — Documentos contraditórios sobre perfis: o Módulo 1 diz que a recepção não lança no financeiro, o Módulo 7 diz que lança; um terceiro perfil, "somente leitura", é citado nos módulos 6, 7, 8, 14 e 15 mas não no 1. A decisão da clínica (seção "Decisão registrada") resolve este item.',
+            'C2 (alta) — Dois sistemas de contas a receber funcionando em paralelo, com descrição corrigida nesta revisão: o sistema ANTIGO (usado por Recibos, pelo Resumo do IR e pelo aceite com pagamento do Planejamento de Tratamento) e o sistema NOVO (usado pelo Financeiro e pelo botão "Gerar recebível" do Planejamento de Tratamento). Efeito: um pagamento registrado no Financeiro não aparece no Resumo do IR, e o contrário também; e pelo Planejamento é possível gerar a cobrança pelos dois caminhos e cobrar em dobro. A correção passa por uma rodada prévia de mapeamento — ver a seção "Decisão registrada — Unificação das contas a receber".',
+            'C3 (alta) — Não existe tela para remarcar consulta: a Agenda só permite mudar o status. Para remarcar, a recepção precisa cancelar e criar a consulta de novo, o que suja o histórico e as listas de faltas e cancelamentos.',
+            'C4 (média) — Bloqueio de PARTE do dia não impede agendamento: um bloqueio das 12h às 13h (almoço) não impede marcar consulta nesse horário. Além disso, a checagem de choque de horário é feita só no navegador — duas pessoas agendando ao mesmo tempo conseguem marcar o mesmo horário.',
+            'C5 (média) — As parcelas mensais são geradas a cada 30 dias, e não de mês em mês: com a primeira parcela no dia 10, a 12ª vence perto do dia 4, e a data deixa de bater com o cartão ou boleto.',
+            'C6 (média) — Abrir o aplicativo sem internet desloga o usuário: qualquer erro ao renovar a sessão, inclusive falta de rede, apaga o login — contradizendo o funcionamento offline descrito no Módulo 1.',
+            'C7 (baixa) — A busca de pacientes não ignora acentos: buscar "jose" não encontra "José", ao contrário do que diz o Módulo 3. Além disso, o texto digitado entra direto no filtro de busca: um nome com aspas quebra a busca.',
+            'C8 (diversos) — A tela de Marketing existe no aplicativo e no menu, mas não tem documento de módulo; o Módulo 14 cita a norma de resíduos (RDC 222) quando a norma de esterilização é a RDC 15/2012 — conferir com a vigilância sanitária; e gerar recebível cria primeiro o lançamento e depois as parcelas uma a uma — se a internet cair no meio, sobra um lançamento com parte das parcelas (o ideal é criar tudo numa única operação do servidor).',
+          ],
+        },
+        {
+          titulo: 'Qualidade (Q1 a Q5)',
+          itens: [
+            'Q1 — Resultado das ferramentas: a checagem de tipos não aponta erro, mas com o modo estrito desligado; o lint tem 92 avisos (72 variáveis sem uso, 18 dependências faltando em efeitos, 2 tipos vazios); NÃO existe nenhum teste automatizado; e há 6 vulnerabilidades de dependências.',
+            'Q2 — Dependências com falhas de segurança conhecidas: a biblioteca de leitura de planilhas tem 2 falhas altas sem correção na versão do npm (a alternativa é a versão corrigida do site do fabricante ou outra biblioteca, como a que lê e escreve planilhas xlsx); o roteador de telas tem 2 falhas altas (atualizar); e a biblioteca de sanitização de HTML tem 1 falha alta e 1 moderada (atualizar).',
+            'Q3 — Aplicativo pesado: todas as 22 telas vão num único arquivo de 2,1 MB, carregado já na tela de login. No celular com sinal fraco, a primeira abertura demora.',
+            'Q4 — Listas que crescem sem limite: o código busca listas inteiras em 69 pontos. Com 512 pacientes e cerca de 3.600 consultas ainda funciona, mas fica mais lento a cada ano.',
+            'Q5 — Organização: um arquivo de serviços com 1.728 linhas mistura 20 serviços; telas muito grandes (Planejamento de Tratamento, Pacientes, Marketing e Prontuário, cada uma com mais de 1.000 linhas); mensagens de erro genéricas em inglês; arquivos temporários versionados; nome e versão do pacote ainda do modelo; e o README é o genérico, sem explicar o projeto.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: 'Decisão registrada — Lançamentos financeiros (resolve C1 e S5)',
+      paragrafos: [
+        'Decisão da clínica, registrada textualmente — mantida da versão anterior do plano, com um cuidado novo confirmado na revisão:',
+        'O lançamento e a baixa no financeiro passam a depender de uma flag de permissão por usuário, chamada "Pode lançar no financeiro". Somente o administrador liga e desliga essa flag por usuário, e o administrador sempre pode lançar, independentemente da flag.',
+        'O usuário da recepção com a flag LIGADA pode: lançar recebimentos e pagamentos, dar baixa de parcelas e editar lançamentos. Sem a flag, a recepção vê o financeiro somente para consulta — sem os botões de lançar e de dar baixa.',
+        'Os usuários existentes começam com a flag LIGADA: ninguém perde função hoje com a mudança.',
+        'Será criada a aba Configurações → Usuários (visível só ao administrador), onde a flag de cada usuário é gerenciada.',
+        'A regra vale no servidor, não apenas nas telas: mesmo que alguém tente a operação por outro caminho, o servidor recusa quem não tem permissão.',
+        'CUIDADO CONFIRMADO NA REVISÃO: hoje qualquer usuário (exceto o de leitura) consegue editar o próprio cadastro pela interface de programação. Se a flag for apenas um campo comum, a recepção poderia LIGAR a própria permissão sem passar pelo administrador. Por isso a mudança precisa ser garantida CAMPO A CAMPO no servidor: a flag "Pode lançar no financeiro" só pode ser alterada pelo administrador — nem a própria recepção muda a flag dela; os demais campos do cadastro seguem a regra de hoje. O mesmo vale pela interface de programação: a tentativa da recepção de ligar a própria flag é recusada pelo servidor.',
+        'As demais permissões divergentes (S5) serão alinhadas à decisão da clínica na mesma fase: as regras do servidor passam a dizer a mesma coisa que os documentos e as telas — inclusive fechando a escrita da conta de leitura no financeiro e nas coleções criadas depois dela.',
+      ],
+    },
+    {
+      titulo: 'Decisão registrada — Unificação das contas a receber (C2)',
+      paragrafos: [
+        'A versão anterior deste plano descrevia ERRADO quais são os dois sistemas em paralelo. A descrição correta: o sistema antigo é usado por Recibos, pelo Resumo do IR e pelo aceite com pagamento do Planejamento de Tratamento; o sistema novo é usado pelo Financeiro e pelo botão "Gerar recebível" do Planejamento de Tratamento. Um pagamento feito num sistema não aparece no outro, e pelo Planejamento é possível cobrar em dobro.',
+        'ORDEM REVISADA — antes de unificar, será feita uma rodada exclusiva de MAPEAMENTO: apenas leitura do sistema, sem escrever nada, listando TODOS os geradores de conta a receber que existem no aplicativo — incluindo explicitamente Recibos e o Resumo do IR — e apontando qual caminho de tela alimenta cada um. Só depois desse mapa, aprovado pela clínica, começa a unificação.',
+        'A unificação em si: escolher a estrutura nova, migrar os registros existentes do sistema antigo para ela, apontar Recibos, o Resumo do IR e o aceite do Planejamento para a estrutura unificada e desativar a antiga. O objetivo é o caminho único: aceite → forma de pagamento → parcelas no Financeiro → pendência em Recibos e IR.',
+      ],
+    },
+    {
+      titulo: 'Plano por fases (ordem aprovada)',
+      paragrafos: [
+        'As correções serão executadas na ordem abaixo, uma fase por rodada de construção, um recorte por vez, com verificação antes de registrar cada versão. A ordem prioriza a urgência de LGPD e as falhas de segurança, depois a confiança e a consistência. As fases 1 e 2 devem vir antes de o código ir para o controle de versão interno da empresa.',
+      ],
+      listas: [
+        {
+          titulo: 'Fase 1 — urgência e proteção de dados',
+          itens: [
+            'S1 — Apagar as planilhas de pacientes do repositório E limpar o histórico do repositório (recomendação: recomeçar com um repositório novo e limpo, opção mais segura para quem não tem experiência com controle de versão — a alternativa é a ferramenta de limpeza de histórico). Remover também os arquivos temporários que leem as planilhas. Registrar em ata/documento que os dados ficaram expostos no histórico até hoje (nota LGPD).',
+            'S3 — Proteger anexos, radiografias e fotos: acesso somente autenticado, com token de arquivo buscado pelo próprio aplicativo (sem link aberto), e limitar os tipos aceitos nos anexos (imagens e PDF).',
+            'Q2 — Atualizar as dependências com falhas de segurança (planilhas, roteador de telas, sanitização de HTML).',
+          ],
+        },
+        {
+          titulo: 'Fase 2 — permissões, log, paciente e contas a receber',
+          itens: [
+            'C1 e S5 — Flag "Pode lançar no financeiro" por usuário, aba Configurações → Usuários e regra garantida no servidor CAMPO A CAMPO (só o administrador altera a flag, inclusive pela interface de programação — decisão registrada acima). Na mesma fase, alinhar às regras do servidor as demais permissões divergentes (S5) e fechar a escrita da conta de leitura.',
+            'S4 — Log de auditoria gerado no servidor (não falsificável) e completo: os registros passam a ser criados pelo servidor em toda criação, alteração e exclusão, com o usuário real da operação; incluir o registro de login; e fechar a criação de log pelo navegador.',
+            'S2 — Arquivamento de paciente em vez de exclusão destrutiva: campo de arquivado com motivo e data; o paciente some das listas, mas o prontuário fica guardado para a guarda legal de 20 anos (Lei 13.787/2018); exclusão definitiva só pelo superusuário, quando o prazo legal vencer. Corrigir também a contradição com o Módulo 3 (hoje o servidor recusa excluir paciente que tem consultas).',
+            'C2 — Rodada de MAPEAMENTO de todos os geradores de conta a receber (incluindo Recibos e o Resumo do IR), e depois a unificação em um só sistema, com migração dos dados (decisão registrada acima).',
+            'S6 — Derrubar sessões de contas desativadas: além de barrar o login, as regras do servidor passam a recusar qualquer operação de conta desativada, ou as sessões abertas são encerradas no momento da desativação.',
+            'S7 — Registrar o envio de dados clínicos a terceiros (conta de leitura dos bots e modelo de inteligência artificial do ditado) na política de privacidade e no termo do paciente; limitar o que a conta de leitura enxerga (sem prontuário e sem anamnese) e trocar a senha dela periodicamente.',
+          ],
+        },
+        {
+          titulo: 'Fase 3 — próximo mês',
+          itens: [
+            'C3 e C4 — Remarcação de consulta (a auditoria sugere arrastar a consulta para outro horário ou dia, com as mesmas checagens) e bloqueio de horário que realmente impede agendamento no período bloqueado, com a checagem de choque de horário validada também no servidor.',
+            'C5, C6 e C7 — Parcelas geradas no mesmo dia do mês (mantendo o dia, não somando 30 dias), sessão que não desloga sem internet (só sai da conta quando o servidor recusar de fato; em erro de rede, mantém o usuário com aviso de offline) e busca de pacientes funcionando sem acento e sem quebrar com caracteres especiais.',
+            'Q3 e Q4 — Reduzir o peso do aplicativo (carregar cada tela sob demanda, com as bibliotecas de PDF, planilha e gráficos fora da carga inicial) e paginar as listas grandes, movendo os cálculos do Painel de Oportunidades para o servidor.',
+          ],
+        },
+        {
+          titulo: 'Fase 4 — contínuo',
+          itens: [
+            'Q1 e Q5 — Testes automáticos das regras de acesso e do financeiro, divisão dos arquivos grandes, modo estrito do TypeScript aos poucos, mensagens de erro em português e organização geral do projeto.',
+            'Melhorias de fluxo aprovadas, conforme prioridade da clínica: Agenda — remarcar arrastando, confirmação em lote de lembretes, encaixe ao cancelar, horários livres já descontando bloqueios e consultas, status "Em atendimento" e "Chegou" separados; Prontuário — Planejamento direto do odontograma, linha do tempo única, alertas de saúde no topo e aviso de anamnese vencida; Financeiro — caminho único do Planejamento ao dinheiro, baixa rápida, conciliação com a maquininha; Telas — abertura mais rápida, busca global, confirmação de ações com o nome do paciente na frase.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: 'Itens avaliados — adotados e adiados',
+      paragrafos: [
+        'Além dos itens de correção, a auditoria avaliou funcionalidades sugeridas. A clínica decidiu o seguinte — decisão mantida da versão anterior, com o Termo LGPD reforçado pela revisão (adiantá-lo cobre parte do item S7):',
+      ],
+      listas: [
+        {
+          titulo: 'Adotados',
+          itens: [
+            'Termo LGPD assinado na primeira consulta, usando a assinatura do paciente em tela que já existe no sistema — baixo esforço e cobre o tratamento de dados de saúde, o uso de inteligência artificial e o envio por WhatsApp; vale ADOTAR CEDO, junto à Fase 2 (apoia o item S7).',
+            'Backup automático diário do banco, com cópia fora do servidor e teste de restauração — baixo esforço; hoje não há rotina de backup.',
+            'Exportação do prontuário completo em PDF — atende o direito de acesso do paciente pela LGPD e a transferência para outro profissional.',
+          ],
+        },
+        {
+          titulo: 'Adiados',
+          itens: [
+            'Confirmação de consulta pelo paciente via link — depende do WhatsApp oficial, ainda não contratado.',
+            'Pesquisa de satisfação por WhatsApp — também depende do WhatsApp oficial.',
+            'iDoc / radiologia integrada — esforço alto, depende de o serviço de radiologia oferecer interface de integração.',
+            'Controle de estoque de materiais — esforço médio; fica para depois das fases.',
+            'Relatório de produção mensal — esforço médio; fica para depois das fases.',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: 'Efeito nos documentos vivos',
+      paragrafos: [
+        'Cada correção concluída atualiza o módulo correspondente da auditoria funcional, para que os documentos da clínica continuem descrevendo o sistema como ele realmente é. A correspondência aprovada é:',
+      ],
+      listas: [
+        {
+          titulo: 'Correção → módulo atualizado',
+          itens: [
+            'Flag "Pode lançar no financeiro" e alinhamento de permissões → Módulo 1 (Acesso e Segurança) e Módulo 7 (Financeiro).',
+            'Arquivamento de paciente no lugar da exclusão destrutiva → Módulo 3 (Pacientes).',
+            'Remarcação de consulta e bloqueio parcial → Módulo 2 (Agenda).',
+            'Log de auditoria gerado no servidor → Módulo 16 (Logs de Auditoria).',
+            'Unificação das contas a receber → Módulo 6 (Planejamento de Tratamento) e Módulo 7 (Financeiro).',
+            'Anexos e fotos protegidos por token → Módulo 4 (Prontuário do Paciente).',
+            'Norma de esterilização conferida com a vigilância sanitária → Módulo 14 (Esterilização).',
+            'Conta de leitura limitada e dados clínicos em terceiros → Módulos 15 (Recibos e IR) e 16 (Logs de Auditoria).',
+            'Desempenho no celular (telas sob demanda, listas paginadas) → Módulo 17 (Mobile PWA).',
+            'Quando a rodada da tela de Marketing acontecer, será criado o documento dela como módulo 18 da auditoria.',
+          ],
+        },
+      ],
+    },
+  ],
+}
