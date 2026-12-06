@@ -262,24 +262,39 @@ export const parcelasService = {
   },
 
   /**
-   * C2 — grava a emissão do recibo nos campos recibo_* da parcela (migração
-   * 0064): quem emitiu, quando, para qual paciente e quem registrou.
+   * C2 — grava a emissão do recibo (Receita Saúde) nos campos recibo_* da
+   * parcela (migração 0064). Na parcela existem EXATAMENTE estes 4 campos de
+   * recibo: recibo_emitido, recibo_emitido_em, recibo_numero e
+   * recibo_marcado_por — nada mais é gravado aqui.
    */
-  async marcarRecibo(
-    id: string,
-    dados: { paciente?: string; por?: string },
-  ): Promise<ParcelaFinanceira> {
+  async marcarRecibo(id: string, dados: { numero?: string }): Promise<ParcelaFinanceira> {
     const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
       recibo_emitido: true,
-      recibo_data: new Date().toISOString(),
-      recibo_paciente: dados.paciente || '',
-      recibo_por: dados.por || '',
+      recibo_emitido_em: new Date().toISOString(),
+      recibo_numero: dados.numero || '',
       recibo_marcado_por: usuarioAtualId(),
     })
     registrarLog(
       'editou',
       'financeiro',
-      `Recibo emitido da parcela ${updated.numero}/${updated.total_parcelas} (R$ ${updated.valor?.toFixed(2)})`,
+      `Recibo (Receita Saúde) emitido da parcela ${updated.numero}/${updated.total_parcelas} (R$ ${updated.valor?.toFixed(2)})`,
+      id,
+    )
+    return updated
+  },
+
+  /** C2 — devolve a parcela para pendente de recibo (zera os 4 campos). */
+  async desmarcarRecibo(id: string): Promise<ParcelaFinanceira> {
+    const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
+      recibo_emitido: false,
+      recibo_emitido_em: '',
+      recibo_numero: '',
+      recibo_marcado_por: '',
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Marcação de recibo removida da parcela ${updated.numero}/${updated.total_parcelas}`,
       id,
     )
     return updated

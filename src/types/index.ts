@@ -635,6 +635,14 @@ export interface ParcelaFinanceira {
   meio_pagamento?: MeioPagamento
   /** Quem deu a baixa (auditoria — migração 0055) */
   pago_por?: string
+  /** Recibo (Receita Saúde) — migração 0064: são EXATAMENTE estes 4 campos na parcela */
+  recibo_emitido?: boolean
+  recibo_emitido_em?: string
+  recibo_numero?: string
+  recibo_marcado_por?: string
+  /** Marcação de "sem recibo", com motivo (também existem na parcela) */
+  sem_recibo?: boolean
+  sem_recibo_motivo?: string
   created?: string
   updated?: string
   expand?: {
