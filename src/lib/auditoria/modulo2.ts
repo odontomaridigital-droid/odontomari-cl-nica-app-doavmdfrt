@@ -1,4 +1,6 @@
 // Conteúdo funcional do documento de auditoria — Módulo 2: Agenda.
+// Atualizado na Fase 3 do Plano de Correções: remarcação de consulta (C3) e
+// validação de agenda no servidor — bloqueios e choque de horário (C4).
 import type { ModuloAuditoria } from './tipos'
 
 export const doc: ModuloAuditoria = {
@@ -9,7 +11,7 @@ export const doc: ModuloAuditoria = {
       titulo: '1. Visão semanal',
       paragrafos: [
         'A Agenda é a tela inicial do sistema. Ela mostra a semana inteira em colunas, uma por dia, com todas as consultas do período. Cada consulta aparece com hora, paciente, tipo de atendimento (procedimento) e uma etiqueta colorida com o status: Agendada, Presença confirmada, Realizada, Cancelada ou Faltou.',
-        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação.',
+        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação — entre eles "Remarcar" (ver seção 3.1).',
       ],
       listas: [
         {
@@ -48,10 +50,10 @@ export const doc: ModuloAuditoria = {
           ],
         },
         {
-          titulo: 'Proteções ao agendar',
+          titulo: 'Proteções ao agendar (validadas no servidor)',
           itens: [
-            'O sistema impede agendar dois atendimentos no mesmo horário para o mesmo profissional.',
-            'Dias bloqueados (fins de semana por padrão e bloqueios criados na agenda) não aceitam marcação.',
+            'O sistema impede agendar dois atendimentos no mesmo horário para o mesmo profissional — a checagem acontece no SERVIDOR, não só na tela: mesmo que duas pessoas salvem ao mesmo tempo, o segundo salvamento é recusado.',
+            'Dias bloqueados (fins de semana por padrão e bloqueios criados na agenda) não aceitam marcação — também conferidos no servidor, na hora de salvar.',
             'Ao salvar, o agendamento entra na contagem do Painel de Oportunidades e das mensagens automáticas (lembretes).',
           ],
         },
@@ -84,6 +86,33 @@ export const doc: ModuloAuditoria = {
       ],
     },
     {
+      titulo: '3.1 Remarcar consulta (nova data e horário, sem sujar o histórico)',
+      paragrafos: [
+        'No diálogo de uma consulta existe o botão "Remarcar". Ele abre a escolha da NOVA DATA e do NOVO HORÁRIO (a grade de horários vem das configurações da clínica — início, fim e intervalo), mostra um resumo da nova marcação ("nova data, das X às Y, com a duração da consulta") e confirma.',
+        'A remarcação NÃO cancela nem recria a consulta: ela muda o dia e o horário da MESMA consulta — o mesmo registro, com o mesmo id e o MESMO status. Por isso o histórico do paciente fica intacto: as faltas e desmarcações continuam valendo nas listas do Painel de Oportunidades, e a consulta remarcada não aparece como "cancelada" em lugar nenhum.',
+        'Cada remarcação fica registrada no log de auditoria com a ação "remarcou", dizendo de quando para quando a consulta mudou e quem fez — padrão do log gerado no servidor (Módulo 16).',
+      ],
+      listas: [
+        {
+          titulo: 'O que a remarcação mantém',
+          itens: [
+            'O mesmo registro da consulta: nada é apagado, cancelado ou criado de novo.',
+            'O status atual da consulta (Agendada, Presença confirmada…) — remarcar nunca vira falta nem cancelamento.',
+            'O histórico do paciente e as listas de faltas/desmarcações do Painel de Oportunidades.',
+          ],
+        },
+        {
+          titulo: 'O que a remarcação respeita (recusas do servidor)',
+          itens: [
+            'Bloqueios da agenda: não é possível remarcar para dentro de um bloqueio (de dia inteiro ou de parte do dia, ex.: almoço).',
+            'Fim de semana bloqueado: a clínica não atende sábado/domingo por padrão, salvo desbloqueio registrado (ver seção 6).',
+            'Choque de horário: o novo horário não pode sobrepor outro atendimento ativo do mesmo dia; a própria consulta não conflita consigo mesma.',
+            'Se alguma dessas regras recusar, o aplicativo mostra a mensagem amigável do servidor explicando o motivo — e nada muda.',
+          ],
+        },
+      ],
+    },
+    {
       titulo: '4. Tipos de atendimento: duração e valor preenchendo o horário',
       paragrafos: [
         'A marcação é guiada pelos tipos de atendimento cadastrados em Configurações (ex.: Consulta de Avaliação, Limpeza, Restauração). Cada tipo tem duração em minutos e valor — e é isso que a agenda usa.',
@@ -110,7 +139,8 @@ export const doc: ModuloAuditoria = {
           itens: [
             'Somente o administrador cria e remove bloqueios.',
             'O bloqueio tem data, horário de início e de fim, e uma descrição do motivo.',
-            'Enquanto o bloqueio está ativo, o horário coberto por ele não aceita novas consultas.',
+            'Enquanto o bloqueio está ativo, o horário coberto por ele não aceita novas consultas — a checagem vale NO SERVIDOR: tentar salvar (agendar, editar ou remarcar) uma consulta que caia dentro do bloqueio é recusado com aviso do motivo, mesmo pela interface de programação e mesmo com dois atendentes salvando ao mesmo tempo.',
+            'Bloqueio de dia inteiro fecha a data completa; bloqueio de parte do dia (ex.: 12h às 13h) veta exatamente a faixa coberta.',
             'A recepção vê os bloqueios na grade, mas não pode criá-los nem removê-los.',
           ],
         },
@@ -126,7 +156,8 @@ export const doc: ModuloAuditoria = {
           titulo: 'Regras',
           itens: [
             'Compromisso de dia inteiro ocupa o dia sem horário específico — útil para eventos, folgas e compromissos externos.',
-            'Sábado e domingo começam bloqueados por padrão: a clínica não atende, e o sistema impede marcação nesses dias.',
+            'Sábado e domingo começam bloqueados por padrão: a clínica não atende, e o sistema impede marcação nesses dias — conferido no servidor ao salvar.',
+            'A clínica pode desbloquear uma data específica do fim de semana criando, na agenda, o registro de desbloqueio do dia: com ele, o sábado/domingo daquele dia aceita marcação normalmente.',
             'Se a clínica quiser atender em um fim de dia específico, o bloqueio do dia pode ser ajustado pelas pessoas com perfil de administrador.',
           ],
         },

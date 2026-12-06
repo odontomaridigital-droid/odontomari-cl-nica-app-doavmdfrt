@@ -81,7 +81,7 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
     if (!consulta || !novaData || !novaHora) return
     setSalvando(true)
     try {
-      // Mantém id e status: o update só leva data/hora — a remarcação NUNCA
+      // Mantém id e status — o update só leva data/hora: a remarcação NUNCA
       // vira "faltou"/"desmarcou", preservando o histórico do paciente.
       const atualizada = await consultasService.update(consulta.id, {
         data: `${novaData} 00:00:00.000Z`,

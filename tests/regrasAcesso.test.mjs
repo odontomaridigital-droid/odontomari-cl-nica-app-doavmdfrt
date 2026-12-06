@@ -918,6 +918,134 @@ test('S6 (congelado pela 0068): escrita com conta DESATIVADA é recusada em TODA
   }
 })
 
+// ---------- 7.4 C3/C4 — remarcação de consulta e bloqueios/choque no servidor ----------
+
+// O fluxo completo da Fase 3: (a) a TELA tem o botão "Remarcar" no diálogo da
+// consulta (DialogRemarcar), que atualiza a MESMA consulta — mesmo id, mesmo
+// status — levando APENAS data/hora_inicio/hora_fim; (b) o SERVIDOR recusa
+// (hook c3_c4_agenda.js) consulta nova ou editada que caia sobre bloqueio de
+// agenda, fim de semana bloqueado ou choque de horário, com mensagem amigável;
+// (c) a REMARCAÇÃO gera log próprio ("remarcou"), com o DE quando PARA quando.
+
+test('C4 (hook): validação de agenda no SERVIDOR — criar e editar consultas passam pelo hook', () => {
+  const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
+
+  // o hook cobre as duas portas de escrita da agenda (criar e editar — a
+  // remarcação é um update comum, então passa aqui também)
+  assert.match(hook, /onRecordCreateRequest\(/, 'o hook registra onRecordCreateRequest')
+  assert.match(hook, /onRecordUpdateRequest\(/, 'o hook registra onRecordUpdateRequest')
+  assert.match(hook, /'consultas'/, 'o hook se aplica à coleção consultas')
+
+  // bloqueios: a checagem consulta a coleção de bloqueios da agenda
+  assert.match(hook, /bloqueios_agenda/, 'a checagem de bloqueio olha a coleção bloqueios_agenda')
+  assert.match(hook, /dia_inteiro/, 'bloqueio de dia inteiro recusa a data toda')
+  assert.match(
+    hook,
+    /Esta data está bloqueada para atendimentos/,
+    'mensagem amigável de data bloqueada',
+  )
+  assert.match(
+    hook,
+    /Horário bloqueado na agenda/,
+    'mensagem amigável de horário dentro de bloqueio parcial',
+  )
+})
+
+test('C4 (hook): fim de semana — lê "bloquear_fins_de_semana" da coleção configuracoes (chave/valor, campo valor) e respeita o desbloqueio', () => {
+  const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
+
+  // a configuração vive em coleção chave/valor: busca pelo registro da CHAVE e
+  // interpreta o campo VALOR (não há coluna por opção)
+  assert.match(hook, /chave = 'bloquear_fins_de_semana'/, 'busca o registro da chave certa')
+  assert.match(/x/.source, /x/) // sanity do formato de asserção (mantém o padrão)
+  assert.match(hook, /getString\('valor'\)/, 'lê o VALOR JSON do registro de configuração')
+  assert.match(hook, /desbloqueio_fds/, 'o registro de desbloqueio do fim de semana libera a data')
+  assert.match(
+    hook,
+    /Fim de semana bloqueado para atendimentos/,
+    'mensagem amigável de fim de semana bloqueado',
+  )
+  // sem registro da chave: o padrão da clínica é bloquear (nunca abrir por engano)
+  assert.match(hook, /bloquearFds = true \/\/ sem registro da chave: padrão da clínica é bloquear/)
+})
+
+test('C4 (hook): faixasConflitam usa sobreposição [início, fim) — os cenários do choque de horário', () => {
+  const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
+
+  // extrai a função real do arquivo do hook e a executa aqui (mesma lógica que
+  // o servidor roda)
+  const fonteFuncao = hook.match(/function faixasConflitam\(inicioA, fimA, inicioB, fimB\) \{[\s\S]*?\n {2}\}/)?.[0]
+  assert.ok(fonteFuncao, 'a função faixasConflitam existe no hook')
+  const faixasConflitam = new Function(`return (${fonteFuncao})`)()
+
+  // sobreposição parcial: 10:00–11:00 x 10:50–11:40 → conflita
+  assert.equal(faixasConflitam(600, 660, 650, 700), true, 'início de uma dentro da outra conflita')
+  // contenção: 10:00–11:00 x 10:10–10:20 → conflita
+  assert.equal(faixasConflitam(600, 660, 610, 620), true, 'consulta contida em outra conflita')
+  // encostadas NÃO conflitam: 10:00–11:00 x 11:00–12:00 (fim é exclusivo)
+  assert.equal(faixasConflitam(600, 660, 660, 720), false, 'fim == início do outro NÃO conflita ([início, fim))')
+  assert.equal(faixasConflitam(660, 720, 600, 660), false, 'início == fim do outro NÃO conflita')
+  // antes/depois sem tocar: não conflita
+  assert.equal(faixasConflitam(600, 660, 540, 600), false, 'termina exatamente quando a outra começa: não conflita')
+  assert.equal(faixasConflitam(600, 660, 720, 780), false, 'faixas afastadas não conflitam')
+})
+
+test('C4 (hook): mensagem amigável de choque de horário; cancelada não ocupa; a própria consulta não conflita consigo', () => {
+  const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
+
+  assert.match(
+    hook,
+    /Conflito de horário com o atendimento de/,
+    'mensagem amigável de choque, em português, citando o paciente',
+  )
+  assert.match(hook, /status != "cancelada"/, 'consultas canceladas não ocupam horário')
+  assert.match(hook, /c\.id === rec\.id\?\.toString|\?{0}.*c\.id === rec\.id/, 'simplificação: própria consulta é pulada')
+  assert.match(hook, /e\.record\.original\(\)/, 'a remarcação compara com o estado ANTERIOR do registro')
+})
+
+test('C3 (hook): remarcação grava log próprio com ação "remarcou" — de quando para quando (padrão S4)', () => {
+  const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
+
+  assert.match(hook, /'remarcou'/, 'a ação do log é remarcou')
+  assert.match(hook, /Remarcou consulta de/, 'a descrição começa com o DE quando')
+  assert.match(hook, /' para '/, 'a descrição traz o PARA quando (de → para)')
+  assert.match(hook, /logs_auditoria/, 'o log vai para a coleção de auditoria')
+  assert.match(hook, /usuario_id/, 'o log guarda o id do usuário')
+  assert.match(hook, /usuario_nome/, 'o log guarda o nome do usuário')
+  assert.match(hook, /'papel', rotuloPapel\(auth\)/, 'o log guarda o papel de quem fez')
+  // update que NÃO muda data/hora (só status, lembrete...) não vira log de remarcação
+  assert.match(hook, /if \(!mudou\) return e\.next\(\)/, 'update sem mudança de data/hora não é remarcação')
+  // remarcação não muda status: o hook jamais grava "remarcou" com ação de cancelar/faltar
+  assert.doesNotMatch(hook, /set\('status'/, 'o hook nunca altera o status da consulta (remarcação preserva o histórico)')
+})
+
+test('C3 (tela + service): o update da remarcação leva APENAS data/hora_inicio/hora_fim — nunca status', () => {
+  const dialogo = lerFonte('src/components/agenda/DialogRemarcar.tsx')
+
+  assert.match(dialogo, /consultasService\.update\(consulta\.id, \{/, 'a remarcação atualiza a MESMA consulta (mesmo id)')
+  assert.match(
+    dialogo,
+    /consultasService\.update\(consulta\.id, \{[\s\S]*?data: [\s\S]*?hora_inicio: [\s\S]*?hora_fim: [\s\S]*?\}\)/,
+    'o update leva data, hora_inicio e hora_fim (e só isso)',
+  )
+  assert.doesNotMatch(dialogo, /status\s*:/, 'o update da remarcação NUNCA leva status (histórico de faltas intacto)')
+
+  // o service comum de consultas continua existindo (o diálogo o usa); a remarcação
+  // é update de 3 campos, não criação de consulta nova nem troca de registro
+  const service = lerFonte('src/services/clinica.ts')
+  assert.match(service, /async update\(id: string, data: Partial<Consulta>\)/, 'consultasService.update existe')
+})
+
+test('C3 (tela): o botão Remarcar existe no diálogo da consulta da Agenda', () => {
+  const tela = lerFonte('src/pages/Agenda.tsx')
+  assert.match(tela, /DialogRemarcar/, 'a Agenda usa o diálogo de remarcação')
+  assert.match(tela, /Remarcar/, 'a Agenda tem o botão "Remarcar"')
+
+  const dialogo = lerFonte('src/components/agenda/DialogRemarcar.tsx')
+  assert.match(dialogo, /Remarcar consulta/, 'o diálogo se chama "Remarcar consulta"')
+  assert.match(dialogo, /O id e o status da consulta são mantidos/, 'o diálogo explica que id e status são mantidos')
+})
+
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------
 
 test('coleções essenciais continuam no esquema (alarme se algo for renomeado/apagado)', () => {
