@@ -580,154 +580,156 @@ export const PacientesPage: React.FC = () => {
                 )}
               </Card>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {pacientesVisiveis.map((p) => (
-                  <Card
-                    key={p.id}
-                    onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
-                    className="border-slate-200 shadow-sm hover:shadow-md transition-shadow cursor-pointer bg-white group"
-                  >
-                    <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <PacienteAvatar
-                            paciente={p}
-                            className="w-10 h-10"
-                            textClassName="text-sm"
-                          />
-                          <div className="min-w-0">
-                            <h3 className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-marca-vermelho transition-colors">
-                              {p.nome}
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
-                              <span className="flex items-center gap-1 font-medium text-slate-700">
-                                <Phone className="w-3 h-3 text-marca-vermelho" />
-                                {formatPhone(p.telefone)}
-                              </span>
-                              {p.email && (
-                                <span className="flex items-center gap-1 text-slate-500">
-                                  <Mail className="w-3 h-3 text-slate-400" />
-                                  {p.email}
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {pacientesVisiveis.map((p) => (
+                    <Card
+                      key={p.id}
+                      onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
+                      className="border-slate-200 shadow-sm hover:shadow-md transition-shadow cursor-pointer bg-white group"
+                    >
+                      <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <PacienteAvatar
+                              paciente={p}
+                              className="w-10 h-10"
+                              textClassName="text-sm"
+                            />
+                            <div className="min-w-0">
+                              <h3 className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-marca-vermelho transition-colors">
+                                {p.nome}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                                <span className="flex items-center gap-1 font-medium text-slate-700">
+                                  <Phone className="w-3 h-3 text-marca-vermelho" />
+                                  {formatPhone(p.telefone)}
                                 </span>
-                              )}
-                              {p.data_nascimento && (
-                                <span className="flex items-center gap-1 text-slate-500">
-                                  <Calendar className="w-3 h-3 text-slate-400" />
-                                  Nasc: {formatDateBr(p.data_nascimento)}
-                                </span>
-                              )}
+                                {p.email && (
+                                  <span className="flex items-center gap-1 text-slate-500">
+                                    <Mail className="w-3 h-3 text-slate-400" />
+                                    {p.email}
+                                  </span>
+                                )}
+                                {p.data_nascimento && (
+                                  <span className="flex items-center gap-1 text-slate-500">
+                                    <Calendar className="w-3 h-3 text-slate-400" />
+                                    Nasc: {formatDateBr(p.data_nascimento)}
+                                  </span>
+                                )}
+                              </div>
                             </div>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            {!isLeitura && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                                onClick={(e) => handleOpenEdit(p, e)}
+                                title="Editar dados"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            {/* S2 — Arquivar (somente administrador) */}
+                            {isAdmin && !isLeitura && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                                onClick={(e) => handleAbrirArquivar(p, e)}
+                                title="Arquivar paciente"
+                                aria-label={`Arquivar paciente ${p.nome}`}
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        {p.observacoes && (
+                          <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 line-clamp-2">
+                            <span className="font-medium text-slate-700">Obs:</span> {p.observacoes}
+                          </p>
+                        )}
+
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
+                          {(() => {
+                            const ultima = ultimos[p.id]
+                            if (carregandoUltimos && !ultima) {
+                              return (
+                                <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                                  <Clock className="w-3.5 h-3.5" />
+                                  Último atendimento: carregando...
+                                </span>
+                              )
+                            }
+                            if (!ultima) {
+                              return (
+                                <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                                  <Clock className="w-3.5 h-3.5" />
+                                  Último atendimento: —
+                                </span>
+                              )
+                            }
+                            return (
+                              <button
+                                type="button"
+                                title="Ver a consulta como foi registrada"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setConsultaAberta(ultima)
+                                }}
+                                className="text-[11px] text-left text-marca-vermelho font-medium flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
+                              >
+                                <Clock className="w-3.5 h-3.5" />
+                                Último atendimento: {formatDateBr(ultima.data)}
+                              </button>
+                            )
+                          })()}
+                          <span className="text-marca-vermelho font-medium flex items-center gap-1 shrink-0">
+                            <FileText className="w-3.5 h-3.5" />
+                            Abrir Prontuário & Histórico →
+                          </span>
                           {!isLeitura && (
                             <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                              onClick={(e) => handleOpenEdit(p, e)}
-                              title="Editar dados"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px] px-2 text-slate-600"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                navigate(`/novo-agendamento?pacienteId=${p.id}`)
+                              }}
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </Button>
-                          )}
-                          {/* S2 — Arquivar (somente administrador) */}
-                          {isAdmin && !isLeitura && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                              onClick={(e) => handleAbrirArquivar(p, e)}
-                              title="Arquivar paciente"
-                              aria-label={`Arquivar paciente ${p.nome}`}
-                            >
-                              <Archive className="w-3.5 h-3.5" />
+                              <Clock className="w-3 h-3 mr-1" />
+                              Agendar Consulta
                             </Button>
                           )}
                         </div>
-                      </div>
-
-                      {p.observacoes && (
-                        <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 line-clamp-2">
-                          <span className="font-medium text-slate-700">Obs:</span> {p.observacoes}
-                        </p>
-                      )}
-
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
-                        {(() => {
-                          const ultima = ultimos[p.id]
-                          if (carregandoUltimos && !ultima) {
-                            return (
-                              <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5" />
-                                Último atendimento: carregando...
-                              </span>
-                            )
-                          }
-                          if (!ultima) {
-                            return (
-                              <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5" />
-                                Último atendimento: —
-                              </span>
-                            )
-                          }
-                          return (
-                            <button
-                              type="button"
-                              title="Ver a consulta como foi registrada"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setConsultaAberta(ultima)
-                              }}
-                              className="text-[11px] text-left text-marca-vermelho font-medium flex items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-marca-vermelho rounded"
-                            >
-                              <Clock className="w-3.5 h-3.5" />
-                              Último atendimento: {formatDateBr(ultima.data)}
-                            </button>
-                          )
-                        })()}
-                        <span className="text-marca-vermelho font-medium flex items-center gap-1 shrink-0">
-                          <FileText className="w-3.5 h-3.5" />
-                          Abrir Prontuário & Histórico →
-                        </span>
-                        {!isLeitura && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-[11px] px-2 text-slate-600"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/novo-agendamento?pacienteId=${p.id}`)
-                            }}
-                          >
-                            <Clock className="w-3 h-3 mr-1" />
-                            Agendar Consulta
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-
-              {/* Q4 — próxima fatia da lista (a busca e os totais continuam sobre TUDO) */}
-              {aindaFaltamPacientes && (
-                <div className="text-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={aoExibirMais}
-                    className="text-xs sm:text-sm text-slate-700 border-slate-300"
-                  >
-                    Carregar mais pacientes
-                    <span className="text-slate-400 font-normal ml-1.5">
-                      ({pacientesVisiveis.length} de {pacientesFiltrados.length})
-                    </span>
-                  </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
-              )}
+
+                {/* Q4 — próxima fatia da lista (a busca e os totais continuam sobre TUDO) */}
+                {aindaFaltamPacientes && (
+                  <div className="text-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={aoExibirMais}
+                      className="text-xs sm:text-sm text-slate-700 border-slate-300"
+                    >
+                      Carregar mais pacientes
+                      <span className="text-slate-400 font-normal ml-1.5">
+                        ({pacientesVisiveis.length} de {pacientesFiltrados.length})
+                      </span>
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </>
