@@ -29,9 +29,18 @@ import { formatDateBr } from '@/lib/formatters'
 import { dataDeChave, chaveDeData } from '@/lib/semana'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { Calendar, Clock, User, Plus, AlertCircle, Search, Check, Sparkles } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { textoPreferenciaHorario } from '@/lib/pacienteCampos'
+import { FaixaOcupada, sobrepostasNaFaixa, textoDaSobreposicao } from '@/lib/agendaSobreposicao'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -64,6 +73,16 @@ export const NovoAgendamentoPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true)
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
+  /**
+   * Sobreposição de horário é AVISO, não bloqueio (decisão do dono, 25/11).
+   * Quando há alguém na mesma faixa, o aviso aparece com o nome e o horário e
+   * a recepção decide: encaixe/duas cadeiras continuam indo para a gravação.
+   */
+  const [avisoSobreposicao, setAvisoSobreposicao] = useState<{
+    faixas: FaixaOcupada[]
+  } | null>(null)
+  /** Consultas do dia escolhido, para o aviso de sobreposição ao vivo. */
+  const [consultasDoDia, setConsultasDoDia] = useState<FaixaOcupada[]>([])
 
   // Quick new patient inline form
   const [showNewPatientModal, setShowNewPatientModal] = useState<boolean>(false)
@@ -97,6 +116,35 @@ export const NovoAgendamentoPage: React.FC = () => {
     }
     init()
   }, [])
+
+  // Consultas já marcadas no dia escolhido alimentam o aviso ao vivo.
+  useEffect(() => {
+    let cancelado = false
+    if (!date) {
+      setConsultasDoDia([])
+      return
+    }
+    consultasService
+      .getByDate(date)
+      .then((lista) => {
+        if (cancelado) return
+        setConsultasDoDia(
+          lista.map((c) => ({
+            id: c.id,
+            hora_inicio: c.hora_inicio,
+            hora_fim: c.hora_fim,
+            status: c.status,
+            pacienteNome: c.expand?.paciente?.nome,
+          })),
+        )
+      })
+      .catch(() => {
+        if (!cancelado) setConsultasDoDia([])
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [date])
 
   // Update horaFim when horaInicio or duracao changes
   useEffect(() => {
@@ -164,6 +212,47 @@ export const NovoAgendamentoPage: React.FC = () => {
 
   const podeSalvar = pendencias.length === 0 && !submitting
 
+  /** Quem já está na faixa escolhida: alimenta o aviso ao vivo. */
+  const sobrepostasAgora = React.useMemo(
+    () => sobrepostasNaFaixa(consultasDoDia, horaInicio, horaFim),
+    [consultasDoDia, horaInicio, horaFim],
+  )
+
+  /**
+   * Grava o agendamento. Sobreposição de horário NÃO bloqueia (decisão do
+   * dono, 25/11): o sistema mostra quem já está na faixa, e a recepção decide.
+   * Bloqueio de agenda e fim de semana continuam bloqueando.
+   */
+  const gravarConsulta = async (comSobreposicao: boolean) => {
+    setSubmitting(true)
+    try {
+      await consultasService.create({
+        paciente: selectedPacienteId,
+        tipo_atendimento: selectedTipoId,
+        data: date,
+        hora_inicio: horaInicio,
+        duracao_minutos: duracaoMinutos,
+        hora_fim: horaFim,
+        status: 'agendada',
+        observacoes: observacoes.trim(),
+      })
+
+      toast({
+        title: comSobreposicao
+          ? 'Consulta agendada (com sobreposição)'
+          : 'Consulta agendada com sucesso!',
+        description: comSobreposicao
+          ? `Agendada para ${date} às ${horaInicio} — mesmo horário de outro atendimento, como confirmado.`
+          : `Agendada para ${date} às ${horaInicio}.`,
+      })
+      navigate('/agenda')
+    } catch (err: any) {
+      setError(err.message || 'Erro ao agendar consulta.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -188,7 +277,7 @@ export const NovoAgendamentoPage: React.FC = () => {
 
     setSubmitting(true)
     try {
-      // 1. Check if day is blocked or weekend blocked
+      // 1. Bloqueio de agenda e fim de semana continuam bloqueando.
       const bloqs = await bloqueiosService.getByDate(date)
       const isWeekendDay = isWeekend(date)
       const weekendDefaultBlocked = config?.bloquear_fins_de_semana ?? true
@@ -199,42 +288,29 @@ export const NovoAgendamentoPage: React.FC = () => {
         throw new Error('Esta data está bloqueada para novos atendimentos na agenda da clínica.')
       }
 
-      // 2. Check overlap with other consultations on same day
+      // 2. Sobreposição de horário é AVISO: mostra quem já está na faixa e
+      // deixa a recepção decidir (encaixe, duas cadeiras). A gravação só
+      // acontece depois da confirmação.
       const dayConsultas = await consultasService.getByDate(date)
-      const overlap = dayConsultas.find(
-        (c) =>
-          c.status !== 'cancelada' &&
-          ((horaInicio >= c.hora_inicio && horaInicio < c.hora_fim) ||
-            (horaFim > c.hora_inicio && horaFim <= c.hora_fim) ||
-            (horaInicio <= c.hora_inicio && horaFim >= c.hora_fim)),
+      const faixas = sobrepostasNaFaixa(
+        dayConsultas.map((c) => ({
+          id: c.id,
+          hora_inicio: c.hora_inicio,
+          hora_fim: c.hora_fim,
+          status: c.status,
+          pacienteNome: c.expand?.paciente?.nome,
+        })),
+        horaInicio,
+        horaFim,
       )
-
-      if (overlap) {
-        throw new Error(
-          `Conflito de horário com o atendimento de ${overlap.expand?.paciente?.nome || 'outro paciente'} (${overlap.hora_inicio} às ${overlap.hora_fim}).`,
-        )
+      if (faixas.length > 0) {
+        setAvisoSobreposicao({ faixas })
+        setSubmitting(false)
+        return
       }
-
-      // 3. Create appointment
-      await consultasService.create({
-        paciente: selectedPacienteId,
-        tipo_atendimento: selectedTipoId,
-        data: date,
-        hora_inicio: horaInicio,
-        duracao_minutos: duracaoMinutos,
-        hora_fim: horaFim,
-        status: 'agendada',
-        observacoes: observacoes.trim(),
-      })
-
-      toast({
-        title: 'Consulta agendada com sucesso!',
-        description: `Agendada para ${date} às ${horaInicio}.`,
-      })
-      navigate('/agenda')
+      await gravarConsulta(false)
     } catch (err: any) {
       setError(err.message || 'Erro ao agendar consulta.')
-    } finally {
       setSubmitting(false)
     }
   }
@@ -293,7 +369,6 @@ export const NovoAgendamentoPage: React.FC = () => {
           <AlertDescription className="text-xs sm:text-sm">{error}</AlertDescription>
         </Alert>
       )}
-
       {/* Aviso fixo quando falta preencher algo. Fica visível o tempo todo, e
           não só no topo: antes o erro aparecia acima do formulário e quem
           estava com o botão à vista não percebia. */}
@@ -578,8 +653,28 @@ export const NovoAgendamentoPage: React.FC = () => {
                 </strong>{' '}
                 ({duracaoMinutos} min)
               </span>
-              <span className="text-slate-400">Sem sobreposição</span>
+              {sobrepostasAgora.length > 0 ? (
+                <span className="text-amber-700 font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  Já tem {textoDaSobreposicao(sobrepostasAgora)}
+                </span>
+              ) : (
+                <span className="text-slate-400">Sem sobreposição</span>
+              )}
             </div>
+
+            {sobrepostasAgora.length > 0 && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+                <p className="text-[11px] sm:text-xs text-amber-900 flex items-start gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="font-semibold">Sobreposição de horário:</strong> já existe
+                    atendimento de <strong>{textoDaSobreposicao(sobrepostasAgora)}</strong>. É só um
+                    aviso: se for encaixe ou outra cadeira, pode confirmar.
+                  </span>
+                </p>
+              </div>
+            )}
 
             <CampoComIA
               label="Observações / Queixa Principal"
@@ -619,6 +714,53 @@ export const NovoAgendamentoPage: React.FC = () => {
           </div>
         </div>
       </form>
+
+      {/* Sobreposição de horário: aviso com decisão. Não bloqueia — a recepção
+          confirma e a consulta é gravada do mesmo jeito. */}
+      <Dialog
+        open={avisoSobreposicao !== null}
+        onOpenChange={(o) => {
+          if (!o) setAvisoSobreposicao(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-amber-600" />
+              Já existe atendimento nesse horário
+            </DialogTitle>
+            <DialogDescription>
+              A consulta pode ser gravada mesmo assim. Confira se é encaixe ou outra cadeira.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {avisoSobreposicao && (
+              <>
+                <p className="font-semibold">
+                  {formatDateBr(date)}, {horaInicio} às {horaFim}
+                </p>
+                <p className="mt-1">
+                  Já marcado: <strong>{textoDaSobreposicao(avisoSobreposicao.faixas)}</strong>
+                </p>
+              </>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setAvisoSobreposicao(null)}>
+              Ajustar horário
+            </Button>
+            <Button
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+              onClick={() => {
+                setAvisoSobreposicao(null)
+                gravarConsulta(true)
+              }}
+            >
+              Gravar assim mesmo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

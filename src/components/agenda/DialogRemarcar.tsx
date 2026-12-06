@@ -3,6 +3,7 @@ import { Consulta, ClinicaConfig } from '@/types'
 import { consultasService } from '@/services/clinica'
 import { generateTimeSlots, addMinutesToTime, formatDateBr, isWeekend } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { FaixaOcupada, sobrepostasNaFaixa, textoDaSobreposicao } from '@/lib/agendaSobreposicao'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -31,8 +32,10 @@ import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react'
  * C3 — Remarcar consulta: escolhe nova data e hora (grade vinda das
  * configurações da clínica) e grava pela MESMA consulta (mesmo id), sem
  * tocar no status — histórico de faltas em Oportunidades fica intacto.
- * Bloqueio de agenda e choque de horário são validados no servidor
- * (hook c3_c4_agenda), que recusa com mensagem amigável.
+ *
+ * Bloqueio de agenda (dia e horário) continua sendo recusado pelo servidor
+ * (hook c3_c4_agenda). SOBREPOSIÇÃO de horário não bloqueia: aparece como
+ * aviso com quem já está na faixa e a recepção decide (osso do dono, 25/11).
  */
 interface PropsDialogRemarcar {
   open: boolean
@@ -53,6 +56,7 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
   const [novaData, setNovaData] = useState<string>('')
   const [novaHora, setNovaHora] = useState<string>('')
   const [salvando, setSalvando] = useState<boolean>(false)
+  const [consultasDoDia, setConsultasDoDia] = useState<FaixaOcupada[]>([])
 
   useEffect(() => {
     if (open && consulta) {
@@ -60,6 +64,35 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
       setNovaHora(consulta.hora_inicio || '')
     }
   }, [open, consulta])
+
+  // Quem já está marcado na data escolhida — alimenta o aviso de sobreposição.
+  useEffect(() => {
+    let cancelado = false
+    if (!open || !novaData) {
+      setConsultasDoDia([])
+      return
+    }
+    consultasService
+      .getByDate(novaData)
+      .then((lista) => {
+        if (cancelado) return
+        setConsultasDoDia(
+          lista.map((c) => ({
+            id: c.id,
+            hora_inicio: c.hora_inicio,
+            hora_fim: c.hora_fim,
+            status: c.status,
+            pacienteNome: c.expand?.paciente?.nome,
+          })),
+        )
+      })
+      .catch(() => {
+        if (!cancelado) setConsultasDoDia([])
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [open, novaData])
 
   const horarios = useMemo(
     () =>
@@ -77,6 +110,11 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
     ? novaData !== (consulta.data || '').slice(0, 10) || novaHora !== consulta.hora_inicio
     : false
 
+  const sobrepostas = useMemo(
+    () => sobrepostasNaFaixa(consultasDoDia, novaHora, horaFim, consulta?.id),
+    [consultasDoDia, novaHora, horaFim, consulta?.id],
+  )
+
   const remarcar = async () => {
     if (!consulta || !novaData || !novaHora) return
     setSalvando(true)
@@ -88,6 +126,12 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
         hora_inicio: novaHora,
         hora_fim: horaFim,
       })
+      if (sobrepostas.length > 0) {
+        toast({
+          title: 'Consulta remarcada (com sobreposição)',
+          description: `Ficou em ${novaHora} às ${horaFim} — mesmo horário de outro atendimento.`,
+        })
+      }
       onSucesso(atualizada)
     } catch (err: any) {
       toast({
@@ -175,6 +219,19 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
               {duracao} min)
             </p>
           )}
+
+          {sobrepostas.length > 0 && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+              <p className="text-[11px] text-amber-900 flex items-start gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="font-semibold">Sobreposição de horário:</strong> já existe
+                  atendimento de <strong>{textoDaSobreposicao(sobrepostas)}</strong>. É só um aviso:
+                  pode remarcar para o mesmo horário se for encaixe ou outra cadeira.
+                </span>
+              </p>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="gap-2">
@@ -182,11 +239,19 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
             Cancelar
           </Button>
           <Button
-            className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
+            className={
+              sobrepostas.length > 0
+                ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                : 'bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white'
+            }
             onClick={remarcar}
             disabled={salvando || !novaData || !novaHora || !mudou}
           >
-            {salvando ? 'Remarcando...' : 'Confirmar remarcação'}
+            {salvando
+              ? 'Remarcando...'
+              : sobrepostas.length > 0
+                ? 'Remarcar assim mesmo'
+                : 'Confirmar remarcação'}
           </Button>
         </DialogFooter>
       </DialogContent>

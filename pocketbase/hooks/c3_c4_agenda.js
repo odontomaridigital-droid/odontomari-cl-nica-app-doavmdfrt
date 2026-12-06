@@ -5,10 +5,11 @@
 //      recusada — bloqueio de dia inteiro ou por faixa de horário. O único
 //      bloqueio que libera é o registro "desbloqueio_fds" (que a clínica usa
 //      para abrir sábado/domingo excepcionalmente).
-//   2. Consulta (criar ou editar) com CHOQUE de horário é recusada: a faixa
-//      [inicio, fim) da consulta não pode sobrepor outra consulta ativa do
-//      mesmo dia. Consultas canceladas não contam; a própria consulta em
-//      edição não conflita consigo mesma.
+//   2. SOBREPOSIÇÃO de horário NÃO BLOQUEIA (decisão do dono, 25/11/2026).
+//      A superposição é detectada e registrada na auditoria como "gravou com
+//      sobreposição", e a consulta é gravada. A clínica usa duas cadeiras e
+//      encaixes de propósito; a trava antiga impedia o uso real. A tela mostra
+//      o aviso ("já existe paciente das 08:00 às 08:30") e a recepção decide.
 //   3. REMARCAÇÃO (update que muda data e/ou horário de uma consulta existente)
 //      gera log de auditoria próprio ("remarcou"), com DE quando PARA quando —
 //      padrão S4. A remarcação acontece por update normal da coleção: o id da
@@ -17,7 +18,7 @@
 //
 // Regra mantida da C1/S5: recepção continua criando/editando/excluindo
 // consultas e bloqueios (as regras de coleção não mudam). A recusa aqui é de
-// CONTEÚDO (bloqueio/choque), não de perfil — e fica rastreada no log.
+// CONTEÚDO (bloqueio), não de perfil — e fica rastreada no log.
 //
 // Detalhes goja/JSVM (iguais aos demais hooks): funções do topo do arquivo não
 // existem dentro do callback serializado — todo helper vive inline dentro da
@@ -80,6 +81,71 @@ const FONTE_VALIDA_AGENDA = `
       console.log('c3_c4_agenda: falha ao gravar log de recusa: ' + err)
     }
   }
+  // Sobreposição não é erro: fica registrada como gravação com aviso. O campo
+  // "acao" da auditoria é uma lista fixa, então usa o mesmo valor da operação
+  // (criou/editou) e a sobreposição vai na descrição, legível na tela de Logs.
+  function gravarLogSobreposicao(e, sobrepostas, acao) {
+    try {
+      const auth = e.auth
+      if (!auth) return
+      const partes = []
+      for (let i = 0; i < sobrepostas.length; i++) {
+        partes.push(
+          sobrepostas[i].nome + ' (' + sobrepostas[i].hora_inicio + ' às ' + sobrepostas[i].hora_fim + ')',
+        )
+      }
+      const rec = e.record
+      const col = $app.findCollectionByNameOrId('logs_auditoria')
+      const log = new Record(col)
+      log.set('usuario_id', String(auth.get('id') || ''))
+      log.set('usuario_nome', String(auth.get('name') || (auth.email ? auth.email() : '') || 'Usuário'))
+      log.set('papel', rotuloPapel(auth))
+      log.set('acao', acao)
+      log.set('entidade', 'consulta')
+      log.set('registro_id', rec && rec.id ? rec.id : '')
+      log.set(
+        'descricao',
+        'Gravou com sobreposição de horário — ' + nomePaciente(rec.getString('paciente')) +
+          ' das ' + String(rec.getString('hora_inicio') || '') + ' às ' + String(rec.getString('hora_fim') || '') +
+          ' também tem: ' + partes.join('; ') + '.',
+      )
+      $app.save(log)
+    } catch (err) {
+      console.log('c3_c4_agenda: falha ao gravar log de sobreposição: ' + err)
+    }
+  }
+  // Consultas do dia que se sobrepõem à faixa [inicio, fim). Devolve a lista
+  // (nome + faixa) para o log; não interrompe nada.
+  function sobrepostasNoDia(deId, data, inicio, fim) {
+    const achadas = []
+    const consultasDia = $app.findRecordsByFilter(
+      'consultas',
+      'data >= {:ini} && data <= {:fim} && status != "cancelada"',
+      '',
+      500,
+      0,
+      { ini: data + ' 00:00:00.000Z', fim: data + ' 23:59:59.999Z' },
+    )
+    for (let i = 0; i < consultasDia.length; i++) {
+      const c = consultasDia[i]
+      if (deId && c.id === deId) continue // a própria consulta não conflita consigo
+      const cIni = minutosDe(c.getString('hora_inicio'))
+      let cFim = minutosDe(c.getString('hora_fim'))
+      if (cFim === null && cIni !== null) {
+        const d = c.getInt('duracao_minutos')
+        cFim = cIni + (d > 0 ? d : 30)
+      }
+      if (cIni === null || cFim === null) continue
+      if (faixasConflitam(inicio, fim, cIni, cFim)) {
+        achadas.push({
+          nome: nomePaciente(c.getString('paciente')),
+          hora_inicio: String(c.getString('hora_inicio') || ''),
+          hora_fim: String(c.getString('hora_fim') || ''),
+        })
+      }
+    }
+    return achadas
+  }
   return function (e) {
     const rec = e.record
     // Consulta cancelada não ocupa horário: passa sem validar.
@@ -98,7 +164,7 @@ const FONTE_VALIDA_AGENDA = `
       throw new BadRequestError('Horário inválido: o fim precisa ser depois do início.')
     }
 
-    // ---- C4: bloqueios ----
+    // ---- C4: bloqueios (continuam bloqueando) ----
     const bloqueios = $app.findRecordsByFilter(
       'bloqueios_agenda',
       'data >= {:ini} && data <= {:fim}',
@@ -153,30 +219,28 @@ const FONTE_VALIDA_AGENDA = `
       }
     }
 
-    // ---- C4: choque de horário ----
-    const consultasDia = $app.findRecordsByFilter(
-      'consultas',
-      'data >= {:ini} && data <= {:fim} && status != "cancelada"',
-      '',
-      500,
-      0,
-      { ini: data + ' 00:00:00.000Z', fim: data + ' 23:59:59.999Z' },
-    )
-    for (let i = 0; i < consultasDia.length; i++) {
-      const c = consultasDia[i]
-      if (c.id === rec.id) continue // a própria consulta não conflita consigo
-      const cIni = minutosDe(c.getString('hora_inicio'))
-      let cFim = minutosDe(c.getString('hora_fim'))
-      if (cFim === null && cIni !== null) {
-        const d = c.getInt('duracao_minutos')
-        cFim = cIni + (d > 0 ? d : 30)
+    // ---- C4: sobreposição de horário = AVISO, não bloqueio ----
+    // Grava do mesmo jeito e registra a sobreposição na auditoria. Na edição só
+    // vale a pena checar quando o horário mudou: mudar só o status da consulta
+    // não gera "sobreposição" nova a cada clique.
+    let mudouHorario = true
+    if (e.record.original && typeof e.record.original === 'function') {
+      try {
+        const original = e.record.original()
+        if (original) {
+          mudouHorario =
+            soData(String(original.get('data') || '')) !== data ||
+            minutosDe(String(original.get('hora_inicio') || '')) !== inicio ||
+            minutosDe(String(original.get('hora_fim') || '')) !== fim
+        }
+      } catch (err) {
+        mudouHorario = true
       }
-      if (cIni !== null && cFim !== null && faixasConflitam(inicio, fim, cIni, cFim)) {
-        const nome = nomePaciente(c.getString('paciente'))
-        gravarLogRecusa(e, 'choque de horário com consulta de ' + nome)
-        throw new BadRequestError(
-          'Conflito de horário com o atendimento de ' + nome + ' (' + c.getString('hora_inicio') + ' às ' + c.getString('hora_fim') + ').',
-        )
+    }
+    if (mudouHorario) {
+      const sobrepostas = sobrepostasNoDia(rec.id, data, inicio, fim)
+      if (sobrepostas.length > 0) {
+        gravarLogSobreposicao(e, sobrepostas, e.record.original ? 'editou' : 'criou')
       }
     }
     return e.next()
