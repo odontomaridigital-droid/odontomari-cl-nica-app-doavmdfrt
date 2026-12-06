@@ -508,7 +508,6 @@ export const AgendaPage: React.FC = () => {
               size="sm"
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white h-9 text-xs"
               onClick={() => handleNovoAgendamento(dataNovoAgendamento)}
-              disabled={getDiaStatus(dataNovoAgendamento).bloqueado}
             >
               <Plus className="w-4 h-4 mr-1" />
               Novo Agendamento
@@ -642,7 +641,7 @@ export const AgendaPage: React.FC = () => {
             <DialogDescription>
               {alvoStatus?.bloqueado
                 ? `Deseja liberar o dia ${formatDateBr(blockTarget || '')} para novos agendamentos de consultas?`
-                : `Ao bloquear o dia ${formatDateBr(blockTarget || '')}, novos agendamentos serão restritos.`}
+                : `Ao bloquear o dia ${formatDateBr(blockTarget || '')}, os novos agendamentos desse dia vão aparecer com aviso.`}
             </DialogDescription>
           </DialogHeader>
 

@@ -238,7 +238,6 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
 
   // faixas clicáveis de horário livre (uma por intervalo da clínica)
   const slotsLivres = useMemo(() => {
-    if (dia.bloqueado) return []
     const out: string[] = []
     for (let m = inicioMin; m + intervaloMinutos <= fimMin; m += intervaloMinutos) {
       out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
@@ -269,116 +268,104 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
       ))}
 
       {dia.bloqueado ? (
+        // Dia bloqueado NÃO impede agendar (regra do dono, 06/12/2026): só
+        // aparece como aviso visual — a faixa no topo não intercepta clique.
         <button
           type="button"
           className={cn(
-            'absolute inset-0 flex flex-col items-center justify-center gap-1 p-1 text-center group transition-colors',
-            somenteLeitura ? 'cursor-default' : 'hover:bg-emerald-50/60',
+            'absolute left-0 right-0 top-0 z-10 flex items-center justify-center gap-1 bg-slate-200/90 py-0.5',
+            somenteLeitura ? 'cursor-default' : 'hover:bg-slate-300',
           )}
           onClick={() => !somenteLeitura && onToggleBloqueio(dia.data)}
           disabled={somenteLeitura}
-          title={
-            somenteLeitura
-              ? 'Dia fechado'
-              : dia.desbloqueadoFds
-                ? 'Bloquear novamente'
-                : 'Desbloquear dia'
-          }
+          title={somenteLeitura ? 'Dia bloqueado' : 'Dia bloqueado — clique para desbloquear'}
         >
-          {dia.desbloqueadoFds ? (
-            <Lock className="w-3.5 h-3.5 text-amber-500" />
-          ) : (
-            <LockOpen className="w-3.5 h-3.5 text-emerald-600" />
-          )}
-          <span className="text-[9px] font-semibold text-slate-500 leading-tight">Fechado</span>
-          <span className="text-[9px] text-emerald-700 leading-tight opacity-0 group-hover:opacity-100 transition-opacity">
-            {dia.desbloqueadoFds ? 'bloquear' : 'abrir'}
-          </span>
+          <Lock className="w-3 h-3 text-slate-600" />
+          <span className="text-[9px] font-semibold text-slate-600 leading-tight">Bloqueado</span>
         </button>
-      ) : (
-        <>
-          {/* zonas de horário livre — só existem para quem pode agendar */}
-          {!somenteLeitura &&
-            slotsLivres.map((slot) => (
-              <button
-                key={slot}
-                type="button"
-                className={cn(
-                  'absolute left-0 right-0 border-t border-dashed border-transparent hover:border-marca-vermelho/50 hover:bg-marca-vermelho-claro/60 group transition-colors',
-                  slotOcupado(slot) && 'pointer-events-none',
-                )}
-                style={{ top: yOf(slot), height: (intervaloMinutos / 60) * HOUR_PX }}
-                onClick={() => onNovoAgendamento(dia.data, slot)}
-                title={`Novo agendamento ${dia.data.slice(8, 10)}/${dia.data.slice(5, 7)} às ${slot}`}
-              >
-                <Plus className="w-3 h-3 text-marca-vermelho opacity-0 group-hover:opacity-100 absolute right-1 top-1 pointer-events-none" />
-              </button>
-            ))}
+      ) : null}
 
-          {/* consultas */}
-          {eventos.map(({ consulta: c, top, height, leftPct, widthPct }) => {
-            const nome = c.expand?.paciente?.nome || 'Paciente não identificado'
-            const procedimento = c.expand?.tipo_atendimento?.nome || ''
-            // conteúdo conforme a altura do bloco: nada de texto cortado
-            const mostraProcedimento = height >= 50
-            const mostraStatusTexto = height >= 68
-            return (
-              <button
-                key={c.id}
-                type="button"
-                className={cn(
-                  'group absolute rounded border-l-[3px] border shadow-sm px-1 py-0.5 text-left overflow-hidden hover:shadow-md hover:z-20 transition-shadow z-10',
-                  blockStyle(c.status),
-                )}
-                style={{
-                  top,
-                  height,
-                  left: `calc(${leftPct}% + 1px)`,
-                  width: `calc(${widthPct}% - 2px)`,
-                }}
-                onClick={() => onOpenConsulta(c)}
-                aria-label={`Consulta de ${nome} às ${c.hora_inicio}: ${procedimento || 'Procedimento odontológico'}`}
-                tabIndex={0}
-              >
-                <ConsultaTooltip consulta={c} />
-                <span className="flex items-center gap-1 leading-none">
-                  <span className="font-mono text-[10px] font-bold tabular-nums">
-                    {c.hora_inicio.slice(0, 5)}
-                  </span>
-                  <span
-                    className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotStyle(c.status))}
-                    title={
-                      c.status === 'confirmada'
-                        ? 'Confirmada'
-                        : c.status === 'agendada'
-                          ? 'Aguardando confirmação'
-                          : c.status
-                    }
-                  />
+      <>
+        {!somenteLeitura &&
+          slotsLivres.map((slot) => (
+            <button
+              key={slot}
+              type="button"
+              className={cn(
+                'absolute left-0 right-0 border-t border-dashed border-transparent hover:border-marca-vermelho/50 hover:bg-marca-vermelho-claro/60 group transition-colors',
+                slotOcupado(slot) && 'pointer-events-none',
+              )}
+              style={{ top: yOf(slot), height: (intervaloMinutos / 60) * HOUR_PX }}
+              onClick={() => onNovoAgendamento(dia.data, slot)}
+              title={`Novo agendamento ${dia.data.slice(8, 10)}/${dia.data.slice(5, 7)} às ${slot}`}
+            >
+              <Plus className="w-3 h-3 text-marca-vermelho opacity-0 group-hover:opacity-100 absolute right-1 top-1 pointer-events-none" />
+            </button>
+          ))}
+
+        {/* consultas */}
+        {eventos.map(({ consulta: c, top, height, leftPct, widthPct }) => {
+          const nome = c.expand?.paciente?.nome || 'Paciente não identificado'
+          const procedimento = c.expand?.tipo_atendimento?.nome || ''
+          // conteúdo conforme a altura do bloco: nada de texto cortado
+          const mostraProcedimento = height >= 50
+          const mostraStatusTexto = height >= 68
+          return (
+            <button
+              key={c.id}
+              type="button"
+              className={cn(
+                'group absolute rounded border-l-[3px] border shadow-sm px-1 py-0.5 text-left overflow-hidden hover:shadow-md hover:z-20 transition-shadow z-10',
+                blockStyle(c.status),
+              )}
+              style={{
+                top,
+                height,
+                left: `calc(${leftPct}% + 1px)`,
+                width: `calc(${widthPct}% - 2px)`,
+              }}
+              onClick={() => onOpenConsulta(c)}
+              aria-label={`Consulta de ${nome} às ${c.hora_inicio}: ${procedimento || 'Procedimento odontológico'}`}
+              tabIndex={0}
+            >
+              <ConsultaTooltip consulta={c} />
+              <span className="flex items-center gap-1 leading-none">
+                <span className="font-mono text-[10px] font-bold tabular-nums">
+                  {c.hora_inicio.slice(0, 5)}
                 </span>
                 <span
-                  className={cn(
-                    'block font-semibold leading-tight truncate',
-                    estreita ? 'text-[10px]' : 'text-[11px]',
-                  )}
-                >
-                  {nome}
+                  className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotStyle(c.status))}
+                  title={
+                    c.status === 'confirmada'
+                      ? 'Confirmada'
+                      : c.status === 'agendada'
+                        ? 'Aguardando confirmação'
+                        : c.status
+                  }
+                />
+              </span>
+              <span
+                className={cn(
+                  'block font-semibold leading-tight truncate',
+                  estreita ? 'text-[10px]' : 'text-[11px]',
+                )}
+              >
+                {nome}
+              </span>
+              {mostraProcedimento && procedimento && (
+                <span className="block text-[9px] leading-tight truncate opacity-75">
+                  {procedimento}
                 </span>
-                {mostraProcedimento && procedimento && (
-                  <span className="block text-[9px] leading-tight truncate opacity-75">
-                    {procedimento}
-                  </span>
-                )}
-                {mostraStatusTexto && c.status === 'agendada' && (
-                  <span className="block text-[9px] leading-tight font-medium text-amber-700">
-                    aguardando confirmação
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </>
-      )}
+              )}
+              {mostraStatusTexto && c.status === 'agendada' && (
+                <span className="block text-[9px] leading-tight font-medium text-amber-700">
+                  aguardando confirmação
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </>
     </div>
   )
 }
@@ -458,11 +445,15 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
                         somenteLeitura ? 'hidden' : 'opacity-0 group-hover/dia:opacity-100',
                       )}
                     >
-                      {!d.bloqueado && (
+                      {(!d.bloqueado || !somenteLeitura) && (
                         <button
                           type="button"
                           onClick={() => onNovoAgendamento(d.data)}
-                          title="Novo agendamento neste dia"
+                          title={
+                            d.bloqueado
+                              ? 'Novo agendamento neste dia (dia bloqueado: vai pedir aviso)'
+                              : 'Novo agendamento neste dia'
+                          }
                           className={cn(
                             'w-4 h-4 rounded flex items-center justify-center',
                             d.isHoje
@@ -513,7 +504,7 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
                   </div>
 
                   {/* resumo do dia: quantas consultas, para bater o olho */}
-                  {!d.bloqueado && ativas > 0 && (
+                  {ativas > 0 && (
                     <span
                       className={cn(
                         'text-[9px] leading-none',

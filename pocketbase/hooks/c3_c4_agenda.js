@@ -1,57 +1,71 @@
 // C3 + C4 (Fase 3 do Plano de Correções Revisado) — Agenda.
 //
-// REGRA FINAL DO DONO (06/12/2026): "Qualquer bloqueio de agenda, virar aviso."
-// Nada de agenda impede gravar. O sistema detecta, informa e GRAVA:
-//   1. Conflito de horário (sobreposição de intervalo).
-//   2. Data bloqueada, dia inteiro ou por faixa.
-//   3. Fim de semana (config "bloquear_fins_de_semana").
-// Cada gravação que caiu em um desses casos fica registrada no log de
-// auditoria com o motivo: "gravou com sobreposição", "gravou em data
-// bloqueada", "gravou em fim de semana".
+// REGRA ATUAL (decisão do dono, 06/12): o app AVISA, a recepção DECIDE.
 //
-// O que continua RECUSANDO é erro de dado, não bloqueio de agenda:
-//   - horário inválido (fim antes ou igual ao início, hora fora de 00:00-23:59)
-//   - consulta sem data
+// O que este hook faz NO SERVIDOR (não só na tela):
+//   1. AVISO — consulta (criar ou editar) que caia sobre um BLOQUEIO de agenda
+//      (dia inteiro bloqueado ou faixa de horário bloqueada) é GRAVADA
+//      normalmente; o servidor registra na auditoria que ela foi gravada em
+//      data bloqueada, com o motivo. O único registro de bloqueio que não gera
+//      aviso é o "desbloqueio_fds" (que a clínica usa para abrir sábado e
+//      domingo excepcionalmente).
+//   2. AVISO — consulta com CHOQUE de horário também é GRAVADA; a auditoria
+//      registra a sobreposição, dizendo com qual atendimento conflitou.
+//      Consultas canceladas não contam; a própria consulta em edição não
+//      conflita consigo mesma.
+//   3. BLOQUEIO (sem mudança, por enquanto) — FIM DE SEMANA sem desbloqueio
+//      continua RECUSADO conforme a configuração `bloquear_fins_de_semana`.
+//      Exceção: consulta com data ANTERIOR a hoje (registro de histórico, como
+//      a importação de atendimentos antigos) é gravada — não é agendamento novo.
+//   4. Data/hora inválidas continuam recusadas (integridade do dado, não rotina).
+//   5. REMARCAÇÃO (update que muda data e/ou horário) gera log próprio
+//      ("remarcou"), com DE quando PARA quando.
 //
-// O registro "desbloqueio_fds" da coleção de bloqueios não tem mais efeito:
-// o fim de semana deixou de impedir, então ele não libera nem bloqueia nada.
-//
-// REMARCAÇÃO (update que muda data e/ou horário de uma consulta existente)
-// continua gerando log próprio ("remarcou"), com DE quando PARA quando —
-// padrão S4. A remarcação acontece por update normal da coleção: o id da
-// consulta e o histórico de faltas/desmarcações ficam intactos.
+// O aviso só vira log quando a DATA ou o HORÁRIO mudam de fato: alterar status
+// ou observação de uma consulta antiga não polui a auditoria.
 //
 // Detalhes goja/JSVM (iguais aos demais hooks): funções do topo do arquivo não
-// existem dentro do callback serializado — todo helper vive inline dentro da
-// fonte IIFE. Logs são best-effort: falha neles nunca impede a resposta.
-//
-// Sem regex dentro das IIFEs de propósito: o arquivo é um template string e
-// cada barra invertida precisaria de escape duplo. O parsing aqui é por split.
+// existem dentro do callback serializado — por isso a fonte da validação é
+// montada aqui, no carregamento, injetando a ação de log e o modo
+// (criação/edição). Logs são best-effort: falha neles nunca impede a gravação.
 
 // ------------------------------------------------- validação de agenda (C4)
-const FONTE_VALIDA_AGENDA = `
+function fonteValidacaoAgenda(acaoLog, modoEdicao) {
+  return `
 (function () {
-  // "08:30" -> 510. Aceita "8:30" e ignora segundos. null quando não é hora.
+  var ACAO_LOG = '${acaoLog}'
+  var E_EDICAO = ${modoEdicao ? 'true' : 'false'}
+
   function minutosDe(hhmm) {
     if (!hhmm || typeof hhmm !== 'string') return null
-    const partes = hhmm.trim().split(':')
-    if (partes.length < 2) return null
-    const h = parseInt(partes[0], 10)
-    const mi = parseInt(partes[1], 10)
-    if (isNaN(h) || isNaN(mi)) return null
-    if (h > 23 || mi > 59 || h < 0 || mi < 0) return null
+    const m = /^(\\d{1,2}):(\\d{2})/.exec(hhmm.trim())
+    if (!m) return null
+    const h = parseInt(m[1], 10)
+    const mi = parseInt(m[2], 10)
+    if (h > 23 || mi > 59) return null
     return h * 60 + mi
   }
-  // Data ISO ("2026-11-17 00:00:00.000Z") -> "2026-11-17".
   function soData(iso) {
     if (!iso || typeof iso !== 'string') return ''
-    const t = iso.trim()
-    if (t.length < 10) return ''
-    return t.slice(0, 10)
+    const m = /^(\\d{4}-\\d{2}-\\d{2})/.exec(iso.trim())
+    return m ? m[1] : ''
+  }
+  function dataCurta(data) {
+    const p = String(data || '').split('-')
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(data || '')
   }
   function diaSemana(data) {
     const d = new Date(data + 'T12:00:00Z')
     return isNaN(d.getTime()) ? -1 : d.getUTCDay()
+  }
+  // Hoje em UTC, no formato AAAA-MM-DD (mesmo critério que a data grava).
+  function hojeUtc() {
+    const agora = new Date()
+    return (
+      agora.getUTCFullYear() + '-' +
+      ('0' + (agora.getUTCMonth() + 1)).slice(-2) + '-' +
+      ('0' + agora.getUTCDate()).slice(-2)
+    )
   }
   // Faixas [inicio, fim) se sobrepõem quando cada uma começa antes do fim da
   // outra — cobre início dentro, fim dentro e contenção completa.
@@ -71,40 +85,10 @@ const FONTE_VALIDA_AGENDA = `
     const papel = String((auth && auth.get('role')) || '')
     return papel === 'admin' ? 'admin' : papel === 'recepcao' ? 'recepcao' : 'leitura'
   }
-  function dataCurta(data) {
-    const partes = String(data || '').split('-')
-    return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : String(data || '')
-  }
-  // Erro de DADO: recusa de verdade (não é bloqueio de agenda).
-  function gravarLogRecusa(e, motivo) {
+  function gravarLog(e, acao, descricao, registroId) {
     try {
       const auth = e.auth
       if (!auth) return
-      const col = $app.findCollectionByNameOrId('logs_auditoria')
-      const log = new Record(col)
-      log.set('usuario_id', String(auth.get('id') || ''))
-      log.set('usuario_nome', String(auth.get('name') || (auth.email ? auth.email() : '') || 'Usuário'))
-      log.set('papel', rotuloPapel(auth))
-      log.set('acao', 'recusou')
-      log.set('entidade', 'consulta')
-      log.set('registro_id', e.record && e.record.id ? e.record.id : '')
-      log.set('descricao', 'Tentou salvar consulta em horário inválido — ' + motivo)
-      $app.save(log)
-    } catch (err) {
-      console.log('c3_c4_agenda: falha ao gravar log de recusa: ' + err)
-    }
-  }
-  /**
-   * Aviso de agenda: a consulta FOI gravada, mas caiu numa condição que a
-   * recepção precisava saber. Vai uma linha por gravação, com todos os motivos
-   * juntos e o detalhe legível na tela de Logs:
-   *   "Gravou com aviso (gravou em data bloqueada; gravou com sobreposição) — ..."
-   */
-  function gravarLogAviso(e, motivos, detalhes, acao) {
-    try {
-      const auth = e.auth
-      if (!auth) return
-      const rec = e.record
       const col = $app.findCollectionByNameOrId('logs_auditoria')
       const log = new Record(col)
       log.set('usuario_id', String(auth.get('id') || ''))
@@ -112,24 +96,110 @@ const FONTE_VALIDA_AGENDA = `
       log.set('papel', rotuloPapel(auth))
       log.set('acao', acao)
       log.set('entidade', 'consulta')
-      log.set('registro_id', rec && rec.id ? rec.id : '')
-      log.set(
-        'descricao',
-        'Gravou com aviso (' + motivos.join('; ') + ') — ' +
-          nomePaciente(rec.getString('paciente')) +
-          ' em ' + dataCurta(soData(String(rec.get('data') || ''))) +
-          ' das ' + String(rec.getString('hora_inicio') || '') +
-          ' às ' + String(rec.getString('hora_fim') || '') + ': ' + detalhes.join(' '),
-      )
+      log.set('registro_id', registroId || (e.record && e.record.id ? e.record.id : ''))
+      log.set('descricao', String(descricao || '').slice(0, 400))
       $app.save(log)
     } catch (err) {
-      console.log('c3_c4_agenda: falha ao gravar log de aviso: ' + err)
+      console.log('c3_c4_agenda: falha ao gravar log: ' + err)
     }
   }
-  // Consultas do dia que se sobrepõem à faixa [inicio, fim). Devolve a lista
-  // (nome + faixa) para o aviso; não interrompe nada.
-  function sobrepostasNoDia(deId, data, inicio, fim) {
-    const achadas = []
+  return function (e) {
+    const rec = e.record
+    // Consulta cancelada não ocupa horário nem incomoda ninguém.
+    if (String(rec.get('status') || '') === 'cancelada') return e.next()
+
+    const data = soData(String(rec.get('data') || ''))
+    const inicio = minutosDe(String(rec.get('hora_inicio') || ''))
+    const fim = minutosDe(String(rec.get('hora_fim') || ''))
+
+    if (!data) {
+      gravarLog(e, 'recusou', 'Tentou salvar consulta sem data de atendimento.')
+      throw new BadRequestError('Escolha a data da consulta.')
+    }
+    if (inicio === null || fim === null || fim <= inicio) {
+      gravarLog(e, 'recusou', 'Tentou salvar consulta com horário inválido (o fim precisa ser depois do início).')
+      throw new BadRequestError('Horário inválido: o fim precisa ser depois do início.')
+    }
+
+    // Em edição, só há aviso a registrar quando a data ou o horário mudaram.
+    let mudouHorario = true
+    if (E_EDICAO) {
+      try {
+        const original = rec.original()
+        mudouHorario =
+          soData(String(original.get('data') || '')) !== data ||
+          String(original.get('hora_inicio') || '') !== String(rec.get('hora_inicio') || '') ||
+          String(original.get('hora_fim') || '') !== String(rec.get('hora_fim') || '')
+      } catch (err) {
+        mudouHorario = true
+      }
+    }
+
+    const avisos = []
+
+    // ---- C4: bloqueios — AVISO, não recusa ----
+    const bloqueios = $app.findRecordsByFilter(
+      'bloqueios_agenda',
+      'data >= {:ini} && data <= {:fim}',
+      '',
+      200,
+      0,
+      { ini: data + ' 00:00:00.000Z', fim: data + ' 23:59:59.999Z' },
+    )
+    let temDesbloqueio = false
+    for (let i = 0; i < bloqueios.length; i++) {
+      const b = bloqueios[i]
+      if (String(b.getString('tipo') || 'bloqueio') === 'desbloqueio_fds') {
+        temDesbloqueio = true
+        continue
+      }
+      const motivo = String(b.getString('motivo') || '').trim()
+      if (b.getBool('dia_inteiro')) {
+        avisos.push('dia bloqueado na agenda' + (motivo ? ' (' + motivo + ')' : ''))
+        continue
+      }
+      const bIni = minutosDe(b.getString('hora_inicio'))
+      const bFim = minutosDe(b.getString('hora_fim'))
+      if (bIni !== null && bFim !== null && faixasConflitam(inicio, fim, bIni, bFim)) {
+        avisos.push(
+          'horário dentro de bloqueio da agenda (' +
+            b.getString('hora_inicio') + ' às ' + b.getString('hora_fim') + ')' +
+            (motivo ? ' — ' + motivo : ''),
+        )
+      }
+    }
+
+    // Fim de semana: a clínica bloqueia por padrão, salvo desbloqueio explícito.
+    // ESTE é o único bloqueio que continua impedindo — e só para data de hoje
+    // em diante: registro de atendimento antigo (importação) é histórico, não
+    // é agendamento novo.
+    const ds = diaSemana(data)
+    if ((ds === 0 || ds === 6) && !temDesbloqueio && data >= hojeUtc()) {
+      let bloquearFds = true
+      try {
+        const cfg = $app.findFirstRecordByFilter(
+          'configuracoes',
+          "chave = 'bloquear_fins_de_semana'",
+        )
+        const bruto = String(cfg.getString('valor') || '').trim().replace(/^"|"$/g, '')
+        bloquearFds = bruto !== 'false'
+      } catch (err) {
+        bloquearFds = true // sem registro da chave: padrão da clínica é bloquear
+      }
+      if (bloquearFds) {
+        gravarLog(
+          e,
+          'recusou',
+          'Tentou salvar consulta em fim de semana bloqueado — ' +
+            dataCurta(data) + ' ' + String(rec.get('hora_inicio') || ''),
+        )
+        throw new BadRequestError(
+          'Fim de semana bloqueado para atendimentos (é possível desbloquear uma data específica na agenda).',
+        )
+      }
+    }
+
+    // ---- C4: choque de horário — AVISO, não recusa ----
     const consultasDia = $app.findRecordsByFilter(
       'consultas',
       'data >= {:ini} && data <= {:fim} && status != "cancelada"',
@@ -140,157 +210,50 @@ const FONTE_VALIDA_AGENDA = `
     )
     for (let i = 0; i < consultasDia.length; i++) {
       const c = consultasDia[i]
-      if (deId && c.id === deId) continue // a própria consulta não conflita consigo
+      if (c.id === rec.id) continue // a própria consulta não conflita consigo
       const cIni = minutosDe(c.getString('hora_inicio'))
       let cFim = minutosDe(c.getString('hora_fim'))
       if (cFim === null && cIni !== null) {
         const d = c.getInt('duracao_minutos')
         cFim = cIni + (d > 0 ? d : 30)
       }
-      if (cIni === null || cFim === null) continue
-      if (faixasConflitam(inicio, fim, cIni, cFim)) {
-        achadas.push({
-          nome: nomePaciente(c.getString('paciente')),
-          hora_inicio: String(c.getString('hora_inicio') || ''),
-          hora_fim: String(c.getString('hora_fim') || ''),
-        })
-      }
-    }
-    return achadas
-  }
-  return function (e) {
-    const rec = e.record
-    // Consulta cancelada não ocupa horário: passa sem validar nem avisar.
-    if (String(rec.get('status') || '') === 'cancelada') return e.next()
-
-    const data = soData(String(rec.get('data') || ''))
-    const inicio = minutosDe(String(rec.get('hora_inicio') || ''))
-    const fim = minutosDe(String(rec.get('hora_fim') || ''))
-
-    // ---- ERRO DE DADO (continua recusando) ----
-    if (!data) {
-      gravarLogRecusa(e, 'sem data')
-      throw new BadRequestError('Escolha a data da consulta.')
-    }
-    if (inicio === null || fim === null || fim <= inicio) {
-      gravarLogRecusa(e, 'horário inválido')
-      throw new BadRequestError('Horário inválido: o fim precisa ser depois do início.')
-    }
-
-    // Edição que não mexe em data/horário (mudar só o status, por exemplo) não
-    // gera aviso novo: senão cada clique marcaria o dia bloqueado de novo.
-    let ehNovo = true
-    try {
-      ehNovo = !(rec.original && typeof rec.original === 'function' && rec.original())
-    } catch (err) {
-      ehNovo = true
-    }
-    if (!ehNovo) {
-      let mudou = true
-      try {
-        const original = rec.original()
-        mudou =
-          soData(String(original.get('data') || '')) !== data ||
-          minutosDe(String(original.get('hora_inicio') || '')) !== inicio ||
-          minutosDe(String(original.get('hora_fim') || '')) !== fim
-      } catch (err) {
-        mudou = true
-      }
-      if (!mudou) return e.next()
-    }
-
-    const motivos = []
-    const detalhes = []
-
-    // ---- 1. Data bloqueada (dia inteiro ou faixa) = AVISO ----
-    const bloqueios = $app.findRecordsByFilter(
-      'bloqueios_agenda',
-      'data >= {:ini} && data <= {:fim}',
-      '',
-      200,
-      0,
-      { ini: data + ' 00:00:00.000Z', fim: data + ' 23:59:59.999Z' },
-    )
-    for (let i = 0; i < bloqueios.length; i++) {
-      const b = bloqueios[i]
-      // desbloqueio_fds é registro antigo do tempo em que o fim de semana
-      // travava; hoje não libera nem bloqueia nada.
-      if (String(b.getString('tipo') || 'bloqueio') === 'desbloqueio_fds') continue
-      const motivoBloqueio = String(b.getString('motivo') || '')
-      if (b.getBool('dia_inteiro')) {
-        if (motivos.indexOf('gravou em data bloqueada') === -1) motivos.push('gravou em data bloqueada')
-        detalhes.push(
-          'Dia ' + dataCurta(data) + ' está bloqueado' +
-            (motivoBloqueio ? ' (' + motivoBloqueio + ')' : '') + '.',
-        )
-        break
-      }
-      const bIni = minutosDe(b.getString('hora_inicio'))
-      const bFim = minutosDe(b.getString('hora_fim'))
-      if (bIni !== null && bFim !== null && faixasConflitam(inicio, fim, bIni, bFim)) {
-        if (motivos.indexOf('gravou em data bloqueada') === -1) motivos.push('gravou em data bloqueada')
-        detalhes.push(
-          'Horário dentro do bloqueio das ' + b.getString('hora_inicio') + ' às ' + b.getString('hora_fim') +
-            (motivoBloqueio ? ' (' + motivoBloqueio + ')' : '') + '.',
+      if (cIni !== null && cFim !== null && faixasConflitam(inicio, fim, cIni, cFim)) {
+        avisos.push(
+          'sobreposição com o atendimento de ' + nomePaciente(c.getString('paciente')) +
+            ' (' + c.getString('hora_inicio') + ' às ' + c.getString('hora_fim') + ')',
         )
       }
     }
 
-    // ---- 2. Fim de semana = AVISO (config continua existindo, não impede) ----
-    const ds = diaSemana(data)
-    if (ds === 0 || ds === 6) {
-      let avisarFds = true
-      try {
-        const cfg = $app.findFirstRecordByFilter(
-          'configuracoes',
-          "chave = 'bloquear_fins_de_semana'",
-        )
-        const bruto = String(cfg.getString('valor') || '').trim()
-        const limpo = bruto.charAt(0) === '"' ? bruto.slice(1, -1) : bruto
-        avisarFds = limpo !== 'false'
-      } catch (err) {
-        avisarFds = true // sem registro da chave: padrão da clínica é avisar
-      }
-      if (avisarFds) {
-        motivos.push('gravou em fim de semana')
-        detalhes.push(
-          'É ' + (ds === 0 ? 'domingo' : 'sábado') + ' e a clínica atende em fim de semana só por exceção.',
-        )
-      }
-    }
+    // Grava a consulta e, se havia aviso, registra que a recepção decidiu
+    // gravar mesmo assim (a decisão é dela, o registro é da clínica).
+    e.next()
 
-    // ---- 3. Sobreposição de horário = AVISO ----
-    const sobrepostas = sobrepostasNoDia(rec.id, data, inicio, fim)
-    if (sobrepostas.length > 0) {
-      const partes = []
-      for (let i = 0; i < sobrepostas.length; i++) {
-        partes.push(
-          sobrepostas[i].nome + ' (' + sobrepostas[i].hora_inicio + ' às ' + sobrepostas[i].hora_fim + ')',
-        )
-      }
-      motivos.push('gravou com sobreposição')
-      detalhes.push('Também tem no horário: ' + partes.join('; ') + '.')
+    if (avisos.length > 0 && mudouHorario) {
+      gravarLog(
+        e,
+        ACAO_LOG,
+        'Gravou consulta com aviso — ' + avisos.join('; ') +
+          ' — ' + dataCurta(data) + ' ' + String(rec.get('hora_inicio') || '') +
+          ' (' + nomePaciente(rec.getString('paciente')) + ')',
+        rec.id,
+      )
     }
-
-    if (motivos.length > 0) {
-      gravarLogAviso(e, motivos, detalhes, ehNovo ? 'criou' : 'editou')
-    }
-    return e.next()
   }
 })()
 `
+}
 
-onRecordCreateRequest(FONTE_VALIDA_AGENDA, 'consultas')
-onRecordUpdateRequest(FONTE_VALIDA_AGENDA, 'consultas')
+onRecordCreateRequest(fonteValidacaoAgenda('criou', false), 'consultas')
+onRecordUpdateRequest(fonteValidacaoAgenda('editou', true), 'consultas')
 
 // --------------------------------------------- log de remarcação (C3, S4)
 const FONTE_REMARCOU = `
 (function () {
   function soData(iso) {
     if (!iso || typeof iso !== 'string') return ''
-    const t = iso.trim()
-    if (t.length < 10) return ''
-    return t.slice(0, 10)
+    const m = /^(\\d{4}-\\d{2}-\\d{2})/.exec(iso.trim())
+    return m ? m[1] : ''
   }
   function rotuloPapel(auth) {
     const papel = String((auth && auth.get('role')) || '')

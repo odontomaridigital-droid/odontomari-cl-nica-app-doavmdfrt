@@ -75,6 +75,17 @@ const ResetPasswordPage = lazy(() =>
 // document.title hoje, mas este guarda aplica o título a cada troca de rota caso algo passe a fazê-lo.
 const TITULO_BASE = 'Odontomari — Clínica Odontológica em Americana/SP'
 
+// Fallback do Suspense: enquanto um chunk de tela chega, mostra um "carregando"
+// centrado — leve, sem depender de nenhum componente de tela.
+const CarregandoTela = () => (
+  <div className="min-h-dvh flex items-center justify-center bg-slate-50" role="status">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 border-4 border-marca-vermelho border-t-transparent rounded-full animate-spin" />
+      <p className="text-xs text-slate-500">Carregando tela...</p>
+    </div>
+  </div>
+)
+
 const TituloDaRota = () => {
   const location = useLocation()
   useEffect(() => {

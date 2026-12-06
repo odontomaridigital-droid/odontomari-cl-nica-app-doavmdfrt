@@ -40,7 +40,13 @@ import {
 import { Calendar, Clock, User, Plus, AlertCircle, Search, Check, Sparkles } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { textoPreferenciaHorario } from '@/lib/pacienteCampos'
-import { FaixaOcupada, sobrepostasNaFaixa, textoDaSobreposicao } from '@/lib/agendaSobreposicao'
+import {
+  FaixaOcupada,
+  minutosDe,
+  faixasSobrepostas,
+  sobrepostasNaFaixa,
+  textoDaSobreposicao,
+} from '@/lib/agendaSobreposicao'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -74,12 +80,14 @@ export const NovoAgendamentoPage: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
   /**
-   * Sobreposição de horário é AVISO, não bloqueio (decisão do dono, 25/11).
-   * Quando há alguém na mesma faixa, o aviso aparece com o nome e o horário e
-   * a recepção decide: encaixe/duas cadeiras continuam indo para a gravação.
+   * REGRA DO DONO (06/12/2026): "Qualquer bloqueio de agenda, virar aviso."
+   * Nada de agenda impede gravar — conflito de horário, data bloqueada e fim
+   * de semana viram um aviso único, com "gravar mesmo assim". Só erro de dado
+   * (sem data / horário inválido) continua barrando.
    */
-  const [avisoSobreposicao, setAvisoSobreposicao] = useState<{
+  const [avisosAgenda, setAvisosAgenda] = useState<{
     faixas: FaixaOcupada[]
+    bloqueios: string[]
   } | null>(null)
   /** Consultas do dia escolhido, para o aviso de sobreposição ao vivo. */
   const [consultasDoDia, setConsultasDoDia] = useState<FaixaOcupada[]>([])
@@ -219,11 +227,11 @@ export const NovoAgendamentoPage: React.FC = () => {
   )
 
   /**
-   * Grava o agendamento. Sobreposição de horário NÃO bloqueia (decisão do
-   * dono, 25/11): o sistema mostra quem já está na faixa, e a recepção decide.
-   * Bloqueio de agenda e fim de semana continuam bloqueando.
+   * Grava o agendamento. Nenhum bloqueio de agenda impede a gravação (regra do
+   * dono, 06/12): data bloqueada, fim de semana e sobreposição são avisos que a
+   * recepção confirma. O servidor (hook c3_c4_agenda) registra o motivo no log.
    */
-  const gravarConsulta = async (comSobreposicao: boolean) => {
+  const gravarConsulta = async (comAviso: boolean) => {
     setSubmitting(true)
     try {
       await consultasService.create({
@@ -238,11 +246,11 @@ export const NovoAgendamentoPage: React.FC = () => {
       })
 
       toast({
-        title: comSobreposicao
-          ? 'Consulta agendada (com sobreposição)'
+        title: comAviso
+          ? 'Consulta agendada (com aviso de agenda)'
           : 'Consulta agendada com sucesso!',
-        description: comSobreposicao
-          ? `Agendada para ${date} às ${horaInicio} — mesmo horário de outro atendimento, como confirmado.`
+        description: comAviso
+          ? `Agendada para ${date} às ${horaInicio}. O aviso ficou registrado no log de auditoria.`
           : `Agendada para ${date} às ${horaInicio}.`,
       })
       navigate('/agenda')
@@ -277,20 +285,37 @@ export const NovoAgendamentoPage: React.FC = () => {
 
     setSubmitting(true)
     try {
-      // 1. Bloqueio de agenda e fim de semana continuam bloqueando.
+      // REGRA DO DONO (06/12/2026): nenhum bloqueio de agenda impede gravar.
+      // Data bloqueada, fim de semana e sobreposição viram aviso: a recepção
+      // confirma e a consulta é gravada. Só erro de dado barra (já checado).
+      const bloqueiosDoDia: string[] = []
       const bloqs = await bloqueiosService.getByDate(date)
+      for (const b of bloqs) {
+        if (b.tipo === 'desbloqueio_fds') continue
+        if (b.dia_inteiro) {
+          bloqueiosDoDia.push(
+            `Dia ${formatDateBr(date)} está bloqueado${b.motivo ? ` (${b.motivo})` : ''}.`,
+          )
+          break
+        }
+        const bIni = minutosDe(b.hora_inicio)
+        const bFim = minutosDe(b.hora_fim)
+        const ini = minutosDe(horaInicio)
+        const fim = minutosDe(horaFim)
+        if (bIni !== null && bFim !== null && ini !== null && fim !== null) {
+          if (faixasSobrepostas(ini, fim, bIni, bFim)) {
+            bloqueiosDoDia.push(
+              `Horário dentro do bloqueio das ${b.hora_inicio} às ${b.hora_fim}${b.motivo ? ` (${b.motivo})` : ''}.`,
+            )
+          }
+        }
+      }
       const isWeekendDay = isWeekend(date)
-      const weekendDefaultBlocked = config?.bloquear_fins_de_semana ?? true
-      const dayBlockRecord = bloqs.find((b) => b.dia_inteiro && b.tipo !== 'desbloqueio_fds')
-      const weekendUnlocked = bloqs.find((b) => b.tipo === 'desbloqueio_fds')
-
-      if (dayBlockRecord || (isWeekendDay && weekendDefaultBlocked && !weekendUnlocked)) {
-        throw new Error('Esta data está bloqueada para novos atendimentos na agenda da clínica.')
+      const avisaFds = config?.bloquear_fins_de_semana ?? true
+      if (isWeekendDay && avisaFds) {
+        bloqueiosDoDia.push('É fim de semana — a clínica atende em fim de semana só por exceção.')
       }
 
-      // 2. Sobreposição de horário é AVISO: mostra quem já está na faixa e
-      // deixa a recepção decidir (encaixe, duas cadeiras). A gravação só
-      // acontece depois da confirmação.
       const dayConsultas = await consultasService.getByDate(date)
       const faixas = sobrepostasNaFaixa(
         dayConsultas.map((c) => ({
@@ -303,8 +328,9 @@ export const NovoAgendamentoPage: React.FC = () => {
         horaInicio,
         horaFim,
       )
-      if (faixas.length > 0) {
-        setAvisoSobreposicao({ faixas })
+
+      if (bloqueiosDoDia.length > 0 || faixas.length > 0) {
+        setAvisosAgenda({ faixas, bloqueios: bloqueiosDoDia })
         setSubmitting(false)
         return
       }
@@ -715,48 +741,52 @@ export const NovoAgendamentoPage: React.FC = () => {
         </div>
       </form>
 
-      {/* Sobreposição de horário: aviso com decisão. Não bloqueia — a recepção
-          confirma e a consulta é gravada do mesmo jeito. */}
+      {/* Aviso único de agenda: data bloqueada, fim de semana e sobreposição.
+          Nada bloqueia a gravação — a recepção confirma e a consulta entra. */}
       <Dialog
-        open={avisoSobreposicao !== null}
+        open={avisosAgenda !== null}
         onOpenChange={(o) => {
-          if (!o) setAvisoSobreposicao(null)
+          if (!o) setAvisosAgenda(null)
         }}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-amber-600" />
-              Já existe atendimento nesse horário
+              Aviso de agenda
             </DialogTitle>
             <DialogDescription>
-              A consulta pode ser gravada mesmo assim. Confira se é encaixe ou outra cadeira.
+              A consulta pode ser gravada mesmo assim. O aviso fica registrado no log de auditoria.
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            {avisoSobreposicao && (
-              <>
-                <p className="font-semibold">
-                  {formatDateBr(date)}, {horaInicio} às {horaFim}
-                </p>
-                <p className="mt-1">
-                  Já marcado: <strong>{textoDaSobreposicao(avisoSobreposicao.faixas)}</strong>
-                </p>
-              </>
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1.5">
+            <p className="font-semibold">
+              {formatDateBr(date)}, {horaInicio} às {horaFim}
+            </p>
+            {avisosAgenda?.bloqueios.map((b) => (
+              <p key={b} className="flex items-start gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{b}</span>
+              </p>
+            ))}
+            {avisosAgenda && avisosAgenda.faixas.length > 0 && (
+              <p>
+                Já marcado: <strong>{textoDaSobreposicao(avisosAgenda.faixas)}</strong>
+              </p>
             )}
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setAvisoSobreposicao(null)}>
-              Ajustar horário
+            <Button variant="outline" onClick={() => setAvisosAgenda(null)}>
+              Ajustar
             </Button>
             <Button
               className="bg-amber-600 hover:bg-amber-700 text-white"
               onClick={() => {
-                setAvisoSobreposicao(null)
+                setAvisosAgenda(null)
                 gravarConsulta(true)
               }}
             >
-              Gravar assim mesmo
+              Gravar mesmo assim
             </Button>
           </DialogFooter>
         </DialogContent>
