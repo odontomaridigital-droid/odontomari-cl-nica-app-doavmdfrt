@@ -35,6 +35,7 @@ const OPCOES_ACAO: { valor: AcaoLog | 'todas'; rotulo: string }[] = [
   { valor: 'baixou', rotulo: 'Baixou (pagou)' },
   { valor: 'desfez_baixa', rotulo: 'Desfez baixa' },
   { valor: 'login', rotulo: 'Login' },
+  { valor: 'remarcou', rotulo: 'Remarcou consulta' },
   { valor: 'recusou', rotulo: 'Tentativa recusada' },
 ]
 
@@ -75,6 +76,7 @@ const COR_ACAO: Record<string, string> = {
   desarquivou: 'bg-cyan-50 text-cyan-700 border-cyan-200',
   login: 'bg-slate-100 text-slate-600 border-slate-200',
   recusou: 'bg-purple-50 text-purple-700 border-purple-200',
+  remarcou: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 }
 
 const formatarDataHora = (iso?: string): string => {

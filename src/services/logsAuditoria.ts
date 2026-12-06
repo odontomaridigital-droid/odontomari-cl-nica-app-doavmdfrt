@@ -10,6 +10,7 @@ export type AcaoLog =
   | 'arquivou'
   | 'desarquivou'
   | 'recusou'
+  | 'remarcou'
 
 export type EntidadeLog =
   | 'paciente'
