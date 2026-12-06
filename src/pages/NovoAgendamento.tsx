@@ -80,10 +80,11 @@ export const NovoAgendamentoPage: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
   /**
-   * REGRA DO DONO (06/12/2026): "Qualquer bloqueio de agenda, virar aviso."
-   * Nada de agenda impede gravar — conflito de horário, data bloqueada e fim
-   * de semana viram um aviso único, com "gravar mesmo assim". Só erro de dado
-   * (sem data / horário inválido) continua barrando.
+   * REGRA DO DONO (06/12/2026): data bloqueada e conflito de horário viram
+   * AVISO — a recepção decide e a consulta é gravada. Fim de semana sem
+   * desbloqueio continua impedindo (por enquanto; o dono vai confirmar) e por
+   * isso NÃO entra aqui: mostrá-lo como "gravar mesmo assim" daria erro do
+   * servidor depois do "sim" da recepção.
    */
   const [avisosAgenda, setAvisosAgenda] = useState<{
     faixas: FaixaOcupada[]
@@ -310,10 +311,18 @@ export const NovoAgendamentoPage: React.FC = () => {
           }
         }
       }
+      // Fim de semana sem desbloqueio continua IMPEDINDO (regra mantida, por
+      // enquanto). É checado aqui para a mensagem ser clara antes de abrir o
+      // aviso de bloqueio/sobreposição — não é um aviso, é recusa.
       const isWeekendDay = isWeekend(date)
-      const avisaFds = config?.bloquear_fins_de_semana ?? true
-      if (isWeekendDay && avisaFds) {
-        bloqueiosDoDia.push('É fim de semana — a clínica atende em fim de semana só por exceção.')
+      const bloqueiaFds = config?.bloquear_fins_de_semana ?? true
+      const desbloqueadoFds = bloqs.some((b) => b.tipo === 'desbloqueio_fds')
+      if (isWeekendDay && bloqueiaFds && !desbloqueadoFds) {
+        setError(
+          'Fim de semana bloqueado para atendimentos. Para atender neste dia, desbloqueie a data na agenda (ou peça ao administrador).',
+        )
+        setSubmitting(false)
+        return
       }
 
       const dayConsultas = await consultasService.getByDate(date)

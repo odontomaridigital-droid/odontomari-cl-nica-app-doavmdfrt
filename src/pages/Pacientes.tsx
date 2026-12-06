@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { pacientesService } from '@/services/clinica'
 import { Consulta, Paciente, PreferenciaHorarioTipo } from '@/types'
@@ -64,6 +64,9 @@ import {
 /** Aviso do S2 — exclusão não existe mais; arquivamento é a alternativa. */
 export const AVISO_EXCLUSAO_SUSPENSA =
   'A exclusão de pacientes não existe mais: o cadastro pode ser arquivado (somente pelo administrador) e os dados ficam guardados para consulta futura.'
+
+/** Q4 — quantos pacientes por bloco de exibição ("carregar mais"). */
+const QTD_POR_BLOCO = 60
 
 export const PacientesPage: React.FC = () => {
   const { isAdmin, isLeitura } = useAuth()
@@ -427,6 +430,20 @@ export const PacientesPage: React.FC = () => {
     )
   }, [pacientes, searchQuery])
 
+  // Q4 — paginação de EXIBIÇÃO: a lista inteira segue em memória (a busca sem
+  // acento e os totais continuam calculando sobre TUDO); só o desenho da lista
+  // é fatiado, em blocos, com o botão "carregar mais".
+  const [qtdExibida, setQtdExibida] = useState(QTD_POR_BLOCO)
+  const pacientesVisiveis = useMemo(
+    () => pacientesFiltrados.slice(0, qtdExibida),
+    [pacientesFiltrados, qtdExibida],
+  )
+  useEffect(() => {
+    setQtdExibida(QTD_POR_BLOCO)
+  }, [searchQuery, aba])
+  const aoExibirMais = useCallback(() => setQtdExibida((n) => n + QTD_POR_BLOCO), [])
+  const aindaFaltamPacientes = pacientesFiltrados.length > pacientesVisiveis.length
+
   // S2 do plano de correções: a exclusão de pacientes está SUSPENSA — o botão
   // saiu da lista e o aviso abaixo explica. O servidor também recusa qualquer
   // tentativa (migração 0059), e `pacientesService.delete` traduz o erro para
@@ -564,7 +581,7 @@ export const PacientesPage: React.FC = () => {
               </Card>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {pacientesFiltrados.map((p) => (
+                {pacientesVisiveis.map((p) => (
                   <Card
                     key={p.id}
                     onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
@@ -694,6 +711,23 @@ export const PacientesPage: React.FC = () => {
                   </Card>
                 ))}
               </div>
+
+              {/* Q4 — próxima fatia da lista (a busca e os totais continuam sobre TUDO) */}
+              {aindaFaltamPacientes && (
+                <div className="text-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={aoExibirMais}
+                    className="text-xs sm:text-sm text-slate-700 border-slate-300"
+                  >
+                    Carregar mais pacientes
+                    <span className="text-slate-400 font-normal ml-1.5">
+                      ({pacientesVisiveis.length} de {pacientesFiltrados.length})
+                    </span>
+                  </Button>
+                </div>
+              )}
             )}
           </div>
         </>

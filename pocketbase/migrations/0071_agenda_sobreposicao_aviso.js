@@ -1,15 +1,18 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// 0071 — Agenda: sobreposição vira AVISO (decisão do dono, 25/11/2026) e o log
-// de remarcação passa a ser aceito.
+// 0071 — Agenda: bloqueio e sobreposição viram AVISO (decisão do dono,
+// 06/12/2026) e o log de remarcação passa a ser aceito.
 //
 // POR QUÊ (dois pontos):
 //   1. O hook c3_c4_agenda recusava a consulta quando o horário sobrepunha
-//      outra. A clínica trabalha com duas cadeiras e encaixes: travar impede o
-//      uso real. Agora o servidor DETECTA a sobreposição, GRAVA normalmente e
-//      registra na auditoria "Gravou com sobreposição de horário — ...".
-//      Continuam bloqueando: data bloqueada na agenda, faixa bloqueada e fim de
-//      semana sem desbloqueio.
+//      outra e quando a data estava bloqueada. A clínica trabalha com duas
+//      cadeiras, encaixes e datas bloqueadas por motivo interno: travar impede
+//      o uso real. Agora o servidor DETECTA, GRAVA normalmente e registra na
+//      auditoria  — "Gravou consulta com aviso — dia bloqueado na agenda (...) /
+//      sobreposição com o atendimento de X". O app sugere, a recepção decide.
+//      Continua bloqueando (por enquanto, confirmado com o dono): fim de semana
+//      sem desbloqueio, conforme `bloquear_fins_de_semana` — e apenas para data
+//      de hoje em diante (registro histórico/importação passa).
 //   2. O log de remarcação ("remarcou") nunca entrou na auditoria: o valor não
 //      existe no select `acao` de logs_auditoria, então o servidor recusava a
 //      gravação em silêncio (o try/catch do hook engolia o erro). Esta migração
