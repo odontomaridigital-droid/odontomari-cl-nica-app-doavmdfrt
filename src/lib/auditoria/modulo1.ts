@@ -67,7 +67,7 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Recepção pode',
           itens: [
-            'Agenda: criar, editar, cancelar e marcar faltas de consultas; ver a agenda completa.',
+            'Agenda: criar, editar, cancelar e marcar faltas de consultas; EXCLUIR consultas e bloqueios de agenda (decisão da clínica, com registro no log de auditoria); ver a agenda completa.',
             'Pacientes: cadastrar, consultar, editar e abrir o prontuário.',
             'Consultar todas as telas de consulta: histórico, planejamentos, anamnese, anexos, receituários, documentos e a aba financeira do prontuário (somente leitura).',
             'Lembretes e Painel de Oportunidades: consultar e enviar mensagens preparadas (WhatsApp e cópia).',
@@ -78,9 +78,8 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Recepção não pode',
           itens: [
-            'Excluir nada (pacientes, consultas, registros financeiros, anexos, configurações).',
+            'Excluir pacientes, registros financeiros, anexos e configurações (consultas e bloqueios de agenda são a exceção — ver acima; exclusão de Planejamento de Tratamento também é só do administrador).',
             'Escrever anotações/evolução no prontuário (só leitura) nem registrar atendimentos no odontograma.',
-            'Criar ou alterar Planejamentos de Tratamento.',
             'Lançar ou dar baixa em valores — quando NÃO tiver a permissão "Pode lançar no financeiro" (ve o financeiro inteiro, mas somente para consulta).',
             'Ligar ou desligar a própria permissão "Pode lançar no financeiro" (nem a de outra pessoa) — só o administrador altera essa permissão, inclusive por fora das telas.',
             'Alterar Configurações do sistema (procedimentos, tipos de atendimento, mensagens, áreas e categorias, usuários).',
@@ -167,6 +166,10 @@ export const doc: ModuloAuditoria = {
             'Login obrigatório com e-mail e senha próprios; senhas nunca são exibidas.',
             'Perfis que limitam o que cada pessoa vê e pode fazer (admin e recepção).',
             'Permissão financeira por usuário: lançar e dar baixa no financeiro exige a permissão "Pode lançar no financeiro" — o administrador tem sempre; a recepção só quando o administrador ligar a permissão dela, e só o administrador a altera (a regra vale também no servidor, não apenas nas telas).',
+            'Regras garantidas no SERVIDOR, campo a campo (não apenas nas telas): quem lê e quem escreve cada informação é conferido pelo sistema mesmo que a tentativa venha de fora das telas, pela interface de programação.',
+            'Dados mais sensíveis (financeiro, recibos, anamneses) só são vistos por admin e recepção: a conta de leitura usada por serviços externos (bots) NÃO lê essas áreas.',
+            'Contas DESATIVADAS não leem nem escrevem esses dados, mesmo com sessão ainda aberta (reforço do item S6 no que as regras do servidor alcançam).',
+            'Agenda: recepção mantém criar, editar e EXCLUIR consultas e bloqueios de agenda — decisão da clínica, coberta pela rastreabilidade do log de auditoria; exclusão de Planejamento de Tratamento é só do administrador.',
             'Exclusões restritas ao administrador e sempre com motivo + registro no log.',
             'Log de auditoria com retenção de 6 meses cobrindo quem fez o quê.',
             'Funcionamento offline: o app avisa quando está sem conexão ("Indicador offline") e não perde o que já está na tela; ao voltar a conexão, tudo volta a sincronizar.',

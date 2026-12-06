@@ -293,12 +293,12 @@ test('prontuários: escrita SOMENTE admin (recepção, leitura e visitante recus
   esperarPermitido('prontuarios', 'view', ['admin', 'recepcao', 'leitura'])
 })
 
-test('anamneses: escrita SOMENTE admin; leitura aberta a autenticados', () => {
+test('anamneses (C1): escrita SOMENTE admin; leitura só admin e recepção (conta de leitura e visitante recusados)', () => {
   esperarPermitido('anamneses', 'create', ['admin'])
   esperarPermitido('anamneses', 'update', ['admin'])
   esperarPermitido('anamneses', 'delete', ['admin'])
-  esperarPermitido('anamneses', 'list', ['admin', 'recepcao', 'leitura'])
-  esperarPermitido('anamneses', 'view', ['admin', 'recepcao', 'leitura'])
+  esperarPermitido('anamneses', 'list', ['admin', 'recepcao'])
+  esperarPermitido('anamneses', 'view', ['admin', 'recepcao'])
 })
 
 test('anexos (radiografias, fotos e PDFs do prontuário): escrita SOMENTE admin; leitura a autenticados', () => {
@@ -440,10 +440,10 @@ test('financeiro: visitante sem login é recusado em tudo (todas as coleções)'
   }
 })
 
-test('financeiro: lançamento/edição só de ADMIN ou de recepção COM a flag; conta de leitura e visitante recusados (Fase 2)', () => {
+test('financeiro (C1): lançamento/edição só de ADMIN ou de recepção COM a flag; conta de leitura e visitante recusados (Fase 2)', () => {
   for (const nome of COLECOES_FINANCEIRO) {
-    esperarPermitido(nome, 'list', ['admin', 'recepcao', 'leitura'])
-    esperarPermitido(nome, 'view', ['admin', 'recepcao', 'leitura'])
+    esperarPermitido(nome, 'list', ['admin', 'recepcao'])
+    esperarPermitido(nome, 'view', ['admin', 'recepcao'])
     esperarPermitido(nome, 'create', ['admin'])
     esperarPermitido(nome, 'update', ['admin'])
     esperarPermitido(nome, 'delete', ['admin'])
@@ -674,11 +674,12 @@ test('S2 no service: arquivar/desarquivar gravam motivo+data+autor, logam e a ex
 
 // ---------- 7.1 C2 — unificação das contas a receber (migração 0064) ----------
 
-test('C2: contas_receber está CONGELADA — leitura aberta a autenticados e escrita impossível (regras nulas) para os 4 perfis', () => {
-  // o sistema antigo segue consultável (histórico), mas ninguém cria, edita
-  // ou exclui — as regras de escrita são nulas por construção
-  esperarPermitido('contas_receber', 'list', ['admin', 'recepcao', 'leitura'])
-  esperarPermitido('contas_receber', 'view', ['admin', 'recepcao', 'leitura'])
+test('C2: contas_receber está CONGELADA — leitura só admin/recepção (C1/S5, migração 0068) e escrita impossível (regras nulas) para os 4 perfis', () => {
+  // o sistema antigo segue consultável (histórico) por admin/recepção, mas
+  // ninguém cria, edita ou exclui — as regras de escrita são nulas por
+  // construção; a leitura foi restrita pelo C1/S5 (0068)
+  esperarPermitido('contas_receber', 'list', ['admin', 'recepcao'])
+  esperarPermitido('contas_receber', 'view', ['admin', 'recepcao'])
   assert.equal(regra('contas_receber', 'create'), null, 'create de contas_receber deve ser nulo (congelada)')
   assert.equal(regra('contas_receber', 'update'), null, 'update de contas_receber deve ser nulo (congelada)')
   assert.equal(regra('contas_receber', 'delete'), null, 'delete de contas_receber deve ser nulo (congelada)')
@@ -723,6 +724,122 @@ test('C2: a tela de Recibos lê as PARCELAS do sistema único (não toca mais em
   assert.match(service, /recibo_numero:/, 'marcarRecibo grava o número')
   assert.match(service, /recibo_marcado_por:/, 'marcarRecibo grava quem marcou')
   assert.doesNotMatch(service, /recibo_data|recibo_paciente|recibo_por[^\w]/, 'nenhum campo de recibo inventado no service')
+})
+
+// ---------- 7.2 C1/S5 — alinhamento de permissões (migração 0068; 0065 no-op) ----------
+
+// A 0065 saiu com `async function migrate(db)` (sombra da global) e nunca rodou:
+// consta aplicada, mas nada gravou. Virou no-op documentado; o conteúdo
+// corrigido é a 0068 (migrate((app) => ...), convenção da 0064).
+
+const LEITURA_AUTENTICADA = "@request.auth.id != ''"
+const ESCRITA_ADMIN_RECEPCAO =
+  "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || @request.auth.role = 'recepcao' )"
+const ESCRITA_ADMIN =
+  "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
+const LEITURA_CLINICA =
+  "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || @request.auth.role = 'recepcao' )"
+const ESCRITA_FINANCEIRO =
+  "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )"
+
+test('C1/S5: migração 0068 existe e usa migrate((app) => ...) com app.findCollectionByNameOrId (lição da 0065)', () => {
+  const { nome, conteudo } = lerMigracao('0068')
+  assert.match(nome, /0068_c1_s5_alinhamento_permissoes/, `nome da migração nova: ${nome}`)
+  assert.match(conteudo, /migrate\(\s*\(?app\)?\s*=>/, 'usa a global migrate com callback de app')
+  assert.doesNotMatch(conteudo, /async function migrate/, 'não redefine a global migrate (bug da 0065)')
+  assert.doesNotMatch(conteudo, /db\.findCollectionByNameOrId/, 'não usa db.findCollectionByNameOrId')
+  assert.match(conteudo, /app\.findCollectionByNameOrId/, 'segue a convenção da 0064')
+  assert.match(conteudo, /app\.save\(col\)/, 'grava com app.save')
+  // idempotência: só grava quando algo diverge
+  assert.match(conteudo, /mudou/, 'só salva quando a regra diverge (idempotente)')
+})
+
+test('C1/S5 (0065): a migração antiga é NO-OP documentado — não executa regra nenhuma', () => {
+  const { nome, conteudo } = lerMigracao('0065')
+  assert.match(nome, /0065_c1_s5_alinhamento_permissoes/, `nome da 0065: ${nome}`)
+  assert.match(conteudo, /async function migrate/, 'mantém o bug original documentado')
+  assert.doesNotMatch(conteudo, /migrate\(\s*\(?app\)?\s*=>/, 'nunca chama a migrate real (no-op)')
+})
+
+test('C1: leitura de TODAS as coleções financeiro_* é só admin/recepção (conta de leitura e visitante recusados)', () => {
+  for (const nome of COLECOES_FINANCEIRO) {
+    assert.equal(regra(nome, 'list'), LEITURA_CLINICA, `${nome}.list segue restrita`)
+    assert.equal(regra(nome, 'view'), LEITURA_CLINICA, `${nome}.view segue restrita`)
+    esperarPermitido(nome, 'list', ['admin', 'recepcao'])
+    esperarPermitido(nome, 'view', ['admin', 'recepcao'])
+  }
+})
+
+test('C1: escrita financeiro no formato campo a campo da 0061 — leitura e conta desativada recusadas', () => {
+  for (const nome of COLECOES_FINANCEIRO) {
+    assert.equal(regra(nome, 'create'), ESCRITA_FINANCEIRO, `${nome}.create campo a campo (0061)`)
+    assert.equal(regra(nome, 'update'), ESCRITA_FINANCEIRO, `${nome}.update campo a campo (0061)`)
+    assert.equal(regra(nome, 'delete'), ESCRITA_ADMIN, `${nome}.delete só admin`)
+    esperarPermitido(nome, 'create', ['admin'])
+    esperarPermitido(nome, 'update', ['admin'])
+    esperarPermitido(nome, 'delete', ['admin'])
+  }
+})
+
+test('C1: anamneses — leitura só admin/recepção; escrita só admin, sem conta de leitura e respeitando inativo', () => {
+  assert.equal(regra('anamneses', 'list'), LEITURA_CLINICA, 'anamneses.list restrita')
+  assert.equal(regra('anamneses', 'view'), LEITURA_CLINICA, 'anamneses.view restrita')
+  assert.equal(regra('anamneses', 'create'), ESCRITA_ADMIN, 'anamneses.create campo a campo')
+  assert.equal(regra('anamneses', 'update'), ESCRITA_ADMIN, 'anamneses.update campo a campo')
+  assert.equal(regra('anamneses', 'delete'), ESCRITA_ADMIN, 'anamneses.delete campo a campo')
+  esperarPermitido('anamneses', 'list', ['admin', 'recepcao'])
+  esperarPermitido('anamneses', 'view', ['admin', 'recepcao'])
+  esperarPermitido('anamneses', 'create', ['admin'])
+  esperarPermitido('anamneses', 'update', ['admin'])
+  esperarPermitido('anamneses', 'delete', ['admin'])
+})
+
+test('S5: contas desativadas (inativo) são recusadas na leitura clínica e em toda escrita', () => {
+  const ctxInativo = (nome, op) => ({
+    ...sessao('admin'),
+    '@request.auth.inativo': true,
+  })
+  for (const nome of [...COLECOES_FINANCEIRO, 'anamneses', 'orcamentos', 'consultas', 'bloqueios_agenda']) {
+    for (const op of ['list', 'view', 'create', 'update', 'delete']) {
+      assert.equal(
+        avaliarRegra(regra(nome, op), ctxInativo(nome, op)),
+        false,
+        `${nome}.${op} recusa conta desativada (inativo)`,
+      )
+    }
+  }
+})
+
+test('S5: orcamentos no formato campo a campo da 0061 — escrita de admin/recepção, sem conta de leitura; exclusão só admin', () => {
+  assert.equal(regra('orcamentos', 'create'), ESCRITA_ADMIN_RECEPCAO, 'orcamentos.create campo a campo')
+  assert.equal(regra('orcamentos', 'update'), ESCRITA_ADMIN_RECEPCAO, 'orcamentos.update campo a campo')
+  assert.equal(regra('orcamentos', 'delete'), ESCRITA_ADMIN, 'orcamentos.delete só admin')
+  esperarPermitido('orcamentos', 'create', ['admin', 'recepcao'])
+  esperarPermitido('orcamentos', 'update', ['admin', 'recepcao'])
+  esperarPermitido('orcamentos', 'delete', ['admin'])
+  esperarPermitido('orcamentos', 'list', ['admin', 'recepcao', 'leitura'])
+})
+
+test('S5 (decisão da clínica): recepção EXCLUI consultas e bloqueios de agenda — rastreabilidade pelo log', () => {
+  assert.equal(regra('consultas', 'delete'), ESCRITA_ADMIN_RECEPCAO, 'consultas.delete aceita admin e recepção')
+  assert.equal(regra('bloqueios_agenda', 'delete'), ESCRITA_ADMIN_RECEPCAO, 'bloqueios_agenda.delete aceita admin e recepção')
+  esperarPermitido('consultas', 'delete', ['admin', 'recepcao'])
+  esperarPermitido('bloqueios_agenda', 'delete', ['admin', 'recepcao'])
+  // e o resto da agenda segue com admin/recepção, no formato novo
+  for (const nome of ['consultas', 'bloqueios_agenda']) {
+    assert.equal(regra(nome, 'create'), ESCRITA_ADMIN_RECEPCAO, `${nome}.create campo a campo`)
+    assert.equal(regra(nome, 'update'), ESCRITA_ADMIN_RECEPCAO, `${nome}.update campo a campo`)
+  }
+})
+
+test('C1: contas_receber (C2 congelada) — leitura agora só admin/recepção; escrita segue impossível', () => {
+  assert.equal(regra('contas_receber', 'list'), LEITURA_CLINICA, 'contas_receber.list restrita')
+  assert.equal(regra('contas_receber', 'view'), LEITURA_CLINICA, 'contas_receber.view restrita')
+  assert.equal(regra('contas_receber', 'create'), null, 'create segue nulo (congelada)')
+  assert.equal(regra('contas_receber', 'update'), null, 'update segue nulo (congelada)')
+  assert.equal(regra('contas_receber', 'delete'), null, 'delete segue nulo (congelada)')
+  esperarPermitido('contas_receber', 'list', ['admin', 'recepcao'])
+  esperarPermitido('contas_receber', 'view', ['admin', 'recepcao'])
 })
 
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------

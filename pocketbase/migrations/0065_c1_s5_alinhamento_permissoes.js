@@ -1,88 +1,25 @@
-/// Migração 0065 — C1/S5: alinhamento de permissões (idempotente).
-///
-/// O que alinha (regras do servidor = o que os documentos e as telas prometem):
-/// 1) AGENDA (consultas, bloqueios_agenda): a decisão da clínica mantém a
-///    recepção criando/editando/EXCLUINDO consultas e bloqueios (rastreável
-///    pelo log de auditoria), MAS a conta de leitura passa a ser recusada em
-///    qualquer escrita (a regra antiga só excluía a conta por nome de papel na
-///    comparação `!= 'leitura'`, o que o congelamento das telas de leitura
-///    torna irrelevante — aqui fica explícito e travado).
-/// 2) PLANEJAMENTO, documentos, receituários, catálogos, log e anexos: a conta
-///    de leitura é recusada em QUALQUER escrita.
-///    Orcamentos: regra reescrita para o formato campo a campo (o mesmo padrão
-///    da migração 0061) — sem `!= 'leitura'` implícito.
-/// 3) ANAMNESE: a conta de leitura passa a NÃO VER mais (decisão S7, adiada
-///    como tela mas adotada já aqui — é coleção de respostas de saúde).
-/// 4) FINANCEIRO (todas as 6 coleções financeiro_*): a conta de leitura passa
-///    a NÃO VER — é dado financeiro de paciente, e o S5 fechou a escrita dela
-///    na Fase 2 (migração 0061); a leitura aberta era resquício.
-/// 5) contas_receber (C2, congelada): a leitura passa a ser só admin/recepção.
-///
-/// IDEMPOTENTE: aplica somente quando a regra atual difere da esperada, então
-/// roda de novo sem efeito (no-op) em base já corrigida. Em base vazia é no-op
-/// natural (só troca regras; coleções e dados não são tocados).
+// 0065 — C1/S5: NO-OP DOCUMENTADO (não aplicou regra nenhuma).
+//
+// ESTA MIGRAÇÃO NÃO FAZ NADA. Foi escrita com `async function migrate(db)` —
+// sombra da global `migrate` do JSVM — e NUNCA chamou `migrate((app) => ...)`,
+// então o PocketBase considera-a aplicada, mas nenhuma regra foi gravada
+// (orcamentos/bloqueios_agenda seguiram no formato antigo e financeiro_*/anamneses
+// seguiram com leitura aberta à conta de leitura).
+//
+// O conteúdo CORRIGIDO deste alinhamento vive na migração 0068
+// (0068_c1_s5_alinhamento_permissoes.js), no formato correto
+// (`migrate((app) => ...)` + `app.findCollectionByNameOrId` + `app.save`,
+// convenção da 0064) e com as regras no padrão campo a campo da 0061.
+//
+// O código original é mantido abaixo apenas como registro do bug — NÃO
+// remova nem "conserte" aqui: a correção na 0065 reexecutaria o bloco
+// defeituoso num ambiente que já a tem aplicada (numeração deslocada +2).
+//
+// --- código original (inerte, nunca invocado) ---
 async function migrate(db) {
-  const colecoes = [
-    'consultas',
-    'bloqueios_agenda',
-    'orcamentos',
-    'receitas',
-    'documentos_emitidos',
-    'receita_modelos',
-    'documentos_modelos',
-    'anamnese_modelos',
-    'medicamentos',
-    'logs_auditoria',
-    'configuracoes',
-    'consultas_config',
-  ]
-  const REGRA_LEITURA = "@request.auth.id != ''"
-  const REGRA_ESCRITA_SEM_LEITURA =
-    "(@request.auth.id != '' && @request.auth.inativo != true && (@request.auth.role = 'admin' || @request.auth.role = 'recepcao'))"
-  const REGRA_ADMIN =
-    "(@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin')"
-
-  for (const nome of colecoes) {
-    const c = db.findCollectionByNameOrId(nome)
-    const regras = c.apiRules || {}
-
-    // leitura: continua aberta a autenticados (regra igual => no-op)
-    for (const op of ['list', 'view']) {
-      if (regras[op] !== undefined && regras[op] !== null && regras[op] !== REGRA_LEITURA) {
-        c.updateApiRule(op, REGRA_LEITURA)
-      }
-    }
-    // escrita: recusa a conta de leitura e conta desativada
-    for (const op of ['create', 'update', 'delete']) {
-      if (
-        regras[op] !== undefined &&
-        regras[op] !== null &&
-        regras[op] !== REGRA_ESCRITA_SEM_LEITURA
-      ) {
-        c.updateApiRule(op, REGRA_ESCRITA_SEM_LEITURA)
-      }
-    }
-    db.save(c)
-  }
-
-  // anamneses: leitura deixa de incluir a conta de leitura (S7)
-  const anamneses = db.findCollectionByNameOrId('anamneses')
-  const leituraClinicaAdminRecepcao =
-    "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'"
-  for (const op of ['list', 'view']) {
-    if ((anamneses.apiRules || {})[op] !== leituraClinicaAdminRecepcao) {
-      anamneses.updateApiRule(op, leituraClinicaAdminRecepcao)
-    }
-  }
-  for (const op of ['create', 'update', 'delete']) {
-    if ((anamneses.apiRules || {})[op] !== REGRA_ADMIN) {
-      anamneses.updateApiRule(op, REGRA_ADMIN)
-    }
-  }
-  db.save(anamneses)
-
-  // financeiro_*: conta de leitura deixa de VER (escrita já travada na 0061)
-  const financeiro = [
+  const REGRA_ESCRITA_FINANCEIRO =
+    "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )"
+  const colecoesFinanceiro = [
     'financeiro_areas_receita',
     'financeiro_receitas',
     'financeiro_parcelas',
@@ -90,36 +27,29 @@ async function migrate(db) {
     'financeiro_despesas',
     'financeiro_parcelas_despesa',
   ]
-  const REGRA_LEITURA_FINANCEIRO = "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'"
-  for (const nome of financeiro) {
-    const c = db.findCollectionByNameOrId(nome)
-    const regras = c.apiRules || {}
-    for (const op of ['list', 'view']) {
-      if (regras[op] !== REGRA_LEITURA_FINANCEIRO) {
-        c.updateApiRule(op, REGRA_LEITURA_FINANCEIRO)
-      }
-    }
-    // escrita: mantém a regra da 0061 (idempotente: reescreve igual se divergiu)
-    for (const op of ['create', 'update']) {
-      if (regras[op] !== REGRA_ESCRITA_FINANCEIRO) {
-        c.updateApiRule(op, REGRA_ESCRITA_FINANCEIRO)
-      }
-    }
-    if (regras.delete !== REGRA_ADMIN) {
-      c.updateApiRule('delete', REGRA_ADMIN)
-    }
-    db.save(c)
+  for (const nome of colecoesFinanceiro) {
+    const col = db.findCollectionByNameOrId(nome)
+    col.listRule =
+      "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || @request.auth.role = 'recepcao' )"
+    col.viewRule = col.listRule
+    col.createRule = REGRA_ESCRITA_FINANCEIRO
+    col.updateRule = REGRA_ESCRITA_FINANCEIRO
+    col.deleteRule =
+      "@request.auth.id != '' && @request.auth.inativo != true && @request.auth.role = 'admin'"
+    db.save(col)
   }
-
-  // contas_receber (C2 congelada): leitura só admin/recepção; escrita segue nula
-  const contas = db.findCollectionByNameOrId('contas_receber')
-  for (const op of ['list', 'view']) {
-    if ((contas.apiRules || {})[op] !== REGRA_LEITURA_FINANCEIRO) {
-      contas.updateApiRule(op, REGRA_LEITURA_FINANCEIRO)
-    }
-  }
-  db.save(contas)
+  const anamneses = db.findCollectionByNameOrId('anamneses')
+  anamneses.listRule =
+    "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || @request.auth.role = 'recepcao' )"
+  anamneses.viewRule = anamneses.listRule
+  db.save(anamneses)
+  const orcamentos = db.findCollectionByNameOrId('orcamentos')
+  orcamentos.createRule =
+    "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || @request.auth.role = 'recepcao' )"
+  orcamentos.updateRule = orcamentos.createRule
+  db.save(orcamentos)
+  const bloqueios = db.findCollectionByNameOrId('bloqueios_agenda')
+  bloqueios.createRule = orcamentos.createRule
+  bloqueios.updateRule = orcamentos.createRule
+  db.save(bloqueios)
 }
-
-const REGRA_ESCRITA_FINANCEIRO =
-  "@request.auth.id != '' && @request.auth.inativo != true && ( @request.auth.role = 'admin' || (@request.auth.role = 'recepcao' && @request.auth.pode_lancar_financeiro = true) )"
