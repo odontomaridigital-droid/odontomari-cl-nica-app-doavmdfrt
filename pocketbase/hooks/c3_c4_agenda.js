@@ -1,6 +1,7 @@
 // C3 + C4 (Fase 3 do Plano de Correções Revisado) — Agenda.
 //
-// REGRA ATUAL (decisão do dono, 06/12/2026): o app AVISA, a recepção DECIDE.
+// REGRA ATUAL (decisão final do dono, 06/12/2026): o app AVISA, a recepção DECIDE.
+// "Qualquer bloqueio de agenda, virar aviso."
 //
 // O que este hook faz NO SERVIDOR (não só na tela):
 //   1. AVISO — consulta (criar ou editar) que caia sobre um BLOQUEIO de agenda
@@ -14,7 +15,7 @@
 //      conflita consigo mesma.
 //   3. AVISO — FIM DE SEMANA (config `bloquear_fins_de_semana`) também virou
 //      aviso: a consulta é gravada e a auditoria registra o motivo. A config
-//      continua existindo, mas deixou de impedir (regra final do dono, 06/12).
+//      continua existindo, mas deixou de impedir.
 //   4. Data/hora inválidas continuam recusadas (integridade do dado, não rotina).
 //   5. REMARCAÇÃO (update que muda data e/ou horário) gera log próprio
 //      ("remarcou"), com DE quando PARA quando — valor incluído na migração 0071.
@@ -22,10 +23,21 @@
 // O aviso só vira log quando a DATA ou o HORÁRIO mudam de fato: alterar status
 // ou observação de uma consulta antiga não polui a auditoria.
 //
-// Detalhes goja/JSVM (iguais aos demais hooks): funções do topo do arquivo não
-// existem dentro do callback serializado — por isso a fonte da validação é
-// montada aqui, no carregamento, injetando a ação de log e o modo
-// (criação/edição). Logs são best-effort: falha neles nunca impede a gravação.
+// COMPATIBILIDADE COM O JSVM (goja) — medido, não suposto:
+//   - o goja NÃO tem event loop: handler `async` é aceito na sintaxe, mas um
+//     `throw` dentro dele vira promessa rejeitada e a recusa NÃO chega ao
+//     cliente; e o código depois de um `await` nunca roda. Por isso todos os
+//     handlers aqui são SÍNCRONOS e chamam `e.next()` sem `await`.
+//   - funções do topo do arquivo não existem dentro do callback serializado —
+//     por isso a fonte é montada no carregamento, com os helpers inline.
+//   - o log é gravado DEPOIS de `e.next()`, best-effort: falha no log nunca
+//     desfaz nem bloqueia a consulta.
+//   - nunca `$app.save(e.record)` aqui: a gravação do próprio registro é feita
+//     pelo `e.next()`, e salvar o mesmo registro dentro do request pendura a
+//     requisição.
+//   - sem expressão regular dentro das IIFEs de propósito: o arquivo é um
+//     template string e cada barra invertida exigiria escape duplo (foi origem
+//     de bug). O parsing de hora e data é por split.
 
 // ------------------------------------------------- validação de agenda (C4)
 function fonteValidacaoAgenda(acaoLog, modoEdicao) {
@@ -34,19 +46,23 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
   var ACAO_LOG = '${acaoLog}'
   var E_EDICAO = ${modoEdicao ? 'true' : 'false'}
 
+  // "08:30" -> 510. Aceita "8:30", ignora segundos e espaço. null se inválido.
   function minutosDe(hhmm) {
     if (!hhmm || typeof hhmm !== 'string') return null
-    const m = /^(\\d{1,2}):(\\d{2})/.exec(hhmm.trim())
-    if (!m) return null
-    const h = parseInt(m[1], 10)
-    const mi = parseInt(m[2], 10)
-    if (h > 23 || mi > 59) return null
+    const partes = hhmm.trim().split(':')
+    if (partes.length < 2) return null
+    const h = parseInt(partes[0], 10)
+    const mi = parseInt(partes[1], 10)
+    if (isNaN(h) || isNaN(mi)) return null
+    if (h < 0 || h > 23 || mi < 0 || mi > 59) return null
     return h * 60 + mi
   }
+  // "2026-12-07 00:00:00.000Z" -> "2026-12-07".
   function soData(iso) {
     if (!iso || typeof iso !== 'string') return ''
-    const m = /^(\\d{4}-\\d{2}-\\d{2})/.exec(iso.trim())
-    return m ? m[1] : ''
+    const t = iso.trim()
+    if (t.length < 10) return ''
+    return t.slice(0, 10)
   }
   function dataCurta(data) {
     const p = String(data || '').split('-')
@@ -55,15 +71,6 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
   function diaSemana(data) {
     const d = new Date(data + 'T12:00:00Z')
     return isNaN(d.getTime()) ? -1 : d.getUTCDay()
-  }
-  // Hoje em UTC, no formato AAAA-MM-DD (o mesmo critério em que a data grava).
-  function hojeUtc() {
-    const agora = new Date()
-    return (
-      agora.getUTCFullYear() + '-' +
-      ('0' + (agora.getUTCMonth() + 1)).slice(-2) + '-' +
-      ('0' + agora.getUTCDate()).slice(-2)
-    )
   }
   // Faixas [inicio, fim) se sobrepõem quando cada uma começa antes do fim da
   // outra — cobre início dentro, fim dentro e contenção completa.
@@ -101,7 +108,7 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
       console.log('c3_c4_agenda: falha ao gravar log: ' + err)
     }
   }
-  return async function (e) {
+  return function (e) {
     const rec = e.record
     // Consulta cancelada não ocupa horário nem incomoda ninguém.
     if (String(rec.get('status') || '') === 'cancelada') return e.next()
@@ -168,8 +175,7 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
     }
 
     // Fim de semana: a clínica avisa por padrão, salvo desbloqueio explícito.
-    // NADA impede a gravação: a consulta entra e a auditoria registra o motivo
-    // (regra final do dono, 06/12/2026).
+    // NADA impede a gravação: a consulta entra e a auditoria registra o motivo.
     const ds = diaSemana(data)
     if ((ds === 0 || ds === 6) && !temDesbloqueio) {
       let avisarFds = true
@@ -178,7 +184,8 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
           'configuracoes',
           "chave = 'bloquear_fins_de_semana'",
         )
-        const bruto = String(cfg.getString('valor') || '').trim().replace(/^"|"$/g, '')
+        let bruto = String(cfg.getString('valor') || '').trim()
+        if (bruto.charAt(0) === '"') bruto = bruto.slice(1, bruto.length - 1)
         avisarFds = bruto !== 'false'
       } catch (err) {
         avisarFds = true // sem registro da chave: padrão da clínica é avisar
@@ -214,9 +221,9 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
       }
     }
 
-    // Grava a consulta e, se havia aviso, registra que a recepção decidiu
-    // gravar mesmo assim (a decisão é dela, o registro é da clínica).
-    await e.next()
+    // Grava a consulta (e.next) e só então registra o aviso: se a gravação
+    // falhar, não fica log de uma consulta que não existe.
+    e.next()
 
     if (avisos.length > 0 && mudouHorario) {
       gravarLog(
@@ -241,8 +248,9 @@ const FONTE_REMARCOU = `
 (function () {
   function soData(iso) {
     if (!iso || typeof iso !== 'string') return ''
-    const m = /^(\\d{4}-\\d{2}-\\d{2})/.exec(iso.trim())
-    return m ? m[1] : ''
+    const t = iso.trim()
+    if (t.length < 10) return ''
+    return t.slice(0, 10)
   }
   function rotuloPapel(auth) {
     const papel = String((auth && auth.get('role')) || '')
@@ -253,6 +261,10 @@ const FONTE_REMARCOU = `
     return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : String(data || '')
   }
   return function (e) {
+    // Lê o "de" e o "para" ANTES de e.next(); grava o log DEPOIS. Assim uma
+    // remarcação que o servidor recusar não deixa log de remarcação.
+    let descricao = ''
+    let registroId = ''
     try {
       const original = e.record.original()
       const deData = soData(String(original.get('data') || ''))
@@ -260,30 +272,36 @@ const FONTE_REMARCOU = `
       const deHora = String(original.get('hora_inicio') || '')
       const paraHora = String(e.record.get('hora_inicio') || '')
       const mudou = deData !== paraData || deHora !== paraHora
-      if (!mudou) return e.next()
-
-      const auth = e.auth
-      if (auth) {
-        const col = $app.findCollectionByNameOrId('logs_auditoria')
-        const log = new Record(col)
-        log.set('usuario_id', String(auth.get('id') || ''))
-        log.set('usuario_nome', String(auth.get('name') || (auth.email ? auth.email() : '') || 'Usuário'))
-        log.set('papel', rotuloPapel(auth))
-        log.set('acao', 'remarcou')
-        log.set('entidade', 'consulta')
-        log.set('registro_id', e.record.id)
-        log.set(
-          'descricao',
+      if (mudou) {
+        registroId = e.record.id
+        descricao =
           'Remarcou consulta de ' + dataCurta(deData) + ' ' + deHora +
-            ' para ' + dataCurta(paraData) + ' ' + paraHora +
-            ' — ' + String(e.record.get('paciente') || ''),
-        )
-        $app.save(log)
+          ' para ' + dataCurta(paraData) + ' ' + paraHora +
+          ' — ' + String(e.record.get('paciente') || '')
       }
+    } catch (err) {
+      descricao = ''
+    }
+
+    e.next()
+
+    if (!descricao) return
+    try {
+      const auth = e.auth
+      if (!auth) return
+      const col = $app.findCollectionByNameOrId('logs_auditoria')
+      const log = new Record(col)
+      log.set('usuario_id', String(auth.get('id') || ''))
+      log.set('usuario_nome', String(auth.get('name') || (auth.email ? auth.email() : '') || 'Usuário'))
+      log.set('papel', rotuloPapel(auth))
+      log.set('acao', 'remarcou')
+      log.set('entidade', 'consulta')
+      log.set('registro_id', registroId)
+      log.set('descricao', descricao)
+      $app.save(log)
     } catch (err) {
       console.log('c3_c4_agenda: falha ao gravar log de remarcação: ' + err)
     }
-    return e.next()
   }
 })()
 `
