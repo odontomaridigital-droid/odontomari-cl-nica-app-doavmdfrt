@@ -672,6 +672,59 @@ test('S2 no service: arquivar/desarquivar gravam motivo+data+autor, logam e a ex
   assert.match(servico, /motivo_arquivamento = ""/, 'a busca/lista comum exclui os arquivados')
 })
 
+// ---------- 7.1 C2 — unificação das contas a receber (migração 0064) ----------
+
+test('C2: contas_receber está CONGELADA — leitura aberta a autenticados e escrita impossível (regras nulas) para os 4 perfis', () => {
+  // o sistema antigo segue consultável (histórico), mas ninguém cria, edita
+  // ou exclui — as regras de escrita são nulas por construção
+  esperarPermitido('contas_receber', 'list', ['admin', 'recepcao', 'leitura'])
+  esperarPermitido('contas_receber', 'view', ['admin', 'recepcao', 'leitura'])
+  assert.equal(regra('contas_receber', 'create'), null, 'create de contas_receber deve ser nulo (congelada)')
+  assert.equal(regra('contas_receber', 'update'), null, 'update de contas_receber deve ser nulo (congelada)')
+  assert.equal(regra('contas_receber', 'delete'), null, 'delete de contas_receber deve ser nulo (congelada)')
+  for (const perfil of PERFIS) {
+    for (const operacao of ['create', 'update', 'delete']) {
+      assert.equal(
+        avaliarRegra(regra('contas_receber', operacao), sessao(perfil)),
+        false,
+        `contas_receber.${operacao} recusa ${perfil} (sistema antigo congelado na migração 0064)`,
+      )
+    }
+  }
+})
+
+test('C2: financeiro_parcelas tem EXATAMENTE os 4 campos de recibo da migração 0064 (sem recibo_data/paciente/por)', () => {
+  const nomes = (colecao('financeiro_parcelas').fields ?? []).map((f) => f.name)
+  for (const esperado of ['recibo_emitido', 'recibo_emitido_em', 'recibo_numero', 'recibo_marcado_por']) {
+    assert.ok(nomes.includes(esperado), `campo ${esperado} existe em financeiro_parcelas`)
+  }
+  // nada além dos 4: qualquer outro recibo_* é inventário e não existe no banco
+  const extras = nomes.filter((n) => n.startsWith('recibo_') && !['recibo_emitido', 'recibo_emitido_em', 'recibo_numero', 'recibo_marcado_por'].includes(n))
+  assert.deepEqual(extras, [], 'nenhum campo recibo_* além dos 4 oficiais')
+  // nem os campos do sistema antigo repetidos dentro da parcela
+  assert.ok(!nomes.includes('recibo_data'), 'não existe recibo_data (campo do sistema antigo)')
+  assert.ok(!nomes.includes('recibo_paciente'), 'não existe recibo_paciente (campo do sistema antigo)')
+  assert.ok(!nomes.includes('recibo_por'), 'não existe recibo_por (campo do sistema antigo)')
+})
+
+test('C2: a tela de Recibos lê as PARCELAS do sistema único (não toca mais em contasReceberService)', () => {
+  const tela = lerFonte('src/pages/Recibos.tsx')
+  assert.doesNotMatch(tela, /contasReceberService/, 'a tela não usa mais o service do sistema antigo')
+  assert.doesNotMatch(tela, /ContaReceber/, 'a tela não usa mais o tipo do sistema antigo')
+  assert.doesNotMatch(tela, /Registrar pagamento/, 'não há card de registrar pagamento (baixa é no Financeiro)')
+  assert.match(tela, /parcelasService\.getAll/, 'a tela lê as parcelas do sistema único')
+  assert.match(tela, /parcelasService\.marcarRecibo/, 'marcar recibo grava na parcela (4 campos reais)')
+  assert.match(tela, /parcelasService\.desmarcarRecibo/, 'desmarcar recibo zera os 4 campos')
+
+  // o service grava EXATAMENTE os 4 campos reais (nem um a mais, nem um a menos)
+  const service = lerFonte('src/services/financeiro.ts')
+  assert.match(service, /recibo_emitido: true/, 'marcarRecibo liga o flag')
+  assert.match(service, /recibo_emitido_em:/, 'marcarRecibo grava a data')
+  assert.match(service, /recibo_numero:/, 'marcarRecibo grava o número')
+  assert.match(service, /recibo_marcado_por:/, 'marcarRecibo grava quem marcou')
+  assert.doesNotMatch(service, /recibo_data|recibo_paciente|recibo_por[^\w]/, 'nenhum campo de recibo inventado no service')
+})
+
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------
 
 test('coleções essenciais continuam no esquema (alarme se algo for renomeado/apagado)', () => {

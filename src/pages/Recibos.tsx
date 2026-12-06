@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -22,9 +21,9 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
-import { contasReceberService } from '@/services/clinica'
-import type { ContaReceber } from '@/types'
-import { formatCurrency, formatDateBr, getTodayDateString } from '@/lib/formatters'
+import { parcelasService } from '@/services/financeiro'
+import type { ParcelaFinanceira } from '@/types'
+import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   AVISO_RECEITA_SAUDE,
@@ -32,6 +31,7 @@ import {
   anoDoPagamento,
   dataPagamento,
   moeda,
+  nomePacienteDaParcela,
   pago,
   reciboPendente,
   resumoAnual,
@@ -45,23 +45,26 @@ import {
  * emitido no app da Receita Federal a cada pagamento. Esta tela NÃO emite
  * esse documento — ela garante que nenhum pagamento fique sem ele e produz o
  * resumo anual que o paciente leva ao contador.
+ *
+ * UNIFICAÇÃO C2: a tela lê as parcelas do sistema ÚNICO do Financeiro
+ * (financeiro_receitas + financeiro_parcelas). A baixa de pagamento acontece
+ * no Financeiro — aqui só se marca/desmarca a emissão do Receita Saúde.
  */
 export const RecibosPage: React.FC = () => {
   const { toast } = useToast()
-  // Perfil só-leitura confere o ano e o resumo; registrar pagamento e marcar o
-  // Receita Saúde é escrita e fica fora da conta de consulta.
+  // Perfil só-leitura confere o ano e o resumo; marcar o Receita Saúde é
+  // escrita e fica fora da conta de consulta.
   const { isLeitura } = useAuth()
-  const [contas, setContas] = useState<ContaReceber[]>([])
+  const [parcelas, setParcelas] = useState<ParcelaFinanceira[]>([])
   const [carregando, setCarregando] = useState(true)
   const [ano, setAno] = useState<number>(new Date().getFullYear())
-  const [dataPagamentoInput, setDataPagamentoInput] = useState<Record<string, string>>({})
   const [salvando, setSalvando] = useState<string | null>(null)
 
   const carregar = async () => {
     setCarregando(true)
     try {
-      const lista = await contasReceberService.getAll()
-      setContas(lista)
+      const lista = await parcelasService.getAll()
+      setParcelas(lista)
     } catch (e) {
       toast({
         title: 'Erro ao carregar',
@@ -80,62 +83,36 @@ export const RecibosPage: React.FC = () => {
   /** Anos que têm algum pagamento registrado. */
   const anosDisponiveis = useMemo(() => {
     const set = new Set<number>()
-    for (const c of contas) {
-      const a = anoDoPagamento(c)
+    for (const p of parcelas) {
+      const a = anoDoPagamento(p)
       if (a) set.add(a)
     }
     set.add(new Date().getFullYear())
     return Array.from(set).sort((a, b) => b - a)
-  }, [contas])
+  }, [parcelas])
 
   /** Pagamentos com recibo pendente (de qualquer ano). */
   const pendentes = useMemo(
     () =>
-      contas
+      parcelas
         .filter(reciboPendente)
         .sort((a, b) => (dataPagamento(a) || '').localeCompare(dataPagamento(b) || '')),
-    [contas],
+    [parcelas],
   )
 
-  /** Contas recebidas do ano escolhido, para o resumo e o detalhe. */
+  /** Parcelas pagas do ano escolhido, para o resumo e o detalhe. */
   const pagosDoAno = useMemo(
-    () => contas.filter((c) => pago(c) && anoDoPagamento(c) === ano),
-    [contas, ano],
+    () => parcelas.filter((p) => pago(p) && anoDoPagamento(p) === ano),
+    [parcelas, ano],
   )
 
-  const resumo = useMemo(() => resumoAnual(contas, ano), [contas, ano])
+  const resumo = useMemo(() => resumoAnual(parcelas, ano), [parcelas, ano])
 
-  const nomePaciente = (c: ContaReceber) => c.expand?.paciente?.nome || c.descricao || 'Paciente'
-
-  const registrarPagamento = async (conta: ContaReceber) => {
+  const marcarRecibo = async (p: ParcelaFinanceira) => {
     if (isLeitura) return
-    const data = dataPagamentoInput[conta.id] || getTodayDateString()
-    setSalvando(conta.id)
+    setSalvando(p.id)
     try {
-      await contasReceberService.registrarPagamento(conta.id, data)
-      toast({
-        title: 'Pagamento registrado',
-        description: `${formatDateBr(data)} · agora falta marcar o Receita Saúde.`,
-      })
-      await carregar()
-    } catch (e) {
-      toast({
-        title: 'Erro ao registrar',
-        description: e instanceof Error ? e.message : '',
-        variant: 'destructive',
-      })
-    } finally {
-      setSalvando(null)
-    }
-  }
-
-  const marcarRecibo = async (conta: ContaReceber) => {
-    if (isLeitura) return
-    setSalvando(conta.id)
-    try {
-      await contasReceberService.marcarReciboEmitido(conta.id, {
-        emitidoEm: dataPagamento(conta) || undefined,
-      })
+      await parcelasService.marcarRecibo(p.id, {})
       toast({ title: 'Receita Saúde marcado como emitido' })
       await carregar()
     } catch (e) {
@@ -149,11 +126,11 @@ export const RecibosPage: React.FC = () => {
     }
   }
 
-  const desmarcar = async (conta: ContaReceber) => {
+  const desmarcar = async (p: ParcelaFinanceira) => {
     if (isLeitura) return
-    setSalvando(conta.id)
+    setSalvando(p.id)
     try {
-      await contasReceberService.desmarcarRecibo(conta.id)
+      await parcelasService.desmarcarRecibo(p.id)
       toast({ title: 'Marcação removida' })
       await carregar()
     } finally {
@@ -237,26 +214,26 @@ export const RecibosPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="divide-y">
-                  {pendentes.map((c) => (
+                  {pendentes.map((p) => (
                     <div
-                      key={c.id}
+                      key={p.id}
                       className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div>
-                        <div className="font-medium">{nomePaciente(c)}</div>
+                        <div className="font-medium">{nomePacienteDaParcela(p)}</div>
                         <div className="text-xs text-muted-foreground">
-                          Pagamento em {formatDateBr(dataPagamento(c) || '')} ·{' '}
-                          {formatCurrency(Number(c.valor) || 0)}
-                          {c.parcela && c.total_parcelas && c.total_parcelas > 1
-                            ? ` · parcela ${c.parcela}/${c.total_parcelas}`
+                          Pagamento em {formatDateBr(dataPagamento(p) || '')} ·{' '}
+                          {formatCurrency(Number(p.valor) || 0)}
+                          {p.total_parcelas && p.total_parcelas > 1
+                            ? ` · parcela ${p.numero}/${p.total_parcelas}`
                             : ''}
                         </div>
                       </div>
                       {!isLeitura && (
                         <Button
                           size="sm"
-                          onClick={() => marcarRecibo(c)}
-                          disabled={salvando === c.id}
+                          onClick={() => marcarRecibo(p)}
+                          disabled={salvando === p.id}
                         >
                           <BadgeCheck className="h-4 w-4 mr-1.5" />
                           Já emiti no app da Receita
@@ -290,23 +267,23 @@ export const RecibosPage: React.FC = () => {
                 <div className="divide-y">
                   {pagosDoAno
                     .sort((a, b) => (dataPagamento(b) || '').localeCompare(dataPagamento(a) || ''))
-                    .map((c) => (
+                    .map((p) => (
                       <div
-                        key={c.id}
+                        key={p.id}
                         className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-medium">{nomePaciente(c)}</span>
-                            {c.recibo_emitido ? (
+                            <span className="font-medium">{nomePacienteDaParcela(p)}</span>
+                            {p.recibo_emitido ? (
                               <Badge
                                 variant="outline"
                                 className="border-emerald-200 bg-emerald-50 text-emerald-700"
                               >
                                 Receita Saúde emitido
                               </Badge>
-                            ) : c.sem_recibo ? (
-                              <Badge variant="outline">sem recibo: {c.sem_recibo_motivo}</Badge>
+                            ) : p.sem_recibo ? (
+                              <Badge variant="outline">sem recibo: {p.sem_recibo_motivo}</Badge>
                             ) : (
                               <Badge
                                 variant="outline"
@@ -317,16 +294,18 @@ export const RecibosPage: React.FC = () => {
                             )}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {formatDateBr(dataPagamento(c) || '')} ·{' '}
-                            {formatCurrency(Number(c.valor) || 0)} · {c.descricao || 'pagamento'}
+                            {formatDateBr(dataPagamento(p) || '')} ·{' '}
+                            {formatCurrency(Number(p.valor) || 0)}
+                            {p.expand?.receita?.descricao ? ` · ${p.expand.receita.descricao}` : ''}
+                            {p.recibo_numero ? ` · recibo ${p.recibo_numero}` : ''}
                           </div>
                         </div>
-                        {isLeitura ? null : c.recibo_emitido ? (
+                        {isLeitura ? null : p.recibo_emitido ? (
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => desmarcar(c)}
-                            disabled={salvando === c.id}
+                            onClick={() => desmarcar(p)}
+                            disabled={salvando === p.id}
                           >
                             Desmarcar
                           </Button>
@@ -334,8 +313,8 @@ export const RecibosPage: React.FC = () => {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => marcarRecibo(c)}
-                            disabled={salvando === c.id}
+                            onClick={() => marcarRecibo(p)}
+                            disabled={salvando === p.id}
                           >
                             <BadgeCheck className="h-4 w-4 mr-1.5" /> Marcar emitido
                           </Button>
@@ -395,44 +374,51 @@ export const RecibosPage: React.FC = () => {
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {resumo.porPaciente.map((p) => (
-                      <details key={p.pacienteId} className="rounded-md border">
-                        <summary className="flex cursor-pointer items-center justify-between p-3 text-sm">
-                          <span className="font-medium">
-                            {contas.find((c) => c.paciente === p.pacienteId)?.expand?.paciente
-                              ?.nome || 'Paciente'}
-                          </span>
-                          <span className="flex items-center gap-3">
-                            <span className="text-xs text-muted-foreground">
-                              {p.pagamentos} {p.pagamentos === 1 ? 'pagamento' : 'pagamentos'}
+                    {resumo.porPaciente.map((tot) => {
+                      const parcelaReferencia = parcelas.find(
+                        (p) =>
+                          (p.expand?.receita?.paciente || '') === tot.pacienteId ||
+                          (tot.pacienteId === '(sem paciente)' && !p.expand?.receita?.paciente),
+                      )
+                      const nome =
+                        (parcelaReferencia && nomePacienteDaParcela(parcelaReferencia)) ||
+                        (tot.pacienteId === '(sem paciente)' ? 'Sem paciente' : 'Paciente')
+                      return (
+                        <details key={tot.pacienteId} className="rounded-md border">
+                          <summary className="flex cursor-pointer items-center justify-between p-3 text-sm">
+                            <span className="font-medium">{nome}</span>
+                            <span className="flex items-center gap-3">
+                              <span className="text-xs text-muted-foreground">
+                                {tot.pagamentos} {tot.pagamentos === 1 ? 'pagamento' : 'pagamentos'}
+                              </span>
+                              <span className="font-semibold">{moeda(tot.total)}</span>
+                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
                             </span>
-                            <span className="font-semibold">{moeda(p.total)}</span>
-                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                          </span>
-                        </summary>
-                        <div className="border-t px-3 py-2 text-xs">
-                          <div className="mb-1 text-muted-foreground">Por mês:</div>
-                          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
-                            {Object.entries(p.porMes)
-                              .sort((a, b) => Number(a[0]) - Number(b[0]))
-                              .map(([mes, valor]) => (
-                                <div key={mes} className="flex justify-between gap-2">
-                                  <span className="text-muted-foreground">
-                                    {MESES[Number(mes) - 1] || '—'}
-                                  </span>
-                                  <span>{moeda(valor)}</span>
-                                </div>
-                              ))}
-                          </div>
-                          {p.pendentes > 0 && (
-                            <div className="mt-2 text-rose-700">
-                              {p.pendentes} {p.pendentes === 1 ? 'pagamento' : 'pagamentos'} ainda
-                              sem Receita Saúde.
+                          </summary>
+                          <div className="border-t px-3 py-2 text-xs">
+                            <div className="mb-1 text-muted-foreground">Por mês:</div>
+                            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                              {Object.entries(tot.porMes)
+                                .sort((a, b) => Number(a[0]) - Number(b[0]))
+                                .map(([mes, valor]) => (
+                                  <div key={mes} className="flex justify-between gap-2">
+                                    <span className="text-muted-foreground">
+                                      {MESES[Number(mes) - 1] || '—'}
+                                    </span>
+                                    <span>{moeda(valor)}</span>
+                                  </div>
+                                ))}
                             </div>
-                          )}
-                        </div>
-                      </details>
-                    ))}
+                            {tot.pendentes > 0 && (
+                              <div className="mt-2 text-rose-700">
+                                {tot.pendentes} {tot.pendentes === 1 ? 'pagamento' : 'pagamentos'}{' '}
+                                ainda sem Receita Saúde.
+                              </div>
+                            )}
+                          </div>
+                        </details>
+                      )
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -444,57 +430,6 @@ export const RecibosPage: React.FC = () => {
           </div>
         </TabsContent>
       </Tabs>
-
-      {/* Registro rápido de pagamento em contas previstas */}
-      <Card className={isLeitura ? 'hidden' : 'print:hidden'}>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Registrar pagamento</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            Informe a data em que o paciente pagou. É essa a data que vale no Receita Saúde.
-          </p>
-          {contas.filter((c) => c.status === 'previsto').length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhuma parcela prevista em aberto.</p>
-          ) : (
-            <div className="space-y-2">
-              {contas
-                .filter((c) => c.status === 'previsto')
-                .slice(0, 30)
-                .map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex flex-col gap-2 rounded-md border p-2.5 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="text-sm">
-                      <div className="font-medium">{nomePaciente(c)}</div>
-                      <div className="text-xs text-muted-foreground">
-                        vence {formatDateBr(c.vencimento)} · {formatCurrency(Number(c.valor) || 0)}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="date"
-                        className="w-40 h-9"
-                        value={dataPagamentoInput[c.id] ?? getTodayDateString()}
-                        onChange={(e) =>
-                          setDataPagamentoInput((old) => ({ ...old, [c.id]: e.target.value }))
-                        }
-                      />
-                      <Button
-                        size="sm"
-                        onClick={() => registrarPagamento(c)}
-                        disabled={salvando === c.id}
-                      >
-                        Recebi
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   )
 }
