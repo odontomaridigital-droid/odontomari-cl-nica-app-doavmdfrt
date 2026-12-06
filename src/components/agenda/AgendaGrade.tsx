@@ -407,9 +407,19 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      {/* rolagem horizontal no mobile, com a grade preservada */}
-      <div className="overflow-x-auto">
-        <div className="min-w-[820px]">
+      {/*
+        Rolagem HORIZONTAL no celular, com a grade preservada.
+
+        `overflow-y` PRECISA ficar fechado: o rótulo da última hora passa ~8px
+        abaixo da borda da grade, e com `overflow-x-auto` sozinho o navegador
+        calcula `overflow-y: auto` — nasce um contêiner de rolagem vertical de
+        8px exatamente sobre a grade. No iPhone o gesto de arrastar morre ali e
+        a página não sobe nem desce (relato do dono, 06/12/2026: "fico na grade
+        e subo e desço a grade"). Com `overflow-y-hidden` o gesto vai para a
+        página; o `pb-2` dá espaço para o rótulo não ser cortado.
+      */}
+      <div className="overflow-x-auto overflow-y-hidden">
+        <div className="min-w-[820px] pb-2">
           {/* cabeçalho dos dias */}
           <div className="grid border-b border-slate-200 bg-white" style={colTemplate}>
             <div />
