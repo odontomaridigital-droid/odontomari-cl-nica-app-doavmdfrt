@@ -40,32 +40,35 @@ migrate(
         return !!nomesExistentes[nome]
       }
 
-      function addField(def) {
-        if (temCampo(def.name)) return
-        parcelas.fields.add(def)
-        nomesExistentes[def.name] = true
+      // PocketBase exige o ID interno da coleção no campo relation — busca os
+      // IDs reais pelo nome (o erro anterior usava o NOME no collectionId).
+      const idUsers = '_pb_users_auth_'
+      const idCondicoes = app.findCollectionByNameOrId('condicoes_pagamento').id
+      const idMaquinas = app.findCollectionByNameOrId('maquinas').id
+
+      // Na JSVM, fields.add exige um core.Field construído; o construtor genérico
+      // Field(dados) aceita objeto com name/type/opções e desserializa via JSON.
+      function addField(dados) {
+        if (temCampo(dados.name)) return
+        parcelas.fields.add(new Field(dados))
+        nomesExistentes[dados.name] = true
       }
 
-      addField({ type: 'bool', name: 'recibo_emitido' })
-      addField({ type: 'date', name: 'recibo_emitido_em' })
-      addField({ type: 'text', name: 'recibo_numero' })
+      addField({ name: 'recibo_emitido', type: 'bool' })
+      addField({ name: 'recibo_emitido_em', type: 'date' })
+      addField({ name: 'recibo_numero', type: 'text' })
       addField({
-        type: 'relation',
         name: 'recibo_marcado_por',
-        collectionId: 'users',
-        maxSelect: 1,
-      })
-      addField({ type: 'bool', name: 'sem_recibo' })
-      addField({ type: 'text', name: 'sem_recibo_motivo' })
-      addField({
         type: 'relation',
-        name: 'condicao',
-        collectionId: 'condicoes_pagamento',
+        collectionId: idUsers,
         maxSelect: 1,
       })
-      addField({ type: 'relation', name: 'maquina', collectionId: 'maquinas', maxSelect: 1 })
-      addField({ type: 'number', name: 'taxa_percentual' })
-      addField({ type: 'number', name: 'valor_liquido' })
+      addField({ name: 'sem_recibo', type: 'bool' })
+      addField({ name: 'sem_recibo_motivo', type: 'text' })
+      addField({ name: 'condicao', type: 'relation', collectionId: idCondicoes, maxSelect: 1 })
+      addField({ name: 'maquina', type: 'relation', collectionId: idMaquinas, maxSelect: 1 })
+      addField({ name: 'taxa_percentual', type: 'number' })
+      addField({ name: 'valor_liquido', type: 'number' })
 
       app.save(parcelas)
     }
@@ -96,7 +99,7 @@ migrate(
     // Para cada registro que existir em contas_receber, cria o equivalente no
     // sistema novo: um financeiro_receitas (1 por planejamento) com parcelas 1:1.
     if (contas) {
-      const antigas = $app.findRecordsByFilter('contas_receber', '', '-vencimento', 5000, 0)
+      const antigas = app.findRecordsByFilter('contas_receber', '', '-vencimento', 5000, 0)
       if (antigas.length > 0) {
         // Agrupa por planejamento (orcamento) — 1 recebimento novo por grupo.
         const porOrcamento = {}
@@ -113,7 +116,7 @@ migrate(
           // Já unificado antes (reexecução)? pula o grupo inteiro.
           const orcamentoId = grupo[0].getString('orcamento')
           if (orcamentoId !== '') {
-            const jaTem = $app.findRecordsByFilter(
+            const jaTem = app.findRecordsByFilter(
               'financeiro_receitas',
               'orcamento = {:o}',
               '',
@@ -128,7 +131,7 @@ migrate(
 
           const primeira = grupo[0]
           const total = grupo.reduce((s, c) => s + c.getFloat('valor'), 0)
-          const nova = new Record($app.findCollectionByNameOrId('financeiro_receitas'))
+          const nova = new Record(app.findCollectionByNameOrId('financeiro_receitas'))
           nova.set('paciente', primeira.getString('paciente'))
           nova.set('orcamento', orcamentoId)
           nova.set('area', '')
@@ -141,10 +144,10 @@ migrate(
           nova.set('meio_pagamento', 'dinheiro')
           nova.set('observacoes', 'Migrado da coleção antiga contas_receber na unificação C2.')
           nova.set('lancado_por', '')
-          $app.save(nova)
+          app.save(nova)
 
           for (const conta of grupo) {
-            const parcela = new Record($app.findCollectionByNameOrId('financeiro_parcelas'))
+            const parcela = new Record(app.findCollectionByNameOrId('financeiro_parcelas'))
             parcela.set('receita', nova.id)
             parcela.set('numero', conta.getInt('parcela') || 1)
             parcela.set('total_parcelas', conta.getInt('total_parcelas') || grupo.length)
@@ -168,7 +171,7 @@ migrate(
             parcela.set('recibo_marcado_por', conta.getString('recibo_marcado_por'))
             parcela.set('sem_recibo', conta.getBool('sem_recibo'))
             parcela.set('sem_recibo_motivo', conta.getString('sem_recibo_motivo'))
-            $app.save(parcela)
+            app.save(parcela)
           }
         }
       }
