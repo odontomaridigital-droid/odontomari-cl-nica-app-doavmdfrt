@@ -1,0 +1,10 @@
+{
+  "gerado_em": "2026-12-06",
+  "motivo": "C2 — unificação das contas a receber (Fase 2 do Plano de Correções)",
+  "colecoes": {
+    "contas_receber": { "total": 0, "registros": [] },
+    "financeiro_receitas": { "total": 0, "registros": [] },
+    "financeiro_parcelas": { "total": 0, "registros": [] }
+  },
+  "observacao": "Coleções conferidas vazias em produção e preview (leitura direta no banco, rodada do mapa C2 v0.0.226). Se algum registro existir no momento da migração 0064, ela o copia 1:1 para financeiro_* (bloco de garantia) e o backup real deve ser refeito antes."
+}
