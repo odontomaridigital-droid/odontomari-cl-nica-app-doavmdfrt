@@ -35,6 +35,7 @@ import {
 import { aniversarioNaJanela } from '@/lib/aniversario'
 import { aniversarioAvisoParaConsulta } from '@/lib/aniversarioAvisos'
 import { AvisoConsultaAniversarioLinha } from '@/components/agenda/AniversariantesFaixa'
+import { DialogRemarcar } from '@/components/agenda/DialogRemarcar'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { useAuth } from '@/contexts/AuthContext'
 import { Cake, ClipboardList, UserCheck } from 'lucide-react'
@@ -63,6 +64,7 @@ import {
   XCircle,
   FileEdit,
   MessageCircle,
+  CalendarClock,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -99,6 +101,8 @@ export const AgendaPage: React.FC = () => {
   // Detalhes / status da consulta
   const [selectedConsulta, setSelectedConsulta] = useState<Consulta | null>(null)
   const [statusDialogOpen, setStatusDialogOpen] = useState<boolean>(false)
+  // C3 — remarcação da consulta selecionada (mantém id e status)
+  const [remarcarOpen, setRemarcarOpen] = useState<boolean>(false)
 
   const loadData = async (inicio: string, fim: string) => {
     setLoading(true)
@@ -736,6 +740,20 @@ export const AgendaPage: React.FC = () => {
                   Prontuário
                 </Button>
               )}
+              {!isLeitura && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="text-xs bg-slate-100 hover:bg-slate-200"
+                  onClick={() => {
+                    setStatusDialogOpen(false)
+                    setRemarcarOpen(true)
+                  }}
+                >
+                  <CalendarClock className="w-3.5 h-3.5 mr-1 text-slate-600" />
+                  Remarcar
+                </Button>
+              )}
             </div>
           )}
 
@@ -810,6 +828,28 @@ export const AgendaPage: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* C3 — Remarcar consulta: nova data/hora, mesmo id e status */}
+      <DialogRemarcar
+        open={remarcarOpen}
+        consulta={selectedConsulta}
+        config={config}
+        onOpenChange={setRemarcarOpen}
+        onSucesso={(atualizada) => {
+          setRemarcarOpen(false)
+          toast({ title: 'Consulta remarcada com sucesso!' })
+          const pacId = atualizada.expand?.paciente?.id || atualizada.paciente
+          setSelectedConsulta(atualizada)
+          if (pacId) {
+            setSelectedConsulta((prev) =>
+              prev && prev.id === atualizada.id
+                ? { ...atualizada, expand: prev.expand }
+                : atualizada,
+            )
+          }
+          recarregar()
+        }}
+      />
 
       {/* Pós-realização: abrir prontuário ou deixar para depois (só dentista/admin) */}
       <Dialog

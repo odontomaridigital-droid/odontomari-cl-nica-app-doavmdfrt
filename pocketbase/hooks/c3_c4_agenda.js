@@ -130,14 +130,20 @@ const FONTE_VALIDA_AGENDA = `
     }
 
     // Fim de semana: a clínica bloqueia por padrão, salvo desbloqueio explícito.
+    // A coleção configuracoes é chave/valor (chave + valor JSON em texto), não
+    // tem coluna por opção — ler o registro da chave certa e interpretar o JSON.
     const ds = diaSemana(data)
     if ((ds === 0 || ds === 6) && !temDesbloqueio) {
       let bloquearFds = true
       try {
-        const cfg = $app.findFirstRecordByFilter('configuracoes', 'id != ""')
-        bloquearFds = cfg.getBool('bloquear_fins_de_semana')
+        const cfg = $app.findFirstRecordByFilter(
+          'configuracoes',
+          "chave = 'bloquear_fins_de_semana'",
+        )
+        const bruto = String(cfg.getString('valor') || '').trim().replace(/^"|"$/g, '')
+        bloquearFds = bruto !== 'false'
       } catch (err) {
-        bloquearFds = true
+        bloquearFds = true // sem registro da chave: padrão da clínica é bloquear
       }
       if (bloquearFds) {
         gravarLogRecusa(e, 'fim de semana bloqueado')
