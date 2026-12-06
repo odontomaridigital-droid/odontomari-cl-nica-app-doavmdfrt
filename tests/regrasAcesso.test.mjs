@@ -123,6 +123,13 @@ function sessao(perfil) {
     '@request.auth.pode_lancar_financeiro': false,
     '@request.body.pode_lancar_financeiro:changed': false,
     '@request.body.pode_lancar_financeiro': false,
+    // campos de arquivamento do paciente (S2, migração 0063): o pedido comum
+    // não os mexe; os testes de arquivamento substituem só o que interessa
+    '@request.body.motivo_arquivamento:changed': false,
+    '@request.body.arquivado_em:changed': false,
+    '@request.body.arquivado_por:changed': false,
+    '@request.body.motivo_arquivamento': '',
+    '@request.body.arquivado_por': '',
   }
   if (perfil === 'anonimo') {
     base['@request.auth.id'] = ''
@@ -149,7 +156,7 @@ function esperarPermitido(nomeColecao, operacao, perfisPermitidos, ctxExtra) {
 
 // ---------- 1. pacientes — exclusão suspensa (migração 0059) ----------
 
-test('pacientes: exclusão recusada para QUALQUER perfil (exclusão suspensa, migração 0059)', () => {
+test('pacientes: exclusão recusada para QUALQUER perfil (arquivamento no lugar da exclusão — 0059/0063)', () => {
   esperarPermitido('pacientes', 'delete', [])
 })
 
@@ -158,9 +165,111 @@ test('pacientes: leitura de todos os autenticados; visitante sem login recusado'
   esperarPermitido('pacientes', 'view', ['admin', 'recepcao', 'leitura'])
 })
 
-test('pacientes: escrita de admin e recepção; conta de leitura e visitante recusados', () => {
+test('pacientes: escrita comum de admin e recepção; conta de leitura e visitante recusados', () => {
   esperarPermitido('pacientes', 'create', ['admin', 'recepcao'])
+  // edição comum (SEM tocar nos campos de arquivamento): admin e recepção
   esperarPermitido('pacientes', 'update', ['admin', 'recepcao'])
+})
+
+// ---------- 1.1 S2 — arquivamento de paciente (migração 0063) ----------
+
+test('S2: os campos de arquivamento existem na coleção pacientes (migração 0063)', () => {
+  const campos = colecao('pacientes').fields ?? []
+  assert.ok(campos.some((f) => f.name === 'motivo_arquivamento'), 'campo motivo_arquivamento existe')
+  assert.ok(campos.some((f) => f.name === 'arquivado_em'), 'campo arquivado_em existe')
+  assert.ok(campos.some((f) => f.name === 'arquivado_por'), 'campo arquivado_por existe')
+
+  // a migração também ampliou o log: arquivou/desarquivou são ações válidas
+  const acoes = (colecao('logs_auditoria').fields ?? [])
+    .find((f) => f.name === 'acao')
+    ?.values ?? []
+  assert.ok(acoes.includes('arquivou'), 'log aceita a ação "arquivou"')
+  assert.ok(acoes.includes('desarquivou'), 'log aceita a ação "desarquivou"')
+})
+
+test('S2: ADMIN arquiva e desarquiva (update dos campos de arquivamento) — e continua editando o cadastro comum', () => {
+  // arquivando: motivo, data e autor mudam juntos num único update
+  const ctxArquivar = {
+    ...sessao('admin'),
+    '@request.body.motivo_arquivamento:changed': true,
+    '@request.body.arquivado_em:changed': true,
+    '@request.body.arquivado_por:changed': true,
+  }
+  assert.equal(avaliarRegra(regra('pacientes', 'update'), ctxArquivar), true, 'admin arquiva (motivo+data+autor)')
+
+  // desarquivando: os campos voltam ao vazio, mas seguem "changed" no pedido
+  const ctxDesarquivar = {
+    ...sessao('admin'),
+    '@request.body.motivo_arquivamento:changed': true,
+    '@request.body.arquivado_em:changed': true,
+    '@request.body.arquivado_por:changed': true,
+    '@request.body.motivo_arquivamento': '',
+    '@request.body.arquivado_por': '',
+  }
+  assert.equal(avaliarRegra(regra('pacientes', 'update'), ctxDesarquivar), true, 'admin desarquiva (campos voltam ao vazio)')
+
+  // e o admin também edita o cadastro comum, sem tocar no arquivamento
+  assert.equal(avaliarRegra(regra('pacientes', 'update'), sessao('admin')), true, 'admin edita o cadastro comum')
+})
+
+test('S2: RECEPÇÃO é RECUSADA ao tentar arquivar e ao desarquivar (só admin mexe no arquivamento)', () => {
+  // tentando arquivar pela API: recusado
+  const ctxArquivar = {
+    ...sessao('recepcao'),
+    '@request.body.motivo_arquivamento:changed': true,
+    '@request.body.arquivado_em:changed': true,
+    '@request.body.arquivado_por:changed': true,
+  }
+  assert.equal(
+    avaliarRegra(regra('pacientes', 'update'), ctxArquivar),
+    false,
+    'recepção não pode arquivar paciente (nem pela interface de programação)',
+  )
+
+  // tentando desarquivar pela API: recusado
+  const ctxDesarquivar = {
+    ...sessao('recepcao'),
+    '@request.body.motivo_arquivamento:changed': true,
+    '@request.body.arquivado_em:changed': true,
+    '@request.body.arquivado_por:changed': true,
+    '@request.body.motivo_arquivamento': '',
+    '@request.body.arquivado_por': '',
+  }
+  assert.equal(
+    avaliarRegra(regra('pacientes', 'update'), ctxDesarquivar),
+    false,
+    'recepção não pode desarquivar paciente',
+  )
+})
+
+test('S2: conta de leitura e visitante sem login são recusados ao arquivar', () => {
+  const ctxArquivamento = {
+    '@request.body.motivo_arquivamento:changed': true,
+    '@request.body.arquivado_em:changed': true,
+    '@request.body.arquivado_por:changed': true,
+  }
+  assert.equal(
+    avaliarRegra(regra('pacientes', 'update'), { ...sessao('leitura'), ...ctxArquivamento }),
+    false,
+    'conta de leitura não arquiva paciente',
+  )
+  assert.equal(
+    avaliarRegra(regra('pacientes', 'update'), { ...sessao('anonimo'), ...ctxArquivamento }),
+    false,
+    'visitante sem login não arquiva paciente',
+  )
+})
+
+test('S2: exclusão de paciente recusada para admin, recepção, leitura e visitante — em NENHUM perfil a exclusão existe', () => {
+  for (const perfil of PERFIS) {
+    assert.equal(
+      avaliarRegra(regra('pacientes', 'delete'), sessao(perfil)),
+      false,
+      `${perfil} não pode excluir paciente (arquivamento é o caminho, migração 0059/0063)`,
+    )
+  }
+  // e a regra é a impossível por construção, não por acaso
+  assert.equal(regra('pacientes', 'delete'), "id = ''", 'regra de exclusão segue a impossível (id = vazio)')
 })
 
 test('pacientes: nome e os dados clínicos são campos obrigatórios (prontuário exige paciente)', () => {
@@ -446,7 +555,7 @@ test('migração 0058: marca os arquivos de pacientes (foto) e anexos (arquivo) 
   assert.match(conteudo, /anexos/, `${nome} deve citar a coleção de anexos`)
 })
 
-test('migração 0059: fecha a exclusão de pacientes no servidor (regra impossível)', () => {
+test('migração 0059: fecha a exclusão de pacientes no servidor (regra impossível — S2)', () => {
   const { nome, conteudo } = lerMigracao('0059')
   assert.match(conteudo, /pacientes/, `${nome} deve citar a coleção de pacientes`)
   assert.match(conteudo, /delete/i, `${nome} deve alterar a regra de exclusão`)
@@ -485,6 +594,20 @@ test('migração 0061: escrita do financeiro travada no servidor (admin, ou rece
   )
 })
 
+test('migração 0063: campos de arquivamento + regra campo a campo (só admin arquiva; exclusão segue fechada)', () => {
+  const { nome, conteudo } = lerMigracao('0063')
+  assert.match(conteudo, /motivo_arquivamento/, `${nome} cria o campo do motivo`)
+  assert.match(conteudo, /arquivado_em/, `${nome} cria o campo da data`)
+  assert.match(conteudo, /arquivado_por/, `${nome} cria o campo do autor`)
+  assert.match(conteudo, /arquivou/, `${nome} ampliou o log com "arquivou"/"desarquivou"`)
+
+  // e as regras resultantes no esquema REAL são as do S2:
+  const esperadoUpdate =
+    "(@request.auth.role != 'leitura') && ( (@request.auth.id != '' && @request.body.motivo_arquivamento:changed = false && @request.body.arquivado_em:changed = false && @request.body.arquivado_por:changed = false) || (@request.auth.role = 'admin') )"
+  assert.equal(regra('pacientes', 'update'), esperadoUpdate, 'update campo a campo: recepção só edita o cadastro comum')
+  assert.equal(regra('pacientes', 'delete'), "id = ''", 'exclusão segue impossível (id = vazio)')
+})
+
 // ---------- 7. cuidados que não vivem numa regra SQL (código do app) ----------
 
 function lerFonte(caminho) {
@@ -518,10 +641,35 @@ test('fotos e anexos: TODA URL de arquivo do app passa pelo token autenticado (S
   }
 })
 
-test('exclusão de pacientes: sem botão de excluir na tela (aviso de exclusão suspensa)', () => {
+test('S2 na tela: exclusão não existe (sem botão/sem função) e o aviso fala em arquivamento', () => {
   const texto = lerFonte('src/pages/Pacientes.tsx')
-  assert.match(texto, /AVISO_EXCLUSAO_SUSPENSA/, 'a tela de pacientes mostra o aviso de exclusão suspensa')
+  assert.match(texto, /AVISO_EXCLUSAO_SUSPENSA/, 'a tela de pacientes segue com o aviso no lugar do excluir')
   assert.doesNotMatch(texto, /excluirPaciente\(/, 'não existe função de excluir paciente chamada pela tela')
+  assert.match(texto, /arquivado/, 'a tela tem o fluxo de arquivados (aba do S2)')
+
+  // o diálogo do S2: motivo OBRIGATÓRIO, com sugestões, e confirmação digitando o nome
+  const dialogo = lerFonte('src/components/pacientes/DialogArquivarPaciente.tsx')
+  assert.match(dialogo, /SUGESTOES_MOTIVO/, 'o diálogo traz sugestões de motivo')
+  assert.match(dialogo, /podeConfirmar/, 'o diálogo só confirma com o motivo e a confirmação válidos')
+  assert.doesNotMatch(dialogo, /delete\(/, 'o diálogo de arquivar não chama exclusão nenhuma')
+})
+
+test('S2 no service: arquivar/desarquivar gravam motivo+data+autor, logam e a exclusão lança erro explicativo', () => {
+  const servico = lerFonte('src/services/clinica.ts')
+  assert.match(servico, /motivo_arquivamento: motivo\.trim\(\)/, 'o motivo gravado é o digitado')
+  assert.match(servico, /arquivado_em: new Date\(\)\.toISOString\(\)/, 'a data do arquivamento é gravada')
+  assert.match(servico, /arquivado_por: pb\.authStore\.record\?\.name/, 'o nome de quem arquivou é gravado')
+  assert.match(servico, /'arquivou'/, 'a ação de arquivar é logada')
+  assert.match(servico, /'desarquivou'/, 'a ação de desarquivar é logada')
+  assert.match(servico, /motivo_arquivamento: ''/, 'desarquivar zera o motivo')
+  // exclusão não existe mais: o método recusa com mensagem clara (nada é apagado)
+  assert.match(
+    servico,
+    /A exclusão de pacientes não existe mais/,
+    'pacientesService.delete lança erro explicativo em vez de apagar',
+  )
+  // arquivados saem das listas comuns: filtro de motivo vazio na busca e na lista
+  assert.match(servico, /motivo_arquivamento = ""/, 'a busca/lista comum exclui os arquivados')
 })
 
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------

@@ -88,11 +88,31 @@ export const doc: ModuloAuditoria = {
       ],
     },
     {
-      titulo: '4. Exclusão temporariamente suspensa — arquivamento em breve',
+      titulo: '4. Arquivamento de paciente — no lugar da exclusão',
       paragrafos: [
-        'A exclusão de pacientes está TEMPORARIAMENTE SUSPENSA; o arquivamento chegará em breve. Nada é apagado: nem pela tela (o botão de excluir não aparece mais na lista), nem pelo servidor (qualquer pedido de exclusão — inclusive pela interface de programação — é recusado).',
-        'Por que a medida existe: excluir apagava o prontuário inteiro de forma permanente, mas a legislação exige guardar documentos de pacientes por no mínimo 20 anos. Até a solução definitiva — o ARQUIVAMENTO, com motivo, data e o prontuário guardado para a guarda legal — chegar na próxima fase, a exclusão fica fechada dos dois lados.',
-        'Na tela de Pacientes, um aviso com fundo destacado explica a suspensão no lugar onde o botão de excluir estava. O aviso aparece para administrador e recepção.',
+        'A exclusão de pacientes NÃO EXISTE MAIS — nem pela tela (não há botão de excluir), nem pelo servidor (qualquer pedido de exclusão — inclusive pela interface de programação — é recusado para qualquer perfil, administrador incluído). No lugar dela está o ARQUIVAMENTO: nada é apagado, os dados ficam guardados para consulta futura.',
+        'Por que o arquivamento: excluir apagava o prontuário inteiro de forma permanente, mas a legislação exige guardar documentos de pacientes por no mínimo 20 anos (Lei 13.787/2018). Arquivando, a clínica cumpre a guarda legal e mantém o cadastro limpo no dia a dia.',
+        'Quem arquiva: SOMENTE o ADMINISTRADOR. A regra vale no servidor, campo a campo — a recepção continua editando o cadastro comum (telefone, endereço, preferências…), mas qualquer tentativa de arquivar ou desarquivar vindo dela, da conta de leitura ou de alguém sem login é recusada. Se um paciente arquivado tiver consulta futura agendada, o diálogo avisa antes de concluir.',
+      ],
+      listas: [
+        {
+          titulo: 'Como funciona o arquivamento (somente administrador)',
+          itens: [
+            'Motivo OBRIGATÓRIO, com sugestões prontas: transferiu de clínica, desistiu do tratamento, falecimento, duplicidade/cadastro errado ou outro (com texto livre).',
+            'Confirmação digitando o nome do paciente na frase, para nenhum arquivamento acontecer por engano.',
+            'Gravados junto do paciente: o motivo, a data/hora e o nome de quem arquivou.',
+            'O arquivamento (e o desarquivamento) fica registrado no log de auditoria: quem fez, quando e com qual motivo.',
+          ],
+        },
+        {
+          titulo: 'O que acontece com o paciente arquivado',
+          itens: [
+            'Some de TODAS as listas do aplicativo: busca de pacientes, Agenda, Painel de Oportunidades, Marketing e Financeiro — o dia a dia fica limpo, sem cadastros inativos no caminho.',
+            'Os dados NÃO são apagados: o histórico do prontuário, os atendimentos e os lançamentos continuam guardados para consulta futura (guarda legal de 20 anos).',
+            'Na tela de Pacientes, o administrador tem a aba "Arquivados" exclusiva, com o motivo, a data e quem arquivou cada paciente.',
+            'Na aba "Arquivados" o administrador pode DESARQUIVAR: o paciente volta imediatamente a todas as listas comuns, como se nunca tivesse saído.',
+          ],
+        },
       ],
     },
     {
