@@ -15,7 +15,9 @@ export const doc: ModuloAuditoria = {
           titulo: 'Busca',
           itens: [
             'A busca aceita nome E telefone — dá para achar o paciente digitando parte do nome ou os números do telefone.',
-            'A busca ignora acentos e maiúsculas/minúsculas: "maria" acha "Maria", "José" acha "jose".',
+            'A busca ignora acentos e maiúsculas/minúsculas: "maria" acha "Maria", "jose" acha "José" (item C7 do Plano de Correções, CONCLUÍDO).',
+            'A busca é um FILTRO LOCAL: o texto digitado é comparado com a lista de pacientes já aberta no próprio aplicativo, depois de tirar os acentos dos dois lados — nunca é enviado como filtro ao servidor. Por isso caracteres especiais (aspas, parênteses, símbolos) não quebram a busca e nada da base é exposto por ela.',
+            'O MESMO comportamento vale em todos os campos de busca de paciente do sistema: Novo Agendamento, Contas a Receber, planejamentos, mensagens e diálogos da consulta — todo campo que usa o componente padrão de busca com lista normaliza acentos da mesma forma.',
             'O resultado atualiza enquanto se digita, sem precisar apertar Enter.',
           ],
         },

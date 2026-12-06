@@ -299,6 +299,8 @@ export const PacientesPage: React.FC = () => {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     // C7 — a filtragem é local (pacientesFiltrados abaixo); nada a recarregar.
+    // Sem preventDefault o form recarregaria a página — só segurar o submit.
+    e.preventDefault()
   }
 
   const handleOpenCreate = () => {

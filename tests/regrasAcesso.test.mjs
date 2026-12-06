@@ -1081,11 +1081,14 @@ test('C5 (geradores): TODA parcela nasce do mesmo dia do mês — aceite, Gerar 
   // o vício antigo (soma fixa de 30 dias) não pode ter voltado
   assert.doesNotMatch(financeiro, /\+ 30\s*\*\s*i/, 'não existe mais a soma fixa de 30 dias por parcela')
 
-  // o helper é compartilhado por TODOS os geradores de parcela
+  // o helper é compartilhado por TODOS os geradores de parcela.
+  // As despesas parceladas NÃO calculam vencimento na tela: o
+  // despesasService.create (em src/services/financeiro.ts) gera as parcelas
+  // filhas com vencimentosParcelas — já coberto pelas asserções do objeto
+  // `financeiro` acima (mesmo arquivo do service).
   for (const gerador of [
     'GerarReceitaPlanejamentoDialog', // aceite do Planejamento
     'NovaReceitaDialog', // Novo Recebimento
-    'NovaDespesaDialog', // despesas parceladas
   ]) {
     const tela = lerFonte(`src/components/financeiro/${gerador}.tsx`)
     assert.match(
@@ -1166,6 +1169,8 @@ test('C7 (telas): Pacientes, Novo agendamento, BuscaComLista e Financeiro/Recebe
   const buscaLista = lerFonte('src/components/busca/BuscaComLista.tsx')
   assert.match(buscaLista, /from '@\/lib\/busca'/, 'BuscaComLista usa o helper central')
   assert.doesNotMatch(buscaLista, /function normalizarBusca/, 'a normalização duplicada saiu do componente')
+  assert.match(buscaLista, /casaBusca\(/, 'o filtro interno do BuscaComLista passa por casaBusca')
+  assert.doesNotMatch(buscaLista, /normalizarBusca\(/, 'não sobrou chamada ao helper duplicado')
 
   // Contas a receber: o alvo concatenado passa por casaBusca (antes era toLowerCase)
   const receber = lerFonte('src/pages/FinanceiroReceber.tsx')

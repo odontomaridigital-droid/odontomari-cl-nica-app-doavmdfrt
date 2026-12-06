@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, Check, ChevronDown } from 'lucide-react'
-import { semAcento } from '@/lib/busca'
+import { casaBusca } from '@/lib/busca'
 
 /**
  * BuscaComLista — o padrão único de busca do Odontomari.
@@ -54,11 +54,6 @@ interface BuscaComListaProps {
   alturaMaxima?: number
 }
 
-/** C7 — centralizada em src/lib/busca.ts; mantida aqui por compatibilidade. */
-export function normalizarBusca(texto: string): string {
-  return semAcento(texto).trim()
-}
-
 export const BuscaComLista: React.FC<BuscaComListaProps> = ({
   itens,
   placeholder = 'Buscar...',
@@ -88,14 +83,15 @@ export const BuscaComLista: React.FC<BuscaComListaProps> = ({
   }, [])
 
   const filtrados = useMemo(() => {
-    const q = normalizarBusca(texto)
+    const q = texto.trim()
     const base = q
-      ? itens.filter((it) => {
-          const alvo = normalizarBusca(
+      ? itens.filter((it) =>
+          casaBusca(
+            // C7 — casa sem acento: 'jose' acha 'José'
             `${it.nome} ${it.detalhe || ''} ${it.termosBusca || ''} ${it.direita || ''}`,
-          )
-          return alvo.includes(q)
-        })
+            q,
+          ),
+        )
       : itens
     const ordenado = [...base]
     ordenado.sort(ordenar || ((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))
