@@ -332,11 +332,13 @@ export default function Layout() {
           </div>
         )}
         {/*
-          pb: espaco para o atalho fixo do rodape no celular — o ultimo bloco da
-          tela nao pode terminar atras da barra. views usa env() para o iPhone
-          (barra inferior do sistema).
+          Espacamentos separados (px/pt/pb) de proposito: `p-4 sm:p-6` brigava
+          com o `pb-24` e, entre 640 e 767px, o padding de baixo voltava a 24px
+          com a barra inferior ainda na tela. O `pb-24` garante o espaco da
+          barra em qualquer largura de celular; `md:pb-8` volta ao normal no
+          desktop, onde a barra nao existe.
         */}
-        <div className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto pb-24 md:pb-8">
+        <div className="flex-1 px-4 pt-4 sm:px-6 sm:pt-6 md:px-8 md:pt-8 max-w-7xl w-full mx-auto pb-24 md:pb-8">
           <Outlet />
         </div>
       </main>
