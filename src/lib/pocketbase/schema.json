@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T07:28:48.009Z",
+  "generatedAt": "2026-12-06T08:44:44.239Z",
   "collections": [
     {
       "name": "users",
@@ -348,9 +348,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "(@request.auth.role != 'leitura') && (@request.auth.id != '')",
-        "update": "(@request.auth.role != 'leitura') && (@request.auth.id != '')",
-        "delete": "(@request.auth.role != 'leitura') && (@request.auth.id != '')"
+        "create": "@request.auth.id != '' && @request.auth.role != 'leitura'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'leitura'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'leitura'"
       },
       "fields": [
         {
@@ -413,9 +413,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "(@request.auth.role != 'leitura') && (@request.auth.id != '')",
-        "update": "(@request.auth.role != 'leitura') && (@request.auth.id != '')",
-        "delete": "(@request.auth.role != 'leitura') && (@request.auth.id != '')"
+        "create": "@request.auth.id != '' && @request.auth.role != 'leitura'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'leitura'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'leitura'"
       },
       "fields": [
         {
