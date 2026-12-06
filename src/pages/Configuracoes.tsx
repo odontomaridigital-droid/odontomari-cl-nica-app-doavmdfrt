@@ -434,7 +434,8 @@ export const ConfiguracoesPage: React.FC = () => {
                       Avisar sobre fins de semana (Sábados e Domingos)
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Sábados e domingos geram aviso ao agendar, mas não impedem: a recepção decide e a consulta é gravada do mesmo jeito.
+                      Sábados e domingos geram aviso ao agendar, mas não impedem: a recepção decide
+                      e a consulta é gravada do mesmo jeito.
                     </p>
                   </div>
                   <input

@@ -227,7 +227,7 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
 
     // Grava a consulta e, se havia aviso, registra que a recepção decidiu
     // gravar mesmo assim (a decisão é dela, o registro é da clínica).
-    e.next()
+    await e.next()
 
     if (avisos.length > 0 && mudouHorario) {
       gravarLog(

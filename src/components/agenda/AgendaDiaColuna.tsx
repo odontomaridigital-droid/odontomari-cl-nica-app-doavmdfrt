@@ -137,16 +137,18 @@ export const AgendaDiaColuna: React.FC<AgendaDiaColunaProps> = ({
               </>
             )}
           </Button>
-          {!bloqueado && (
-            <Button
-              size="icon"
-              className="h-7 w-7 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white shrink-0"
-              onClick={() => onNovoAgendamento()}
-              title="Novo agendamento neste dia"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </Button>
-          )}
+          <Button
+            size="icon"
+            className="h-7 w-7 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white shrink-0"
+            onClick={() => onNovoAgendamento()}
+            title={
+              bloqueado
+                ? 'Novo agendamento (dia bloqueado: vai pedir aviso)'
+                : 'Novo agendamento neste dia'
+            }
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </Button>
         </div>
 
         {bloqueado && (
@@ -154,13 +156,13 @@ export const AgendaDiaColuna: React.FC<AgendaDiaColunaProps> = ({
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-px" />
             <span>
               {isFimDeSemana && !desbloqueadoFds
-                ? 'Fim de semana bloqueado por padrão'
-                : motivoBloqueio || 'Dia inteiro bloqueado'}
+                ? 'Fim de semana: agendar mostra aviso'
+                : `Aviso ao agendar: ${motivoBloqueio || 'dia bloqueado'}`}
             </span>
           </div>
         )}
 
-        {consultas.length === 0 && !bloqueado && (
+        {consultas.length === 0 && (
           <p className="text-[11px] text-slate-400 text-center py-2">Sem consultas</p>
         )}
 
