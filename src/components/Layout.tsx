@@ -311,8 +311,17 @@ export default function Layout() {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      {/*
+        Area de conteudo.
+
+        NO CELULAR o `main` NAO pode ser container de rolagem: quem rola e a
+        pagina (body). A grade da agenda passa de 620px de altura, preenche a
+        tela e, com `overflow-y-auto` aqui, o gesto de arrastar sobre a grade
+        ficava preso dentro dela — o dono nao conseguia subir para os filtros
+        nem descer para a legenda (relato de 06/12/2026). No desktop (md:) a
+        rolagem interna continua como sempre foi.
+      */}
+      <main className="flex-1 flex flex-col min-w-0 md:overflow-y-auto">
         {/* Aviso de perfil: a conta só-leitura navega tudo, mas não grava. */}
         {isLeitura && (
           <div className="bg-slate-200/80 border-b border-slate-300 px-4 py-1.5">
@@ -322,13 +331,21 @@ export default function Layout() {
             </p>
           </div>
         )}
-        <div className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
+        {/*
+          pb: espaco para o atalho fixo do rodape no celular — o ultimo bloco da
+          tela nao pode terminar atras da barra. views usa env() para o iPhone
+          (barra inferior do sistema).
+        */}
+        <div className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto pb-24 md:pb-8">
           <Outlet />
         </div>
       </main>
 
       {/* Mobile Bottom Quick Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around py-2 px-1 z-30 shadow-lg">
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around px-1 pt-2 z-30 shadow-lg"
+        style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
+      >
         <button
           onClick={() => navigate('/agenda')}
           className={cn(
