@@ -311,18 +311,15 @@ export const NovoAgendamentoPage: React.FC = () => {
           }
         }
       }
-      // Fim de semana sem desbloqueio continua IMPEDINDO (regra mantida, por
-      // enquanto). É checado aqui para a mensagem ser clara antes de abrir o
-      // aviso de bloqueio/sobreposição — não é um aviso, é recusa.
+      // Fim de semana também é AVISO (regra do dono, 06/12/2026): a config
+      // `bloquear_fins_de_semana` continua existindo, mas não impede mais. O
+      // registro "desbloqueio_fds" significa que a clínica abriu o dia, então
+      // nele não há aviso.
       const isWeekendDay = isWeekend(date)
-      const bloqueiaFds = config?.bloquear_fins_de_semana ?? true
+      const avisaFds = config?.bloquear_fins_de_semana ?? true
       const desbloqueadoFds = bloqs.some((b) => b.tipo === 'desbloqueio_fds')
-      if (isWeekendDay && bloqueiaFds && !desbloqueadoFds) {
-        setError(
-          'Fim de semana bloqueado para atendimentos. Para atender neste dia, desbloqueie a data na agenda (ou peça ao administrador).',
-        )
-        setSubmitting(false)
-        return
+      if (isWeekendDay && avisaFds && !desbloqueadoFds) {
+        bloqueiosDoDia.push('É fim de semana — a clínica atende em fim de semana só por exceção.')
       }
 
       const dayConsultas = await consultasService.getByDate(date)

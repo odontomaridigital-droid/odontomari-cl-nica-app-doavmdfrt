@@ -1,26 +1,25 @@
 // C3 + C4 (Fase 3 do Plano de Correções Revisado) — Agenda.
 //
-// REGRA ATUAL (decisão do dono, 06/12): o app AVISA, a recepção DECIDE.
+// REGRA ATUAL (decisão do dono, 06/12/2026): o app AVISA, a recepção DECIDE.
 //
 // O que este hook faz NO SERVIDOR (não só na tela):
 //   1. AVISO — consulta (criar ou editar) que caia sobre um BLOQUEIO de agenda
 //      (dia inteiro bloqueado ou faixa de horário bloqueada) é GRAVADA
 //      normalmente; o servidor registra na auditoria que ela foi gravada em
-//      data bloqueada, com o motivo. O único registro de bloqueio que não gera
-//      aviso é o "desbloqueio_fds" (que a clínica usa para abrir sábado e
-//      domingo excepcionalmente).
+//      data bloqueada, com o motivo. O registro "desbloqueio_fds" não gera
+//      aviso (é a declaração de que a clínica abriu aquele fim de semana).
 //   2. AVISO — consulta com CHOQUE de horário também é GRAVADA; a auditoria
 //      registra a sobreposição, dizendo com qual atendimento conflitou.
 //      Consultas canceladas não contam; a própria consulta em edição não
 //      conflita consigo mesma.
-//   3. AVISO — FIM DE SEMANA (config `bloquear_fins_de_semana`) também virou
-//      aviso: a consulta é gravada e a auditoria registra o motivo. A config
-//      continua existindo, mas deixou de impedir (regra do dono, 06/12/2026).
-//      O registro `desbloqueio_fds` continua valendo como declaração de que a
-//      clínica abriu aquele fim de semana, então nele não há aviso.
+//   3. BLOQUEIO (mantido, aguardando confirmação do dono) — FIM DE SEMANA sem
+//      desbloqueio continua RECUSADO conforme `bloquear_fins_de_semana`.
+//      Exceção única: data ANTERIOR a hoje (registro de histórico, como a
+//      importação de atendimentos antigos) é gravada — não é agendamento novo.
+//      A tela (NovoAgendamento) recusa antes, com mensagem clara.
 //   4. Data/hora inválidas continuam recusadas (integridade do dado, não rotina).
 //   5. REMARCAÇÃO (update que muda data e/ou horário) gera log próprio
-//      ("remarcou"), com DE quando PARA quando.
+//      ("remarcou"), com DE quando PARA quando — valor incluído na migração 0071.
 //
 // O aviso só vira log quando a DATA ou o HORÁRIO mudam de fato: alterar status
 // ou observação de uma consulta antiga não polui a auditoria.
@@ -59,7 +58,7 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
     const d = new Date(data + 'T12:00:00Z')
     return isNaN(d.getTime()) ? -1 : d.getUTCDay()
   }
-  // Hoje em UTC, no formato AAAA-MM-DD (mesmo critério que a data grava).
+  // Hoje em UTC, no formato AAAA-MM-DD (o mesmo critério em que a data grava).
   function hojeUtc() {
     const agora = new Date()
     return (
@@ -170,25 +169,32 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
       }
     }
 
-    // Fim de semana: a clínica avisa por padrão, salvo desbloqueio explícito.
-    // NADA impede a gravação: a consulta entra e a auditoria registra o motivo
-    // (regra do dono, 06/12/2026). A config continua existindo e decide se há
-    // aviso — o registro "desbloqueio_fds" significa que a clínica abriu o dia.
+    // Fim de semana: a clínica bloqueia por padrão, salvo desbloqueio explícito.
+    // ESTE é o único bloqueio que continua impedindo — e só de hoje em diante:
+    // atendimento antigo (importação de histórico) é registro, não agendamento.
     const ds = diaSemana(data)
-    if ((ds === 0 || ds === 6) && !temDesbloqueio) {
-      let avisarFds = true
+    if ((ds === 0 || ds === 6) && !temDesbloqueio && data >= hojeUtc()) {
+      let bloquearFds = true
       try {
         const cfg = $app.findFirstRecordByFilter(
           'configuracoes',
           "chave = 'bloquear_fins_de_semana'",
         )
         const bruto = String(cfg.getString('valor') || '').trim().replace(/^"|"$/g, '')
-        avisarFds = bruto !== 'false'
+        bloquearFds = bruto !== 'false'
       } catch (err) {
-        avisarFds = true // sem registro da chave: padrão da clínica é avisar
+        bloquearFds = true // sem registro da chave: padrão da clínica é bloquear
       }
-      if (avisarFds) {
-        avisos.push('fim de semana (' + (ds === 0 ? 'domingo' : 'sábado') + ')')
+      if (bloquearFds) {
+        gravarLog(
+          e,
+          'recusou',
+          'Tentou salvar consulta em fim de semana bloqueado — ' +
+            dataCurta(data) + ' ' + String(rec.get('hora_inicio') || ''),
+        )
+        throw new BadRequestError(
+          'Fim de semana bloqueado para atendimentos (é possível desbloquear uma data específica na agenda).',
+        )
       }
     }
 

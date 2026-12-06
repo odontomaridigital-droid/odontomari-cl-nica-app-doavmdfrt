@@ -1180,6 +1180,100 @@ test('C7 (telas): Pacientes, Novo agendamento, BuscaComLista e Financeiro/Recebe
 
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------
 
+// ---------- 9. Q3/Q4 — leveza: telas sob demanda e listas grandes ----------
+
+// Q3 congela a ARQUITETURA do carregamento: cada tela da rota é importada com
+// React.lazy (bloco separado, baixado só quando aberta) e o bundle PRINCIPAL
+// contém apenas o caminho mínimo — App, base, layout, login e a tela inicial.
+// Assim ninguém volta a importar uma tela direto (o que devolveria todo o
+// peso das bibliotecas de PDF/planilha/gráficos para a abertura).
+test('Q3 (App): todas as telas de rota são React.lazy e o bundle principal carrega só o caminho mínimo', () => {
+  const app = lerFonte('src/App.tsx')
+
+  // nenhuma tela da rota é importada direto — todas vêm de lazy
+  assert.doesNotMatch(
+    app,
+    /import\s+(Login|Pacientes|Agenda|Prontuario|Financeiro\w*)Page\s+from/,
+    'nenhuma tela de rota é importada direto (toda via lazy)',
+  )
+  const preguiosas = app.match(/lazy\(\(\)\s*=>\s*import\('([^']+)'\)\)/g) ?? []
+  assert.ok(preguicosas.length >= 15, `as telas de rota são lazy (encontradas: ${preguicosas.length})`)
+  for (const tela of ['Login', 'Agenda', 'Pacientes', 'Prontuario', 'FinanceiroReceber', 'FinanceiroPagar']) {
+    assert.match(
+      app,
+      new RegExp(`lazy\\(\\(\\)\\s*=>\\s*import\\('[^']*${tela}'\\)\\)`),
+      `${tela} é carregada sob demanda (lazy)`,
+    )
+  }
+  // fallback de carregamento visível ao usuário
+  assert.match(app, /Carregando tela\.\.\./, 'o fallback de tela carregando existe (Suspense)')
+
+  // o caminho do PRIMEIRO abrir continua no bundle principal: base, layout,
+  // login e a tela inicial — tudo importado DIRETO (sem lazy)
+  for (const caminho of ["'./pages/Index'", "'./components/Layout'", "'./pages/Login'"]) {
+    assert.match(app, new RegExp(`import\\s+\\w+\\s+from\\s+${caminho}`), `${caminho} segue no bundle principal`)
+  }
+  // a rota inicial usa o Index do bundle principal (não um lazy)
+  const rotaRaiz = app.match(/<Route\s+path="\/"\s+element=\{([^}]+)\}/)?.[1] ?? ''
+  assert.match(rotaRaiz, /Index/, 'a rota / renderiza o Index do bundle principal')
+  assert.doesNotMatch(rotaRaiz, /Suspense/, 'a rota / não depende do carregamento sob demanda')
+})
+
+// Q4 congela a DECISÃO da leveza das listas: os Logs já são paginados no
+// servidor; Pacientes exibe em blocos ("carregar mais") sem mudar totais nem
+// busca; e Receber/Pagar/Agenda MANTÊM lista inteira em memória — porque os
+// resumos e a busca sem acento (C7) são calculados sobre ela no aplicativo.
+// Se um dia alguém paginar essas telas no servidor, estes testes acordam.
+test('Q4 (logs): os logs de auditoria são paginados no SERVIDOR (getList por página)', () => {
+  const logs = lerFonte('src/services/logsAuditoria.ts')
+  assert.match(logs, /getList\(/, 'a listagem de logs usa getList (páginas do servidor)')
+  assert.match(logs, /perPage:\s*30/, 'a página de logs traz 30 registros')
+})
+
+test('Q4 (pacientes): exibição em blocos com "Carregar mais" — totais e busca continuam sobre a lista TODA', () => {
+  const pacientes = lerFonte('src/pages/Pacientes.tsx')
+
+  // a exibição é uma fatia da lista já filtrada, em blocos
+  assert.match(pacientes, /QTD_POR_BLOCO\s*=\s*60/, 'o bloco de exibição é de 60 cartões')
+  assert.match(
+    pacientes,
+    /pacientesVisiveis\s*=\s*useMemo\(\s*\(\)\s*=>\s*pacientesFiltrados\.slice\(0,\s*qtdExibida\)/,
+    'a exibição é fatia da lista FILTRADA (nunca da bruta — busca preservada)',
+  )
+  assert.match(pacientes, /Carregar mais pacientes/, 'o botão "Carregar mais pacientes" existe')
+  assert.match(pacientes, /aindaFaltamPacientes\s*=\s*pacientesFiltrados\.length\s*>\s*pacientesVisiveis\.length/, 'o botão aparece só quando falta lista')
+  // o filtro da lista INTEIRA continua sendo o casaBusca do C7
+  assert.match(pacientes, /casaBusca/, 'a busca sem acento (C7) segue aplicada à lista completa')
+  // e a contagem exibida considera TODA a lista filtrada (não só a fatia)
+  assert.match(pacientes, /\{pacientesVisiveis\.length\} de \{pacientesFiltrados\.length\}/, 'a contagem mostra "visíveis de total"')
+
+  // o service de pacientes NÃO virou paginação de servidor (quebraria totais/busca)
+  const service = lerFonte('src/services/clinica.ts')
+  assert.doesNotMatch(service, /pacientesService[\s\S]{0,200}getList/, 'pacientes não busca por página no servidor')
+})
+
+test('Q4 (decisão documentada): Receber, Pagar e Agenda mantêm lista INTEIRA (resumos e busca dependem dela)', () => {
+  // os resumos do financeiro são calculados no aplicativo sobre a lista completa
+  const receber = lerFonte('src/pages/FinanceiroReceber.tsx')
+  assert.match(receber, /casaBusca\(`\$\{p\.nome_paciente\}/, 'a busca sem acento (C7) do Receber segue sobre a lista em memória')
+
+  const pagar = lerFonte('src/pages/FinanceiroPagar.tsx')
+  assert.match(pagar, /casaBusca\(`\$\{d\.fornecedor\}/, 'a busca sem acento (C7) do Pagar segue sobre a lista em memória')
+
+  // a agenda carrega o intervalo da semana inteiro (não por página)
+  const agenda = lerFonte('src/pages/Agenda.tsx')
+  assert.match(agenda, /getByDateRange/, 'a agenda busca o intervalo da semana completo')
+
+  // e a DECISÃO está registrada nos documentos vivos (plano + módulo 17)
+  const plano = lerFonte('src/lib/auditoria/planoCorrecoesRevisado.ts')
+  assert.match(plano, /Q4 — CONCLUÍDO COM LIMITAÇÃO REGISTRADA/, 'a decisão do Q4 está no documento vivo do plano')
+  assert.match(plano, /paginar pelo servidor quebraria esses totais e essa busca/, 'a limitação do Q4 está explicada no plano')
+  const modulo17 = lerFonte('src/lib/auditoria/modulo17.ts')
+  assert.match(modulo17, /LIMITAÇÃO REGISTRADA/, 'a limitação do Q4 está no módulo de desempenho')
+  // a Fase 3 está fechada por inteiro
+  assert.match(plano, /Fase 3 — CONCLUÍDA POR INTEIRO/, 'o título da Fase 3 está fechado no plano')
+})
+
 test('coleções essenciais continuam no esquema (alarme se algo for renomeado/apagado)', () => {
   const essenciais = [
     'users', 'pacientes', 'consultas', 'prontuarios', 'anamneses', 'anexos',

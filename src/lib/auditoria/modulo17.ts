@@ -42,5 +42,13 @@ export const doc: ModuloAuditoria = {
         'Sessão e segurança: o login no celular é o mesmo do computador — administrador e recepção veem exatamente as mesmas telas permitidas ao seu perfil — e o botão "Sair" encerra a sessão no aparelho.',
       ],
     },
+    {
+      titulo: 'Desempenho — abertura leve e listas grandes',
+      paragrafos: [
+        'CARREGAMENTO SOB DEMANDA (concluído — item Q3 do Plano de Correções): o aplicativo não carrega mais todas as telas de uma vez na abertura. Cada tela é baixada pelo navegador só no momento em que é aberta e fica guardada para as visitas seguintes; enquanto o bloco chega, aparece o aviso "Carregando tela..." no lugar do conteúdo. A tela inicial (painel) continua vindo junto com a base do sistema, para o primeiro abrir ser imediato. Em celular com sinal fraco, quem abre o sistema não baixa mais o peso das bibliotecas de PDF, planilha e gráficos das telas que não vai usar.',
+        'LISTAS GRANDES (concluído com limitação registrada — item Q4 do Plano de Correções): 1) os Logs de Auditoria são entregues pelo servidor em blocos de 30 registros, com navegação de página — a tela nunca carrega o histórico inteiro. 2) Na tela de Pacientes, a exibição é POR BLOCOS de 60 cartões, com botão "Carregar mais pacientes" ao fim — a navegação fica leve desde o primeiro abrir; a contagem e a busca (sem acento) continuam considerando TODA a lista, sem mudança de comportamento.',
+        'LIMITAÇÃO REGISTRADA (Financeiro e Agenda): em Contas a Receber, Contas a Pagar e na Agenda, a lista segue carregada INTEIRA, por decisão documentada — os totais de resumo (abertas, atrasadas, pagas) e a busca sem acento são calculados no aplicativo sobre a lista completa, e o filtro do servidor não ignora acento nem calcula esses totais; paginar por lá quebraria totais e busca. Enquanto a clínica tiver milhares — e não dezenas de milhares — de registros, a navegação segue fluida; quando esse volume chegar, os resumos precisarão primeiro migrar para o servidor, e só então essas listas poderão ser paginadas.',
+      ],
+    },
   ],
 }
