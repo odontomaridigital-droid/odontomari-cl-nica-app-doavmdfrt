@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
-import pb, { EVENTO_SESSAO_ENCERRADA } from '@/lib/pocketbase/client'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
+import pb, { ehErroDeRede, EVENTO_SESSAO_ENCERRADA } from '@/lib/pocketbase/client'
 import { User } from '@/types'
 import { toast } from '@/hooks/use-toast'
 
@@ -34,6 +34,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  // C6 — evita empilhar o mesmo aviso "Sem conexão" a cada requisição falha
+  // enquanto a internet está fora (um aviso até a conexão voltar).
+  const avisoSemConexaoAberto = useRef(false)
 
   const mapRecordToUser = (record: any): User => {
     return {
@@ -58,12 +61,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setUser(null)
       }
-    } catch {
-      pb.authStore.clear()
-      setUser(null)
+    } catch (err) {
+      // C6 — sem internet ao abrir o app NÃO desloga: a sessão gravada fica.
+      if (ehErroDeRede(err)) {
+        setUser(pb.authStore.isValid ? mapRecordToUser(pb.authStore.record) : null)
+        avisoSemConexao()
+      } else {
+        pb.authStore.clear()
+        setUser(null)
+      }
     } finally {
       setIsLoading(false)
     }
+  }
+
+  /** C6 — aviso de rede, uma única vez por quedas seguidas de conexão. */
+  const avisoSemConexao = () => {
+    if (avisoSemConexaoAberto.current) return
+    avisoSemConexaoAberto.current = true
+    toast({
+      title: 'Sem conexão.',
+      description: 'Tente novamente quando a internet voltar.',
+      variant: 'destructive',
+      duration: 6000,
+      onOpenChange: (aberto) => {
+        if (!aberto) avisoSemConexaoAberto.current = false
+      },
+    })
   }
 
   useEffect(() => {
@@ -115,7 +139,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const record = await pb.collection('users').getOne(pb.authStore.record.id)
         setUser(mapRecordToUser(record))
       } catch (err) {
-        console.error('Error refreshing user:', err)
+        // C6 — rede fora: mantém os dados que já estão em memória.
+        if (!ehErroDeRede(err)) console.error('Error refreshing user:', err)
       }
     }
   }

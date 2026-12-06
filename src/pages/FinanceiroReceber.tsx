@@ -42,6 +42,7 @@ import {
 } from '@/types'
 import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { hojeIso, somenteData } from '@/lib/datas'
+import { casaBusca } from '@/lib/busca'
 
 type AbaFiltro = StatusParcelaFiltro
 
@@ -125,10 +126,8 @@ export function FinanceiroReceberPage() {
       if (aba === 'atrasadas' && !parcelasService.estaAtrasada(p, hoje)) return false
       if (de && somenteData(p.vencimento) < de) return false
       if (ate && somenteData(p.vencimento) > ate) return false
-      if (q) {
-        const alvo = `${p.nome_paciente} ${p.descricao_receita} ${p.nome_area}`.toLowerCase()
-        if (!alvo.includes(q)) return false
-      }
+      if (q && !casaBusca(`${p.nome_paciente} ${p.descricao_receita} ${p.nome_area}`, q))
+        return false
       return true
     })
   }, [parcelas, aba, de, ate, busca, hoje])

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { pacientesService } from '@/services/clinica'
 import { Consulta, Paciente, PreferenciaHorarioTipo } from '@/types'
@@ -15,7 +15,7 @@ import { comprimirImagem } from '@/lib/imagemUpload'
 import { ultimoAtendimentoPorPaciente } from '@/lib/ultimoAtendimento'
 import { consultasService } from '@/services/clinica'
 import { DialogConsultaRealizada } from '@/components/DialogConsultaRealizada'
-import { useDebounce } from '@/hooks/use-debounce'
+
 import { urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
@@ -23,6 +23,7 @@ import { CampoComIA } from '@/components/voz/CampoComIA'
 import { DialogArquivarPaciente } from '@/components/pacientes/DialogArquivarPaciente'
 import { PacientesArquivadosAba } from '@/components/pacientes/PacientesArquivadosAba'
 import { hojeIso } from '@/lib/datas'
+import { casaBusca } from '@/lib/busca'
 import { Archive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -184,10 +185,13 @@ export const PacientesPage: React.FC = () => {
     }
   }
 
-  const loadPacientes = async (query = '') => {
+  // C7 — a lista inteira vem do servidor uma vez e a busca filtra LOCAL, sem
+  // acento (o filtro `~` do banco não acha 'jose' em 'José'). Lista de clínica
+  // é pequena — nada de trocar de requisição a cada tecla.
+  const loadPacientes = async () => {
     setLoading(true)
     try {
-      const data = query ? await pacientesService.search(query) : await pacientesService.getAll()
+      const data = await pacientesService.getAll()
       setPacientes(data)
     } catch (err: any) {
       toast({
@@ -199,9 +203,6 @@ export const PacientesPage: React.FC = () => {
       setLoading(false)
     }
   }
-
-  // Busca enquanto digita: espera a pessoa parar por um instante e busca sozinha.
-  const buscaComAtraso = useDebounce(searchQuery, 350)
 
   // S2 — pacientes arquivados (somente admin vê a aba e carrega a lista).
   const carregarArquivados = async () => {
@@ -252,7 +253,7 @@ export const PacientesPage: React.FC = () => {
     })
     setArquivandoPaciente(null)
     setAba('ativos')
-    await Promise.all([loadPacientes(searchQuery), carregarArquivados()])
+    await Promise.all([loadPacientes(), carregarArquivados()])
   }
 
   const handleDesarquivar = async (p: Paciente) => {
@@ -260,7 +261,7 @@ export const PacientesPage: React.FC = () => {
     try {
       await pacientesService.desarquivarPaciente(p.id)
       toast({ title: 'Paciente desarquivado', description: `${p.nome} voltou às listas comuns.` })
-      await Promise.all([loadPacientes(searchQuery), carregarArquivados()])
+      await Promise.all([loadPacientes(), carregarArquivados()])
     } catch (err: any) {
       toast({
         title: 'Erro ao desarquivar',
@@ -273,9 +274,9 @@ export const PacientesPage: React.FC = () => {
   }
 
   useEffect(() => {
-    loadPacientes(buscaComAtraso)
+    loadPacientes()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buscaComAtraso])
+  }, [])
 
   // Consultas realizadas — busca ÚNICA (sem N+1); a "última" de cada paciente é
   // derivada em memória. Recarrega junto com a lista (ex.: após nova consulta).
@@ -297,8 +298,7 @@ export const PacientesPage: React.FC = () => {
   }, [])
 
   const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    loadPacientes(searchQuery)
+    // C7 — a filtragem é local (pacientesFiltrados abaixo); nada a recarregar.
   }
 
   const handleOpenCreate = () => {
@@ -400,7 +400,7 @@ export const PacientesPage: React.FC = () => {
       }
 
       setDialogOpen(false)
-      loadPacientes(searchQuery)
+      loadPacientes()
       carregarUltimos()
     } catch (err: any) {
       toast({
@@ -412,6 +412,18 @@ export const PacientesPage: React.FC = () => {
       setSaving(false)
     }
   }
+
+  // C7 — busca sem acento, em memória: 'jose' acha 'José' (nome, telefone ou CPF).
+  const pacientesFiltrados = useMemo(() => {
+    const q = searchQuery.trim()
+    if (!q) return pacientes
+    return pacientes.filter(
+      (p) =>
+        casaBusca(p.nome, q) ||
+        p.telefone.includes(q) ||
+        (p.cpf || '').replace(/\D/g, '').includes(q.replace(/\D/g, '')),
+    )
+  }, [pacientes, searchQuery])
 
   // S2 do plano de correções: a exclusão de pacientes está SUSPENSA — o botão
   // saiu da lista e o aviso abaixo explica. O servidor também recusa qualquer
@@ -529,7 +541,7 @@ export const PacientesPage: React.FC = () => {
                 <div className="w-8 h-8 border-3 border-marca-vermelho border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                 <p className="text-xs text-slate-500">Carregando lista de pacientes...</p>
               </div>
-            ) : pacientes.length === 0 ? (
+            ) : pacientesFiltrados.length === 0 ? (
               <Card className="border-dashed border-2 border-slate-200 shadow-none text-center p-8 bg-white">
                 <Users className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                 <h3 className="font-medium text-slate-700 text-sm">Nenhum paciente cadastrado</h3>
@@ -551,7 +563,7 @@ export const PacientesPage: React.FC = () => {
               </Card>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {pacientes.map((p) => (
+                {pacientesFiltrados.map((p) => (
                   <Card
                     key={p.id}
                     onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}

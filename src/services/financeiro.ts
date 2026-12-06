@@ -459,7 +459,8 @@ export const despesasService = {
 
   /** Lança a despesa do mês seguinte a partir de uma recorrente paga. */
   async criarProximaRecorrencia(despesa: Despesa): Promise<Despesa> {
-    const proximoVencimento = addDays(somenteData(despesa.vencimento), 30)
+    // C5 — recorrência mensal no mesmo dia (31/jan → 28/29 fev), não +30 dias.
+    const proximoVencimento = mesmoDiaMesSeguinte(despesa.vencimento, 1)
     return this.create({
       descricao: despesa.descricao,
       categoria: despesa.categoria,

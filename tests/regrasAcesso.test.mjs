@@ -1046,6 +1046,133 @@ test('C3 (tela): o botão Remarcar existe no diálogo da consulta da Agenda', ()
   assert.match(dialogo, /O id e o status da consulta são mantidos/, 'o diálogo explica que id e status são mantidos')
 })
 
+// ---------- 7.5 C5 — parcelas vencem no MESMO DIA do mês (não a cada 30 dias) ----------
+
+// O helper puro é importado direto: vencimento de parcela é lógica de data e
+// tem que ser testada de verdade, não só por leitura de código.
+test('C5 (helper): 15/jan + 1..12 meses vence todo dia 15 (não a cada 30 dias)', async () => {
+  const { mesmoDiaMesSeguinte } = await import('../src/lib/parcelas.ts')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-15', 1), '2025-02-15', '15/jan + 1 = 15/fev (não 14/fev de 30 dias)')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-15', 6), '2025-07-15', '15/jan + 6 = 15/jul')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-15', 12), '2026-01-15', '15/jan + 12 = 15/jan do ano seguinte')
+  // 15/jan + 1 ≠ 14/fev (o bug de "a cada 30 dias" que o C5 fecha)
+  assert.notEqual(mesmoDiaMesSeguinte('2025-01-15', 1), '2025-02-14')
+})
+
+test('C5 (helper): fim de mês — 31/jan + 1 = 28/fev (29 em bissexto) e volta ao dia 31 depois', async () => {
+  const { mesmoDiaMesSeguinte } = await import('../src/lib/parcelas.ts')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-31', 1), '2025-02-28', '31/jan + 1 = 28/fev (não 03/mar de 30+1)')
+  assert.equal(mesmoDiaMesSeguinte('2024-01-31', 1), '2024-02-29', '31/jan + 1 = 29/fev em ano bissexto')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-31', 2), '2025-03-31', '31/jan + 2 = 31/mar (volta ao dia cheio)')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-31', 3), '2025-04-30', '31/jan + 3 = 30/abr (mês curto → último dia)')
+  assert.equal(mesmoDiaMesSeguinte('2025-01-31', 12), '2026-01-31', '31/jan + 12 = 31/jan do ano seguinte')
+})
+
+test('C5 (geradores): TODA parcela nasce do mesmo dia do mês — aceite, Gerar recebimento, Novo Recebimento e despesas', () => {
+  const financeiro = lerFonte('src/services/financeiro.ts')
+
+  // A única fórmula de vencimento é vencimentosParcelas, e ela usa o helper mensal
+  assert.match(financeiro, /export function vencimentosParcelas/, 'vencimentosParcelas é a única fórmula de vencimento')
+  assert.match(
+    financeiro,
+    /vencimentosParcelas[\s\S]{0,400}?mesmoDiaMesSeguinte/,
+    'vencimentosParcelas usa mesmoDiaMesSeguinte (mesmo dia do mês, com ajuste de mês curto)',
+  )
+  // o vício antigo (soma fixa de 30 dias) não pode ter voltado
+  assert.doesNotMatch(financeiro, /\+ 30\s*\*\s*i/, 'não existe mais a soma fixa de 30 dias por parcela')
+
+  // o helper é compartilhado por TODOS os geradores de parcela
+  for (const gerador of [
+    'GerarReceitaPlanejamentoDialog', // aceite do Planejamento
+    'NovaReceitaDialog', // Novo Recebimento
+    'NovaDespesaDialog', // despesas parceladas
+  ]) {
+    const tela = lerFonte(`src/components/financeiro/${gerador}.tsx`)
+    assert.match(
+      tela,
+      /vencimentosParcelas/,
+      `${gerador} calcula os vencimentos pelo helper compartilhado (mesmo dia do mês)`,
+    )
+  }
+
+  const helper = lerFonte('src/lib/parcelas.ts')
+  assert.match(helper, /export function mesmoDiaMesSeguinte/, 'o helper mensal existe e é exportado')
+})
+
+// ---------- 7.6 C6 — sem internet NÃO desloga (rede ≠ conta inativa) ----------
+
+test('C6 (client): só 401 dispara EVENTO_SESSAO_ENCERRADA — erro de rede (status 0) nunca limpa a sessão', () => {
+  const client = lerFonte('src/lib/pocketbase/client.ts')
+
+  assert.match(client, /EVENTO_SESSAO_ENCERRADA/, 'o evento de sessão encerrada existe')
+  assert.match(client, /afterSend/, 'o client observa as respostas do servidor')
+  // O 401 é emitido APENAS dentro de um bloco que confere o status real da resposta
+  assert.match(
+    client,
+    /if \([\s\S]*?\.status === 401[\s\S]*?EVENTO_SESSAO_ENCERRADA/,
+    'o evento só sai quando a resposta é 401 (conta inativa — S6)',
+  )
+  // rede ≠ sessão: status 0 e AbortError são reconhecidos como erro de rede
+  assert.match(client, /ehErroDeRede/, 'o client distingue erro de rede de resposta HTTP')
+  assert.match(client, /status === 0|AbortError|Failed to fetch/, 'status 0 / AbortError / fetch falho = rede')
+})
+
+test('C6 (AuthContext): a sessão só morre com a sessão encerrada; rede guardada dá aviso e MANTÉM o login', () => {
+  const ctx = lerFonte('src/contexts/AuthContext.tsx')
+
+  assert.match(ctx, /EVENTO_SESSAO_ENCERRADA/, 'o AuthContext escuta o evento do client')
+  // limpar sessão + voltar ao login acontece SOMENTE no caminho do 401
+  assert.match(ctx, /sessaoEncerradaRef|sessaoEncerrada/, 'o caminho da sessão encerrada é explícito')
+  // o aviso do C6 existe, palavra por palavra, e NÃO mora no caminho do logout
+  assert.match(
+    ctx,
+    /Sem conexão\. Tente novamente quando a internet voltar\./,
+    'o aviso de rede do C6 existe no AuthContext',
+  )
+  assert.doesNotMatch(
+    ctx,
+    /catch[\s\S]{0,120}Sem conexão[\s\S]{0,200}(clear|logout|remove|pb\.authStore\.clear)/,
+    'o aviso de rede não vem seguido de limpeza de sessão',
+  )
+  // a limpeza de sessão fica no listener do evento (caminho 401), não num catch de rede
+  assert.match(ctx, /add\(EVENTO_SESSAO_ENCERRADA/, 'a limpeza acontece no listener do evento 401')
+})
+
+// ---------- 7.7 C7 — busca sem acento, centralizada ----------
+
+test('C7 (helper): normalização de acentos — jose acha José, MARIA acha maria', async () => {
+  const { semAcento, casaBusca } = await import('../src/lib/busca.ts')
+  assert.equal(semAcento('José'), 'jose', 'José vira jose')
+  assert.equal(semAcento('Mária'), 'maria', 'Mária vira maria')
+  assert.equal(casaBusca('José da Silva', 'jose'), true, "'jose' casa com 'José da Silva'")
+  assert.equal(casaBusca('José da Silva', 'JOSE'), true, 'maiúsculas também casam')
+  assert.equal(casaBusca('Ana Beatriz', 'joao'), false, 'termo sem relação não casa')
+})
+
+test('C7 (telas): Pacientes, Novo agendamento, BuscaComLista e Financeiro/Receber filtram sem acento', () => {
+  const busca = lerFonte('src/lib/busca.ts')
+  assert.match(busca, /normalize\('NFD'\)/, 'a normalização usa NFD + remoção de diacríticos')
+
+  // Pacientes: filtro LOCAL com casaBusca (o `~` do banco não acha 'jose' em 'José')
+  const pacientes = lerFonte('src/pages/Pacientes.tsx')
+  assert.match(pacientes, /casaBusca/, 'a lista de pacientes filtra em memória com casaBusca')
+  assert.match(pacientes, /pacientesFiltrados/, 'a filtragem é derivada da lista carregada (useMemo)')
+
+  // Novo agendamento: seleção de paciente sem acento
+  const agendamento = lerFonte('src/pages/NovoAgendamento.tsx')
+  assert.match(agendamento, /casaBusca/, 'a busca de paciente do novo agendamento ignora acentos')
+
+  // BuscaComLista: a normalização própria foi aposentada — tudo vem de src/lib/busca.ts
+  const buscaLista = lerFonte('src/components/busca/BuscaComLista.tsx')
+  assert.match(buscaLista, /from '@\/lib\/busca'/, 'BuscaComLista usa o helper central')
+  assert.doesNotMatch(buscaLista, /function normalizarBusca/, 'a normalização duplicada saiu do componente')
+
+  // Contas a receber: o alvo concatenado passa por casaBusca (antes era toLowerCase)
+  const receber = lerFonte('src/pages/FinanceiroReceber.tsx')
+  assert.match(receber, /casaBusca\(`\$\{p\.nome_paciente\}/, 'o filtro de recebimentos usa casaBusca')
+  assert.doesNotMatch(receber, /alvo\.includes\(q\)/, 'o filtro antigo com toLowerCase/includes saiu')
+})
+
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------
 
 test('coleções essenciais continuam no esquema (alarme se algo for renomeado/apagado)', () => {

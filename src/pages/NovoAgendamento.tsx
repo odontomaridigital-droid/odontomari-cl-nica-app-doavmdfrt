@@ -9,6 +9,7 @@ import {
 } from '@/services/clinica'
 import { Paciente, TipoAtendimento, ClinicaConfig } from '@/types'
 import { BuscaComLista, ItemBusca } from '@/components/busca/BuscaComLista'
+import { casaBusca } from '@/lib/busca'
 import { CampoComIA } from '@/components/voz/CampoComIA'
 import {
   getTodayDateString,
@@ -238,10 +239,12 @@ export const NovoAgendamentoPage: React.FC = () => {
     }
   }
 
+  // C7 — busca sem acento: 'jose' acha 'José' (e telefone segue direto).
   const filteredPacientes = pacientes.filter(
     (p) =>
-      p.nome.toLowerCase().includes(pacienteSearch.toLowerCase()) ||
-      p.telefone.includes(pacienteSearch),
+      casaBusca(p.nome, pacienteSearch) ||
+      p.telefone.includes(pacienteSearch.trim()) ||
+      (p.cpf || '').includes(pacienteSearch.trim()),
   )
 
   const selectedPaciente = pacientes.find((p) => p.id === selectedPacienteId)
