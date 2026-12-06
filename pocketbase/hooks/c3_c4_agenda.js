@@ -12,11 +12,11 @@
 //      registra a sobreposição, dizendo com qual atendimento conflitou.
 //      Consultas canceladas não contam; a própria consulta em edição não
 //      conflita consigo mesma.
-//   3. BLOQUEIO (mantido, aguardando confirmação do dono) — FIM DE SEMANA sem
-//      desbloqueio continua RECUSADO conforme `bloquear_fins_de_semana`.
-//      Exceção única: data ANTERIOR a hoje (registro de histórico, como a
-//      importação de atendimentos antigos) é gravada — não é agendamento novo.
-//      A tela (NovoAgendamento) recusa antes, com mensagem clara.
+//   3. AVISO — FIM DE SEMANA (config "bloquear_fins_de_semana") também virou
+//      aviso: a consulta é gravada e a auditoria registra o motivo. A config
+//      continua existindo, mas deixou de impedir (regra do dono, 06/12/2026).
+//      O registro "desbloqueio_fds" é a declaração de que a clínica abriu
+//      aquele fim de semana, então nele não há aviso.
 //   4. Data/hora inválidas continuam recusadas (integridade do dado, não rotina).
 //   5. REMARCAÇÃO (update que muda data e/ou horário) gera log próprio
 //      ("remarcou"), com DE quando PARA quando — valor incluído na migração 0071.
@@ -169,32 +169,25 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
       }
     }
 
-    // Fim de semana: a clínica bloqueia por padrão, salvo desbloqueio explícito.
-    // ESTE é o único bloqueio que continua impedindo — e só de hoje em diante:
-    // atendimento antigo (importação de histórico) é registro, não agendamento.
+    // Fim de semana: a clínica avisa por padrão, salvo desbloqueio explícito.
+    // NADA impede a gravação: a consulta entra e a auditoria registra o motivo
+    // (regra do dono, 06/12/2026). A config continua existindo e só decide se
+    // há aviso; o registro "desbloqueio_fds" indica que a clínica abriu o dia.
     const ds = diaSemana(data)
-    if ((ds === 0 || ds === 6) && !temDesbloqueio && data >= hojeUtc()) {
-      let bloquearFds = true
+    if ((ds === 0 || ds === 6) && !temDesbloqueio) {
+      let avisarFds = true
       try {
         const cfg = $app.findFirstRecordByFilter(
           'configuracoes',
           "chave = 'bloquear_fins_de_semana'",
         )
         const bruto = String(cfg.getString('valor') || '').trim().replace(/^"|"$/g, '')
-        bloquearFds = bruto !== 'false'
+        avisarFds = bruto !== 'false'
       } catch (err) {
-        bloquearFds = true // sem registro da chave: padrão da clínica é bloquear
+        avisarFds = true
       }
-      if (bloquearFds) {
-        gravarLog(
-          e,
-          'recusou',
-          'Tentou salvar consulta em fim de semana bloqueado — ' +
-            dataCurta(data) + ' ' + String(rec.get('hora_inicio') || ''),
-        )
-        throw new BadRequestError(
-          'Fim de semana bloqueado para atendimentos (é possível desbloquear uma data específica na agenda).',
-        )
+      if (avisarFds) {
+        avisos.push('fim de semana (' + (ds === 0 ? 'domingo' : 'sábado') + ')')
       }
     }
 
