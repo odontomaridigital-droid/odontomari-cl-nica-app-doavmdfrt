@@ -523,7 +523,6 @@ export const PacientesPage: React.FC = () => {
                     variant="ghost"
                     onClick={() => {
                       setSearchQuery('')
-                      loadPacientes('')
                     }}
                     className="text-xs sm:text-sm"
                   >

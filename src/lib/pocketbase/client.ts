@@ -38,6 +38,8 @@ export function ehErroDeRede(erro: unknown): boolean {
   return e.status === 0
 }
 
+export default pb
+
 pb.afterSend = function (response, data) {
   if (response.status === 401 && pb.authStore.isValid) {
     pb.authStore.clear()
