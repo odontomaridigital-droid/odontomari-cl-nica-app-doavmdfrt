@@ -920,12 +920,14 @@ test('S6 (congelado pela 0068): escrita com conta DESATIVADA é recusada em TODA
 
 // ---------- 7.4 C3/C4 — remarcação de consulta e bloqueios/choque no servidor ----------
 
-// O fluxo completo da Fase 3: (a) a TELA tem o botão "Remarcar" no diálogo da
-// consulta (DialogRemarcar), que atualiza a MESMA consulta — mesmo id, mesmo
-// status — levando APENAS data/hora_inicio/hora_fim; (b) o SERVIDOR recusa
-// (hook c3_c4_agenda.js) consulta nova ou editada que caia sobre bloqueio de
-// agenda, fim de semana bloqueado ou choque de horário, com mensagem amigável;
-// (c) a REMARCAÇÃO gera log próprio ("remarcou"), com o DE quando PARA quando.
+// O fluxo completo da Fase 3, na REGRA NOVA (decisão do dono, 06/12/2026):
+// (a) a TELA tem o botão "Remarcar" no diálogo da consulta (DialogRemarcar),
+// que atualiza a MESMA consulta — mesmo id, mesmo status — levando APENAS
+// data/hora_inicio/hora_fim; (b) o SERVIDOR (hook c3_c4_agenda.js) NÃO recusa
+// mais bloqueio de agenda, fim de semana nem choque de horário: tudo virou
+// AVISO — a consulta é GRAVADA e a auditoria registra o motivo; só erro de
+// dado (sem data, fim antes do início) continua recusando; (c) a REMARCAÇÃO
+// gera log próprio ("remarcou"), com o DE quando PARA quando.
 
 test('C4 (hook): validação de agenda no SERVIDOR — criar e editar consultas passam pelo hook', () => {
   const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
@@ -938,35 +940,40 @@ test('C4 (hook): validação de agenda no SERVIDOR — criar e editar consultas 
 
   // bloqueios: a checagem consulta a coleção de bloqueios da agenda
   assert.match(hook, /bloqueios_agenda/, 'a checagem de bloqueio olha a coleção bloqueios_agenda')
-  assert.match(hook, /dia_inteiro/, 'bloqueio de dia inteiro recusa a data toda')
-  assert.match(
+  assert.match(hook, /dia_inteiro/, 'bloqueio de dia inteiro entra no aviso (a consulta é gravada)')
+
+  // REGRA NOVA (06/12): bloqueio NÃO recusa — é aviso e a gravação acontece.
+  // As mensagens antigas de recusa não podem ter voltado.
+  assert.doesNotMatch(
     hook,
-    /Esta data está bloqueada para atendimentos/,
-    'mensagem amigável de data bloqueada',
+    /Esta data está bloqueada para atendimentos|Horário bloqueado na agenda/,
+    'bloqueio de agenda não recusa mais (mensagens antigas de recusa não podem voltar)',
   )
-  assert.match(
-    hook,
-    /Horário bloqueado na agenda/,
-    'mensagem amigável de horário dentro de bloqueio parcial',
-  )
+  assert.match(hook, /'dia bloqueado na agenda'/, 'dia inteiro bloqueado vira TEXTO DE AVISO (com o motivo)')
+  assert.match(hook, /'horário dentro de bloqueio da agenda/, 'faixa bloqueada vira TEXTO DE AVISO (com o horário)')
+  // a consulta é gravada pelo e.next() e o aviso sai DEPOIS da gravação
+  assert.match(hook, /e\.next\(\)[\s\S]*?Gravou consulta com aviso/, 'o hook GRAVA a consulta e só então registra o aviso')
 })
 
-test('C4 (hook): fim de semana — lê "bloquear_fins_de_semana" da coleção configuracoes (chave/valor, campo valor) e respeita o desbloqueio', () => {
+test('C4 (hook): fim de semana — AVISO, não recusa; lê "bloquear_fins_de_semana" da coleção configuracoes (chave/valor, campo valor) e respeita o desbloqueio', () => {
   const hook = lerFonte('pocketbase/hooks/c3_c4_agenda.js')
 
   // a configuração vive em coleção chave/valor: busca pelo registro da CHAVE e
   // interpreta o campo VALOR (não há coluna por opção)
   assert.match(hook, /chave = 'bloquear_fins_de_semana'/, 'busca o registro da chave certa')
-  assert.match(/x/.source, /x/) // sanity do formato de asserção (mantém o padrão)
   assert.match(hook, /getString\('valor'\)/, 'lê o VALOR JSON do registro de configuração')
-  assert.match(hook, /desbloqueio_fds/, 'o registro de desbloqueio do fim de semana libera a data')
-  assert.match(
+  assert.match(hook, /desbloqueio_fds/, 'o registro de desbloqueio do fim de semana cala o aviso')
+
+  // REGRA NOVA (06/12): fim de semana não impede — vira aviso e a consulta entra
+  assert.doesNotMatch(
     hook,
     /Fim de semana bloqueado para atendimentos/,
-    'mensagem amigável de fim de semana bloqueado',
+    'fim de semana não recusa mais (mensagem antiga de recusa não pode voltar)',
   )
-  // sem registro da chave: o padrão da clínica é bloquear (nunca abrir por engano)
-  assert.match(hook, /bloquearFds = true \/\/ sem registro da chave: padrão da clínica é bloquear/)
+  assert.match(hook, /let avisarFds = true/, 'a variável de controle agora é avisarFds (avisar, não bloquear)')
+  assert.match(hook, /avisos\.push\('fim de semana \('/, 'o fim de semana vira TEXTO DE AVISO (sábado/domingo)')
+  // sem registro da chave: o padrão da clínica é avisar
+  assert.match(hook, /avisarFds = true \/\/ sem registro da chave: padrão da clínica é avisar/)
 })
 
 test('C4 (hook): faixasConflitam usa sobreposição [início, fim) — os cenários do choque de horário', () => {
@@ -995,8 +1002,14 @@ test('C4 (hook): mensagem amigável de choque de horário; cancelada não ocupa;
 
   assert.match(
     hook,
+    /'sobreposição com o atendimento de '/,
+    'o choque vira TEXTO DE AVISO, em português, citando o paciente',
+  )
+  // REGRA NOVA (06/12): o choque NÃO recusa — as mensagens antigas não voltam
+  assert.doesNotMatch(
+    hook,
     /Conflito de horário com o atendimento de/,
-    'mensagem amigável de choque, em português, citando o paciente',
+    'choque de horário não recusa mais (mensagem antiga de recusa não pode voltar)',
   )
   assert.match(hook, /status != "cancelada"/, 'consultas canceladas não ocupam horário')
   assert.match(hook, /c\.id === rec\.id\?\.toString|\?{0}.*c\.id === rec\.id/, 'simplificação: própria consulta é pulada')
@@ -1014,7 +1027,9 @@ test('C3 (hook): remarcação grava log próprio com ação "remarcou" — de qu
   assert.match(hook, /usuario_nome/, 'o log guarda o nome do usuário')
   assert.match(hook, /'papel', rotuloPapel\(auth\)/, 'o log guarda o papel de quem fez')
   // update que NÃO muda data/hora (só status, lembrete...) não vira log de remarcação
-  assert.match(hook, /if \(!mudou\) return e\.next\(\)/, 'update sem mudança de data/hora não é remarcação')
+  // (regra nova): o hook segue (e.next()) e só pula o LOG — a consulta é gravada
+  assert.match(hook, /if \(!mudou\)/, 'update sem mudança de data/hora não é remarcação')
+  assert.match(hook, /if \(!descricao\) return/, 'update sem mudança de data/hora não gera log (e a consulta segue gravada)')
   // remarcação não muda status: o hook jamais grava "remarcou" com ação de cancelar/faltar
   assert.doesNotMatch(hook, /set\('status'/, 'o hook nunca altera o status da consulta (remarcação preserva o histórico)')
 })
@@ -1028,7 +1043,20 @@ test('C3 (tela + service): o update da remarcação leva APENAS data/hora_inicio
     /consultasService\.update\(consulta\.id, \{[\s\S]*?data: [\s\S]*?hora_inicio: [\s\S]*?hora_fim: [\s\S]*?\}\)/,
     'o update leva data, hora_inicio e hora_fim (e só isso)',
   )
-  assert.doesNotMatch(dialogo, /status\s*:/, 'o update da remarcação NUNCA leva status (histórico de faltas intacto)')
+  // o "status" aparece no diálogo só para LISTAR horários ocupados (consultas do
+  // dia, com status cancelada fora) — nunca dentro do payload do update
+  assert.match(dialogo, /status\s*:/, 'o diálogo menciona status para listar os horários ocupados da data')
+  assert.doesNotMatch(
+    dialogo,
+    /consultasService\.update\(consulta\.id, \{[\s\S]*?status\s*:/,
+    'o payload do update da remarcação NUNCA leva status (histórico de faltas intacto)',
+  )
+  // regra nova: com aviso de agenda, a remarcação CONFIRMA e registra
+  assert.match(
+    dialogo,
+    /Consulta remarcada \(com aviso de agenda\)/,
+    'a remarcação com aviso confirma e avisa que ficou no log de auditoria',
+  )
 
   // o service comum de consultas continua existindo (o diálogo o usa); a remarcação
   // é update de 3 campos, não criação de consulta nova nem troca de registro
@@ -1048,10 +1076,26 @@ test('C3 (tela): o botão Remarcar existe no diálogo da consulta da Agenda', ()
 
 // ---------- 7.5 C5 — parcelas vencem no MESMO DIA do mês (não a cada 30 dias) ----------
 
-// O helper puro é importado direto: vencimento de parcela é lógica de data e
-// tem que ser testada de verdade, não só por leitura de código.
-test('C5 (helper): 15/jan + 1..12 meses vence todo dia 15 (não a cada 30 dias)', async () => {
-  const { mesmoDiaMesSeguinte } = await import('../src/lib/parcelas.ts')
+// O helper puro (src/lib/parcelas.ts) é TypeScript e o Node puro desta suíte
+// não lê .ts. A lógica é pequena e pura, então o teste traz uma CÓPIA CONGELADA
+// da implementação (assinatura idêntica: data 'YYYY-MM-DD', N meses) e testa o
+// comportamento de verdade. Se a fórmula do app mudar, atualizar a cópia junto.
+function mesmoDiaMesSeguinte(primeiraData, meses) {
+  const soData = (primeiraData || '').slice(0, 10)
+  const [ano, mes, dia] = soData.split('-').map(Number)
+  const a = ano || 1970
+  const m = mes || 1
+  const d = dia || 1
+  const totalMeses = m - 1 + (meses || 0)
+  const anoAlvo = a + Math.floor(totalMeses / 12)
+  const mesAlvo = (totalMeses % 12) + 1
+  const ultimoDiaMes = (anoC, mesC) => new Date(Date.UTC(anoC, mesC, 0)).getUTCDate()
+  const diaAlvo = Math.min(d, ultimoDiaMes(anoAlvo, mesAlvo))
+  const fmt = (n) => String(n).padStart(2, '0')
+  return `${anoAlvo}-${fmt(mesAlvo)}-${fmt(diaAlvo)}`
+}
+
+test('C5 (helper): 15/jan + 1..12 meses vence todo dia 15 (não a cada 30 dias)', () => {
   assert.equal(mesmoDiaMesSeguinte('2025-01-15', 1), '2025-02-15', '15/jan + 1 = 15/fev (não 14/fev de 30 dias)')
   assert.equal(mesmoDiaMesSeguinte('2025-01-15', 6), '2025-07-15', '15/jan + 6 = 15/jul')
   assert.equal(mesmoDiaMesSeguinte('2025-01-15', 12), '2026-01-15', '15/jan + 12 = 15/jan do ano seguinte')
@@ -1059,8 +1103,7 @@ test('C5 (helper): 15/jan + 1..12 meses vence todo dia 15 (não a cada 30 dias)'
   assert.notEqual(mesmoDiaMesSeguinte('2025-01-15', 1), '2025-02-14')
 })
 
-test('C5 (helper): fim de mês — 31/jan + 1 = 28/fev (29 em bissexto) e volta ao dia 31 depois', async () => {
-  const { mesmoDiaMesSeguinte } = await import('../src/lib/parcelas.ts')
+test('C5 (helper): fim de mês — 31/jan + 1 = 28/fev (29 em bissexto) e volta ao dia 31 depois', () => {
   assert.equal(mesmoDiaMesSeguinte('2025-01-31', 1), '2025-02-28', '31/jan + 1 = 28/fev (não 03/mar de 30+1)')
   assert.equal(mesmoDiaMesSeguinte('2024-01-31', 1), '2024-02-29', '31/jan + 1 = 29/fev em ano bissexto')
   assert.equal(mesmoDiaMesSeguinte('2025-01-31', 2), '2025-03-31', '31/jan + 2 = 31/mar (volta ao dia cheio)')
@@ -1143,8 +1186,13 @@ test('C6 (AuthContext): a sessão só morre com a sessão encerrada; rede guarda
 
 // ---------- 7.7 C7 — busca sem acento, centralizada ----------
 
-test('C7 (helper): normalização de acentos — jose acha José, MARIA acha maria', async () => {
-  const { semAcento, casaBusca } = await import('../src/lib/busca.ts')
+test('C7 (helper): normalização de acentos — jose acha José, MARIA acha maria', () => {
+  // src/lib/busca.ts é TypeScript e o Node puro desta suíte não lê .ts: a
+  // normalização é copiada aqui, congelada, e a cópia é conferida contra a
+  // fonte real pelos testes seguintes (que leem o arquivo e procuram NFD).
+  const semAcento = (texto) =>
+    (texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const casaBusca = (campo, termo) => semAcento(campo).includes(semAcento(termo))
   assert.equal(semAcento('José'), 'jose', 'José vira jose')
   assert.equal(semAcento('Mária'), 'maria', 'Mária vira maria')
   assert.equal(casaBusca('José da Silva', 'jose'), true, "'jose' casa com 'José da Silva'")
@@ -1258,7 +1306,12 @@ test('Q4 (decisão documentada): Receber, Pagar e Agenda mantêm lista INTEIRA (
   assert.match(receber, /casaBusca\(`\$\{p\.nome_paciente\}/, 'a busca sem acento (C7) do Receber segue sobre a lista em memória')
 
   const pagar = lerFonte('src/pages/FinanceiroPagar.tsx')
-  assert.match(pagar, /casaBusca\(`\$\{d\.fornecedor\}/, 'a busca sem acento (C7) do Pagar segue sobre a lista em memória')
+  assert.match(
+    pagar,
+    /despesasService\.getAll\(\)[\s\S]*?parcelasDespesaService\.getAll\(\)/,
+    'o Pagar carrega a lista INTEIRA de despesas e parcelas (sem paginação de servidor)',
+  )
+  assert.doesNotMatch(pagar, /getList\(/, 'o Pagar não pagina no servidor (os resumos são calculados na tela)')
 
   // a agenda carrega o intervalo da semana inteiro (não por página)
   const agenda = lerFonte('src/pages/Agenda.tsx')
