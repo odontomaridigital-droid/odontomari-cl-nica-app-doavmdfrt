@@ -6,9 +6,10 @@ import {
   procedimentosService,
   maquinasService,
   condicoesPagamentoService,
-  contasReceberService,
   configuracoesService,
 } from '@/services/clinica'
+import { MEIOS_PAGAMENTO, parcelasService, receitasService } from '@/services/financeiro'
+import { mensagemAmigavelFinanceiro } from '@/lib/financeiroErros'
 import {
   Orcamento,
   Paciente,
@@ -16,7 +17,9 @@ import {
   Procedimento,
   Maquina,
   CondicaoPagamento,
-  ContaReceber,
+  MeioPagamento,
+  ParcelaFinanceira,
+  ReceitaFinanceira,
 } from '@/types'
 import {
   formatCurrency,
@@ -82,7 +85,11 @@ export const OrcamentosPage: React.FC = () => {
   const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
   const [maquinas, setMaquinas] = useState<Maquina[]>([])
   const [condicoes, setCondicoes] = useState<CondicaoPagamento[]>([])
-  const [contasDoPlanejamento, setContasDoPlanejamento] = useState<ContaReceber[]>([])
+  // Recebível no sistema novo (financeiro_receitas + financeiro_parcelas):
+  // cada linha é uma parcela com o recebimento que a gerou.
+  const [recebiveis, setRecebiveis] = useState<
+    { receita: ReceitaFinanceira; parcela: ParcelaFinanceira }[]
+  >([])
   const [loading, setLoading] = useState<boolean>(true)
   const [filterStatus, setFilterStatus] = useState<string>('todos')
   const [busca, setBusca] = useState<string>('')
@@ -262,11 +269,25 @@ export const OrcamentosPage: React.FC = () => {
   const ehCartaoAtual =
     condicaoAtual?.tipo === 'cartao_credito' || condicaoAtual?.tipo === 'cartao_debito'
 
+  /** Condição escolhida → meio de pagamento do sistema novo. */
+  const meioDaCondicao = (c: CondicaoPagamento): MeioPagamento => {
+    const tipo = (c.tipo || '') as MeioPagamento
+    return MEIOS_PAGAMENTO.includes(tipo) ? tipo : 'dinheiro'
+  }
+
+  /** C2 — o recebível agora mora no Financeiro (financeiro_receitas/parcelas). */
   const carregarContas = async (orcamentoId: string) => {
     try {
-      setContasDoPlanejamento(await contasReceberService.getByOrcamento(orcamentoId))
+      const receitas = await receitasService.getByOrcamento(orcamentoId)
+      const linhas = await Promise.all(
+        receitas.map(async (receita) => {
+          const ps = await parcelasService.getByReceita(receita.id)
+          return ps.map((parcela) => ({ receita, parcela }))
+        }),
+      )
+      setRecebiveis(linhas.flat())
     } catch {
-      setContasDoPlanejamento([])
+      setRecebiveis([])
     }
   }
 
@@ -301,13 +322,17 @@ export const OrcamentosPage: React.FC = () => {
         num_parcelas: numParcelas,
       } as Partial<Orcamento>)
 
-      await contasReceberService.gerarParaOrcamento(id, {
-        valorTotal: valor,
-        condicao: condicaoAtual,
-        maquina,
-        dataBase: getTodayDateString(),
-        numParcelas,
-        pacienteId: orc?.paciente,
+      // Sistema novo (C2): o recebível nasce no Financeiro. Se já existia um
+      // deste planejamento, o antigo é apagado e recriado — nunca cobrar em dobro.
+      await receitasService.criarSubstituindoPorOrcamento({
+        orcamento: id,
+        paciente: orc?.paciente,
+        descricao: `Tratamento — ${orc?.expand?.paciente?.nome || 'paciente'}`,
+        valor_total: valor,
+        meio_pagamento: meioDaCondicao(condicaoAtual),
+        num_parcelas: numParcelas,
+        primeiro_vencimento: getTodayDateString(),
+        observacoes: maquina ? `Máquina: ${maquina.nome}` : '',
       })
 
       // O aceite com pagamento também pede a assinatura do paciente:
@@ -316,7 +341,7 @@ export const OrcamentosPage: React.FC = () => {
     } catch (err: any) {
       toast({
         title: 'Erro ao aceitar com pagamento',
-        description: err.message,
+        description: mensagemAmigavelFinanceiro(err),
         variant: 'destructive',
       })
     } finally {
@@ -330,7 +355,7 @@ export const OrcamentosPage: React.FC = () => {
     setCondicaoEscolhida(orc.condicao_pagamento || '')
     setMaquinaEscolhida(orc.maquina || '')
     setNumParcelas(orc.num_parcelas || 1)
-    setContasDoPlanejamento([])
+    setRecebiveis([])
     carregarContas(orc.id)
     setViewDialogOpen(true)
   }
@@ -961,53 +986,48 @@ export const OrcamentosPage: React.FC = () => {
                   Pagamento e contas a receber
                 </Label>
 
-                {contasDoPlanejamento.length > 0 ? (
+                {recebiveis.length > 0 ? (
                   <div className="space-y-1">
-                    {contasDoPlanejamento.map((conta) => (
+                    {recebiveis.map(({ receita, parcela }) => (
                       <div
-                        key={conta.id}
+                        key={parcela.id}
                         className="flex items-center justify-between text-[11px] border border-slate-200 rounded px-2 py-1.5"
                       >
                         <span className="min-w-0">
                           <span className="block text-slate-700 font-medium truncate">
-                            {conta.descricao}
+                            {parcela.total_parcelas > 1
+                              ? `Parcela ${parcela.numero}/${parcela.total_parcelas} — `
+                              : ''}
+                            {receita.descricao}
                           </span>
                           <span className="text-slate-500">
-                            vence {formatDateBr(conta.vencimento)}
+                            vence {formatDateBr(parcela.vencimento)}
                           </span>
                         </span>
                         <span className="text-right shrink-0 ml-2">
                           <span className="block font-semibold text-slate-800">
-                            {formatCurrency(conta.valor)}
+                            {formatCurrency(Number(parcela.valor) || 0)}
                           </span>
-                          {conta.valor_liquido !== undefined &&
-                            conta.valor_liquido !== conta.valor && (
-                              <span className="text-slate-500">
-                                cai {formatCurrency(conta.valor_liquido)}
-                              </span>
-                            )}
                           <Badge
                             variant="outline"
                             className={
-                              conta.status === 'recebido'
+                              parcela.status === 'paga'
                                 ? 'text-[9px] border-emerald-300 text-emerald-700 mt-0.5'
-                                : conta.status === 'cancelado'
-                                  ? 'text-[9px] border-slate-300 text-slate-500 mt-0.5'
-                                  : 'text-[9px] border-amber-300 text-amber-700 mt-0.5'
+                                : 'text-[9px] border-amber-300 text-amber-700 mt-0.5'
                             }
                           >
-                            {conta.status}
+                            {parcela.status === 'paga' ? 'paga' : 'em aberto'}
                           </Badge>
                         </span>
                       </div>
                     ))}
                     <p className="text-[10px] text-slate-400">
-                      Gerar de novo substitui as contas acima.
+                      Recebimento já lançado no Contas a Receber do Financeiro.
                     </p>
                   </div>
                 ) : (
                   <p className="text-[11px] text-slate-500">
-                    Nenhuma conta gerada. Escolha a condição e marque como aceito.
+                    Nenhum recebimento gerado. Escolha a condição e marque como aceito.
                   </p>
                 )}
 
@@ -1167,14 +1187,23 @@ export const OrcamentosPage: React.FC = () => {
 
             <DialogFooter className="gap-2 flex-wrap">
               {podeLancar && activeOrcamento.status === 'aceito' && (
-                <Button
-                  type="button"
-                  className="bg-violet-600 hover:bg-violet-700 text-white"
-                  onClick={() => setGerarReceitaAberto(true)}
-                >
-                  <DollarSign className="w-4 h-4 mr-1.5" />
-                  Gerar recebimento
-                </Button>
+                <div className="flex flex-col items-center gap-1">
+                  {/* Barreira (c) da C2: já existe recebimento deste planejamento? */}
+                  <Button
+                    type="button"
+                    className="bg-violet-600 hover:bg-violet-700 text-white"
+                    disabled={recebiveis.length > 0 || gerandoContas}
+                    onClick={() => setGerarReceitaAberto(true)}
+                  >
+                    <DollarSign className="w-4 h-4 mr-1.5" />
+                    Gerar recebimento
+                  </Button>
+                  {recebiveis.length > 0 && (
+                    <p className="text-[10px] text-amber-700 max-w-[230px] text-center">
+                      Este planejamento já tem recebimento — gerar de novo cobraria em dobro.
+                    </p>
+                  )}
+                </div>
               )}
               <Button type="button" variant="outline" onClick={() => setViewDialogOpen(false)}>
                 Fechar
