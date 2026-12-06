@@ -75,8 +75,8 @@ const COR_ACAO: Record<string, string> = {
   arquivou: 'bg-gray-100 text-gray-700 border-gray-300',
   desarquivou: 'bg-cyan-50 text-cyan-700 border-cyan-200',
   login: 'bg-slate-100 text-slate-600 border-slate-200',
+  remarcou: 'bg-sky-50 text-sky-700 border-sky-200',
   recusou: 'bg-purple-50 text-purple-700 border-purple-200',
-  remarcou: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 }
 
 const formatarDataHora = (iso?: string): string => {
