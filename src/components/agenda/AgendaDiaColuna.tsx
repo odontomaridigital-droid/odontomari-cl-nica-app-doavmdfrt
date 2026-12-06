@@ -86,7 +86,7 @@ export const AgendaDiaColuna: React.FC<AgendaDiaColunaProps> = ({
 }) => {
   const ocupado = (slot: string) =>
     consultas.some((c) => c.status !== 'cancelada' && slot >= c.hora_inicio && slot < c.hora_fim)
-  const livres = bloqueado ? [] : timeSlots.filter((slot) => !ocupado(slot))
+  const livres = timeSlots.filter((slot) => !ocupado(slot))
 
   return (
     <div

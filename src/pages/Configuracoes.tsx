@@ -431,10 +431,10 @@ export const ConfiguracoesPage: React.FC = () => {
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
                   <div>
                     <p className="text-xs font-semibold text-slate-800">
-                      Bloquear fins de semana por padrão (Sábados e Domingos)
+                      Avisar sobre fins de semana (Sábados e Domingos)
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      A agenda manterá sábados e domingos restritos, permitindo desbloqueio pontual.
+                      Sábados e domingos geram aviso ao agendar, mas não impedem: a recepção decide e a consulta é gravada do mesmo jeito.
                     </p>
                   </div>
                   <input
