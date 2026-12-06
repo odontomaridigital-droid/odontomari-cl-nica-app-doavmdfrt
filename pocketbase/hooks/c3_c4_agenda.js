@@ -104,7 +104,7 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
       console.log('c3_c4_agenda: falha ao gravar log: ' + err)
     }
   }
-  return function (e) {
+  return async function (e) {
     const rec = e.record
     // Consulta cancelada não ocupa horário nem incomoda ninguém.
     if (String(rec.get('status') || '') === 'cancelada') return e.next()
@@ -220,7 +220,7 @@ function fonteValidacaoAgenda(acaoLog, modoEdicao) {
 
     // Grava a consulta e, se havia aviso, registra que a recepção decidiu
     // gravar mesmo assim (a decisão é dela, o registro é da clínica).
-    e.next()
+    await e.next()
 
     if (avisos.length > 0 && mudouHorario) {
       gravarLog(
