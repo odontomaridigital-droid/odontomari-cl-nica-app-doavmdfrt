@@ -27,6 +27,7 @@ import {
 } from '@/services/financeiro'
 import { AreaReceita, MeioPagamento, Orcamento, ROTULO_MEIO_PAGAMENTO } from '@/types'
 import { procedimentosService } from '@/services/clinica'
+import { mensagemAmigavelFinanceiro } from '@/lib/financeiroErros'
 import { formatCurrency, formatDateBr, formatValorInput, parseValorInput } from '@/lib/formatters'
 import { hojeMais } from '@/lib/datas'
 
@@ -174,7 +175,7 @@ export function GerarReceitaPlanejamentoDialog({
     } catch (err) {
       toast({
         title: 'Erro ao gerar recebimento',
-        description: err instanceof Error ? err.message : 'Tente novamente.',
+        description: mensagemAmigavelFinanceiro(err),
         variant: 'destructive',
       })
     } finally {

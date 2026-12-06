@@ -132,6 +132,21 @@ export const receitasService = {
   },
 
   /**
+   * C2 — barreira (b) contra cobrança em dobro: ao REACEITAR um planejamento
+   * que já tem recebível, o antigo é apagado (o cascade apaga as parcelas) e um
+   * novo é criado — nunca duplica. A primeira barreira é o hook no servidor
+   * (pocketbase/hooks/c2_contas_receber.js) e a terceira é o botão desabilitado
+   * quando já existe recebimento.
+   */
+  async criarSubstituindoPorOrcamento(dados: DadosNovaReceita): Promise<ReceitaFinanceira> {
+    const existentes = await this.getByOrcamento(dados.orcamento || '')
+    for (const antigo of existentes) {
+      await this.delete(antigo.id, `substituído ao reaceitar o planejamento (${antigo.descricao})`)
+    }
+    return this.createComParcelas(dados)
+  },
+
+  /**
    * Cria o recebimento e gera as parcelas (1x–12x) com vencimentos mensais.
    * O valor é dividido em centavos para não perder dinheiro no arredondamento.
    */
@@ -244,6 +259,30 @@ export const parcelasService = {
   /** Uma parcela está atrasada? Aberta com vencimento antes de hoje. */
   estaAtrasada(p: ParcelaFinanceira, hoje = hojeIso()): boolean {
     return p.status === 'aberta' && somenteData(p.vencimento) < hoje
+  },
+
+  /**
+   * C2 — grava a emissão do recibo nos campos recibo_* da parcela (migração
+   * 0064): quem emitiu, quando, para qual paciente e quem registrou.
+   */
+  async marcarRecibo(
+    id: string,
+    dados: { paciente?: string; por?: string },
+  ): Promise<ParcelaFinanceira> {
+    const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
+      recibo_emitido: true,
+      recibo_data: new Date().toISOString(),
+      recibo_paciente: dados.paciente || '',
+      recibo_por: dados.por || '',
+      recibo_marcado_por: usuarioAtualId(),
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Recibo emitido da parcela ${updated.numero}/${updated.total_parcelas} (R$ ${updated.valor?.toFixed(2)})`,
+      id,
+    )
+    return updated
   },
 }
 
