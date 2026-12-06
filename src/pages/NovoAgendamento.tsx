@@ -80,11 +80,9 @@ export const NovoAgendamentoPage: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
   /**
-   * REGRA DO DONO (06/12/2026): data bloqueada e conflito de horário viram
-   * AVISO — a recepção decide e a consulta é gravada. Fim de semana sem
-   * desbloqueio continua impedindo (por enquanto; o dono vai confirmar) e por
-   * isso NÃO entra aqui: mostrá-lo como "gravar mesmo assim" daria erro do
-   * servidor depois do "sim" da recepção.
+   * REGRA DO DONO (06/12/2026): nenhum bloqueio de agenda impede gravar.
+   * Data bloqueada e conflito de horário viram AVISO — a recepção decide e a
+   * consulta é gravada (o hook do servidor registra o motivo na auditoria).
    */
   const [avisosAgenda, setAvisosAgenda] = useState<{
     faixas: FaixaOcupada[]
