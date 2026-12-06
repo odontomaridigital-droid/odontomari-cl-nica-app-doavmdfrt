@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
-import pb from '@/lib/pocketbase/client'
+import pb, { EVENTO_SESSAO_ENCERRADA } from '@/lib/pocketbase/client'
 import { User } from '@/types'
+import { toast } from '@/hooks/use-toast'
 
 interface AuthContextType {
   user: User | null
@@ -67,7 +68,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     loadInitialAuth()
-
     const unsubscribe = pb.authStore.onChange(() => {
       if (pb.authStore.isValid && pb.authStore.record) {
         setUser(mapRecordToUser(pb.authStore.record))
@@ -76,8 +76,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     })
 
+    // S6 — o servidor recusou a sessão (ex.: conta desativada com sessão
+    // aberta): o interceptor do client PB limpou o token e disparou o aviso.
+    // Mostra um toast claro e volta para a tela de login (usuário já é null).
+    // O login com senha errada é 400, não 401 — nunca dispara este aviso.
+    const aoSessaoEncerrada = () => {
+      setUser(null)
+      toast({
+        title: 'Sua sessão foi encerrada.',
+        description: 'Faça login novamente para continuar usando o sistema.',
+        variant: 'destructive',
+        duration: 8000,
+      })
+    }
+    window.addEventListener(EVENTO_SESSAO_ENCERRADA, aoSessaoEncerrada)
+
     return () => {
       unsubscribe()
+      window.removeEventListener(EVENTO_SESSAO_ENCERRADA, aoSessaoEncerrada)
     }
   }, [])
 

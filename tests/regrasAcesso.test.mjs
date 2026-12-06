@@ -842,6 +842,82 @@ test('C1: contas_receber (C2 congelada) — leitura agora só admin/recepção; 
   esperarPermitido('contas_receber', 'view', ['admin', 'recepcao'])
 })
 
+// ---------- 7.3 S6 — conta desativada perde o acesso (sessão derrubada) ----------
+
+// O fluxo completo do S6: o ADMIN desativa a conta (flag inativo = true) e a
+// sessão JÁ ABERTA dessa conta é derrubada na PRÓXIMA requisição — sem ler,
+// sem escrever, sem logar de novo. As três camadas vivem em lugares distintos:
+// (a) login/renovação → hook usuarios_bloqueia_inativos.js; (b) qualquer outra
+// requisição autenticada → middleware routerUse em usuarios_recusa_inativo.js;
+// (c) recusa 401 → interceptor do client PB + toast no AuthContext.
+
+test('S6 (hook 1): contas desativadas são recusadas no LOGIN e na RENOVAÇÃO de token', () => {
+  const hook = lerFonte('pocketbase/hooks/usuarios_bloqueia_inativos.js')
+  assert.match(hook, /onRecordAuthWithPasswordRequest/, 'o hook cobre o login (senha)')
+  assert.match(hook, /onRecordAuthRefreshRequest/, 'o hook cobre a renovação do token')
+  assert.match(hook, /inativo/, 'o hook olha o flag inativo da conta')
+  assert.match(
+    hook,
+    /Esta conta está desativada\. Fale com o administrador da clínica\./,
+    'mensagem de recusa do login/renovação é a combinada no plano',
+  )
+})
+
+test('S6 (hook 2): middleware global derruba a SESSÃO de conta desativada em toda requisição e grava log', () => {
+  const hook = lerFonte('pocketbase/hooks/usuarios_recusa_inativo.js')
+  assert.match(hook, /routerUse/, 'a checagem é um middleware GLOBAL (toda requisição)')
+  assert.match(hook, /e\.auth/, 'o middleware olha a sessão autenticada do pedido')
+  assert.match(hook, /getBool\('inativo'\)/, 'a checagem é o flag inativo da conta')
+  assert.match(
+    hook,
+    /Sua sessão foi encerrada\./,
+    'a mensagem de recusa da sessão é a combinada no plano',
+  )
+  // rastreabilidade no padrão do S4: quem tentou, o que tentou, recusado
+  assert.match(hook, /logs_auditoria/, 'a recusa grava log de auditoria')
+  assert.match(hook, /'recusa_sessao'/, 'a entidade do log é recusa_sessao')
+  assert.match(hook, /'recusou'/, 'a ação do log é recusou')
+  assert.match(hook, /usuario_id/, 'o log guarda o id do usuário')
+  assert.match(hook, /usuario_nome/, 'o log guarda o nome do usuário')
+  assert.match(hook, /'papel', papel/, 'o log guarda o papel de quem tentou')
+  // o middleware NUNCA bloqueia quem está com a conta ativa: devolve e.next()
+  assert.match(hook, /e\.next\(\)/, 'contas ativas seguem normalmente (e.next())')
+})
+
+test('S6 (client): 401 em requisição autenticada limpa a sessão e avisa a interface', () => {
+  const cliente = lerFonte('src/lib/pocketbase/client.ts')
+  assert.match(cliente, /afterSend/, 'o client intercepta toda resposta do servidor')
+  assert.match(cliente, /status === 401/, 'o gatilho é a resposta 401 do servidor')
+  assert.match(cliente, /authStore\.isValid/, 'o aviso só dispara com sessão aberta no navegador')
+  assert.match(cliente, /authStore\.clear\(\)/, 'a sessão local é apagada (token inútil)')
+  assert.match(cliente, /EVENTO_SESSAO_ENCERRADA/, 'um evento é disparado para a interface')
+
+  const contexto = lerFonte('src/contexts/AuthContext.tsx')
+  assert.match(contexto, /EVENTO_SESSAO_ENCERRADA/, 'o AuthContext escuta o evento de sessão encerrada')
+  assert.match(contexto, /Sua sessão foi encerrada\./, 'o aviso ao usuário é a mensagem combinada')
+  assert.match(contexto, /Faça login novamente/, 'o aviso orienta entrar de novo')
+  assert.match(contexto, /setUser\(null\)/, 'o usuário é limpo (volta à tela de login)')
+})
+
+test('S6 (congelado pela 0068): escrita com conta DESATIVADA é recusada em TODAS as coleções do plano', () => {
+  // a regra campo a campo da 0068 (@request.auth.inativo != true) cobre
+  // financeiro_*, anamneses, orcamentos, consultas e bloqueios_agenda — o
+  // middleware do hook é a segunda camada (recusa ANTES de chegar na regra)
+  const ctxInativo = { ...sessao('admin'), '@request.auth.inativo': true }
+  // pacientes não tem o inativo na regra SQL (formato da 0063) — lá quem
+  // recusa é o middleware do hook, que roda ANTES de qualquer regra
+  const alvos = [...COLECOES_FINANCEIRO, 'anamneses', 'orcamentos', 'consultas', 'bloqueios_agenda']
+  for (const nome of alvos) {
+    for (const op of ['create', 'update', 'delete']) {
+      assert.equal(
+        avaliarRegra(regra(nome, op), ctxInativo),
+        false,
+        `${nome}.${op} recusa conta desativada (regra campo a campo da 0068)`,
+      )
+    }
+  }
+})
+
 // ---------- 8. coleções essenciais não podem sumir do esquema ----------
 
 test('coleções essenciais continuam no esquema (alarme se algo for renomeado/apagado)', () => {
