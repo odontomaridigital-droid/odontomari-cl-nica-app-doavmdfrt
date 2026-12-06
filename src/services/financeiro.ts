@@ -8,7 +8,8 @@ import {
   ParcelaFinanceira,
   ReceitaFinanceira,
 } from '@/types'
-import { addDays, hojeIso, somenteData } from '@/lib/datas'
+import { hojeIso, somenteData } from '@/lib/datas'
+import { mesmoDiaMesSeguinte } from '@/lib/parcelas'
 import { registrarLog } from '@/services/logsAuditoria'
 
 /** Id do usuário logado, para os campos de auditoria (quem lançou / quem deu a baixa). */
@@ -41,9 +42,16 @@ export function dividirEmParcelas(valorTotal: number, numParcelas: number): numb
   return Array.from({ length: n }, (_, i) => (base + (i < sobra ? 1 : 0)) / 100)
 }
 
-/** Vencimentos das parcelas: 1º no dia informado, seguintes a cada 30 dias. */
+/**
+ * C5 — Vencimentos das parcelas: mesmos dia do mês, não a cada 30 dias.
+ * A parcela N cai no MESMO DIA do mês da 1ª parcela (dia 15 → 15 de cada mês).
+ * Quando o mês não tem o dia (31 num mês de 30), usa o ÚLTIMO dia do mês
+ * (ex.: dia 31 → 28/29/30 de fev, 30 de abr). Nunca volta para o mês anterior.
+ */
 export function vencimentosParcelas(primeiraData: string, numParcelas: number): string[] {
-  return Array.from({ length: Math.max(1, numParcelas) }, (_, i) => addDays(primeiraData, i * 30))
+  return Array.from({ length: Math.max(1, numParcelas) }, (_, i) =>
+    i === 0 ? primeiraData : mesmoDiaMesSeguinte(primeiraData, i),
+  )
 }
 
 export type StatusParcelaFiltro = 'todas' | 'abertas' | 'pagas' | 'atrasadas'
