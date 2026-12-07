@@ -461,10 +461,9 @@ export const PacientesPage: React.FC = () => {
       {/* Arquivar paciente (só admin) */}
       {arquivandoPaciente && (
         <DialogArquivarPaciente
-          open={!!arquivandoPaciente}
           paciente={arquivandoPaciente}
           consultasFuturas={consultasFuturas}
-          onOpenChange={(open) => !open && setArquivandoPaciente(null)}
+          onFechar={() => setArquivandoPaciente(null)}
           onConfirmar={handleConfirmarArquivar}
         />
       )}
