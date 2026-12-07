@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { pacientesService, consultasService } from '@/services/clinica'
 import { Consulta, Paciente } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
-import { urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { DialogPaciente } from '@/components/pacientes/DialogPaciente'
 import { DialogArquivarPaciente } from '@/components/pacientes/DialogArquivarPaciente'
@@ -12,24 +11,24 @@ import { hojeIso } from '@/lib/datas'
 import { casaBusca } from '@/lib/busca'
 import { formatDateBr } from '@/lib/formatters'
 import { ultimoAtendimentoPorPaciente } from '@/lib/ultimoAtendimento'
-import { Archive, Loader2, CalendarPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import {
+  Archive,
+  Loader2,
   Users,
   Search,
   Plus,
   Phone,
   Mail,
   Calendar,
-  FileText,
   Clock,
   Edit2,
   Info,
+  FileText,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { textoPreferenciaHorario, textoOrigem } from '@/lib/pacienteCampos'
 
 /** Aviso do S2 — exclusão não existe mais; arquivamento é a alternativa. */
 export const AVISO_EXCLUSAO_SUSPENSA =
@@ -63,7 +62,6 @@ export const PacientesPage: React.FC = () => {
   // Último atendimento de cada paciente — 1 busca única de consultas realizadas,
   // derivada em memória (mesmo padrão de src/lib/oportunidades.ts), sem N+1.
   const [ultimos, setUltimos] = useState<Record<string, Consulta>>({})
-  const [consultaAberta, setConsultaAberta] = useState<Consulta | null>(null)
   const [carregandoUltimos, setCarregandoUltimos] = useState<boolean>(true)
 
   // S2 — abre o diálogo de arquivamento; busca consultas futuras para avisar.
@@ -251,7 +249,7 @@ export const PacientesPage: React.FC = () => {
             Pacientes
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Cadastros, histórico de consultas na agenda e prontuário odontológico
+            Cadastros, histórico de consultas e prontuário odontológico
           </p>
         </div>
 
@@ -324,7 +322,7 @@ export const PacientesPage: React.FC = () => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por nome, telefone ou CPF..."
+              placeholder="Buscar paciente por nome, telefone ou CPF..."
               aria-label="Buscar pacientes"
               className="pl-10 text-xs sm:text-sm"
             />
@@ -352,120 +350,113 @@ export const PacientesPage: React.FC = () => {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-2.5" data-testid="lista-pacientes">
-              {pacientesVisiveis.map((p) => (
-                <Card
-                  key={p.id}
-                  className="hover:shadow-md transition-shadow cursor-pointer"
-                  onClick={() => navigate(`/prontuario/${p.id}`)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <PacienteAvatar
-                          paciente={p}
-                          className="w-11 h-11"
-                          textClassName="text-sm"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-slate-900 text-sm sm:text-base truncate">
-                            {p.nome}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-slate-600 mt-0.5">
-                            <span className="flex items-center gap-1">
-                              <Phone className="w-3 h-3 text-slate-400" />
-                              {p.telefone}
-                            </span>
-                            {p.email && (
-                              <span className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-slate-400" />
-                                <span className="truncate max-w-[180px]">{p.email}</span>
-                              </span>
-                            )}
-                            {p.data_nascimento && (
-                              <span className="flex items-center gap-1">
-                                <Calendar className="w-3 h-3 text-slate-400" />
-                                {formatDateBr(p.data_nascimento.split(' ')[0])}
-                              </span>
-                            )}
-                            {p.endereco && (
-                              <span className="flex items-center gap-1 min-w-0">
-                                <FileText className="w-3 h-3 text-slate-400" />
-                                <span className="truncate max-w-[220px]">{p.endereco}</span>
-                              </span>
-                            )}
-                          </div>
-                          {(textoPreferenciaHorario(p) || textoOrigem(p)) && (
-                            <p className="text-[11px] text-slate-500 mt-1">
-                              {textoPreferenciaHorario(p) && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="lista-pacientes">
+              {pacientesVisiveis.map((p) => {
+                const ultimo = ultimos[p.id]
+                return (
+                  <Card
+                    key={p.id}
+                    className="hover:shadow-md transition-shadow cursor-pointer"
+                    onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
+                  >
+                    <CardContent className="p-4 space-y-3">
+                      {/* Topo do card: avatar + nome e contatos; ações à direita */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <PacienteAvatar
+                            paciente={p}
+                            className="w-12 h-12"
+                            textClassName="text-sm"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-slate-900 text-base truncate">
+                              {p.nome}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 mt-0.5">
+                              {p.telefone && (
                                 <span className="flex items-center gap-1">
-                                  <Clock className="w-3 h-3 text-slate-400" />
-                                  {textoPreferenciaHorario(p)}
+                                  <Phone className="w-3 h-3 text-slate-400" />
+                                  {p.telefone}
                                 </span>
                               )}
-                              {textoOrigem(p) && <span>{textoOrigem(p)}</span>}
-                            </p>
+                              {p.data_nascimento && (
+                                <span className="flex items-center gap-1">
+                                  <Calendar className="w-3 h-3 text-slate-400" />
+                                  Nasc: {formatDateBr(p.data_nascimento.split(' ')[0])}
+                                </span>
+                              )}
+                              {p.email && (
+                                <span className="flex items-center gap-1 min-w-0">
+                                  <Mail className="w-3 h-3 text-slate-400" />
+                                  <span className="truncate max-w-[200px]">{p.email}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        {/* Ações — em botões, FORA do clique do card (a regra da
+                        usuária: clique no card abre o prontuário; os atalhos de
+                        editar/arquivar existem aqui, no canto superior direito). */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!isLeitura && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Editar paciente ${p.nome}`}
+                              onClick={(e) => handleOpenEdit(p, e)}
+                              className="h-8 w-8 text-slate-400 hover:text-marca-vermelho"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                          {isAdmin && !isLeitura && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Arquivar paciente ${p.nome}`}
+                              onClick={(e) => handleAbrirArquivar(p, e)}
+                              className="h-8 w-8 text-slate-400 hover:text-slate-600"
+                            >
+                              <Archive className="w-4 h-4" />
+                            </Button>
                           )}
                         </div>
                       </div>
-                      {/* Ações — em botões, fora do clique do card. Restaurados os ATALHOS
-              de antes da extração do formulário compartilhado (v0.0.278):
-              abrir o prontuário e agendar consulta para o paciente — a tela
-              Pacientes não devia ter mudado de comportamento na refatoração. */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Abrir prontuário de ${p.nome}`}
-                          title="Abrir prontuário"
+
+                      {/* Rodapé do card: último atendimento, prontuário e agendar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                        <span className="flex items-center gap-1 text-xs text-slate-500">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          Último atendimento: {ultimo ? formatDateBr(ultimo.data) : '—'}
+                        </span>
+                        <button
+                          type="button"
+                          className="flex items-center gap-1 text-xs font-medium text-marca-vermelho hover:text-marca-vermelho-escuro"
                           onClick={(e) => {
                             e.stopPropagation()
                             navigate(`/pacientes/${p.id}/prontuario`)
                           }}
-                          className="h-8 w-8 text-slate-400 hover:text-marca-vermelho"
                         >
-                          <FileText className="w-4 h-4" />
-                        </Button>
+                          <FileText className="w-3.5 h-3.5" />
+                          Abrir Prontuário &amp; Histórico →
+                        </button>
                         <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Agendar consulta para ${p.nome}`}
-                          title="Agendar consulta"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs text-slate-700"
                           onClick={(e) => {
                             e.stopPropagation()
                             navigate(`/novo-agendamento?pacienteId=${p.id}`)
                           }}
-                          className="h-8 w-8 text-slate-400 hover:text-marca-vermelho"
                         >
-                          <CalendarPlus className="w-4 h-4" />
+                          <Clock className="w-3.5 h-3.5 mr-1 text-marca-vermelho" />
+                          Agendar Consulta
                         </Button>
-                        {!isLeitura && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Editar paciente ${p.nome}`}
-                            onClick={(e) => handleOpenEdit(p, e)}
-                            className="h-8 w-8 text-slate-400 hover:text-marca-vermelho"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </Button>
-                        )}
-                        {isAdmin && !isLeitura && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Arquivar paciente ${p.nome}`}
-                            onClick={(e) => handleAbrirArquivar(p, e)}
-                            className="h-8 w-8 text-slate-400 hover:text-slate-600"
-                          >
-                            <Archive className="w-4 h-4" />
-                          </Button>
-                        )}
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                )
+              })}
               {aindaFaltamPacientes && (
                 <div className="text-center pt-2">
                   <Button variant="outline" onClick={aoExibirMais} className="text-xs sm:text-sm">

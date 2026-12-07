@@ -8,7 +8,7 @@ export const doc: ModuloAuditoria = {
     {
       titulo: '1. Lista de pacientes e busca',
       paragrafos: [
-        'A tela "Pacientes" mostra a lista completa da base da clínica, com foto (quando houver), nome, telefone e os atalhos principais. É o ponto de partida para consultar, editar ou abrir o prontuário de alguém.',
+        'A tela "Pacientes" mostra a lista completa da base da clínica em cartões de DUAS COLUNAS, cada um com foto (ou iniciais), nome, telefone, data de nascimento e e-mail quando houver, além da data do último atendimento. É o ponto de partida para consultar, editar ou abrir o prontuário de alguém.',
       ],
       listas: [
         {
@@ -29,7 +29,7 @@ export const doc: ModuloAuditoria = {
             'Botão para abrir o prontuário do paciente.',
             'Botão para agendar consulta para o paciente (vai ao Novo Agendamento com o nome já preenchido).',
             'Botão de editar.',
-            'Tocar no card também abre o prontuário. Restaurado na v0.0.280: os atalhos de prontuário e agendamento, que haviam sumido na refatoração que extraiu o formulário de cadastro para componente compartilhado, voltaram a ser exatamente como antes dela.',
+            'Tocar no card também abre o prontuário. Restaurado na v0.0.281: o visual da lista voltou ao layout de cards em duas colunas aprovado pela clínica — avatar com iniciais, telefone, data de nascimento e e-mail no card; rodapé com "Último atendimento", o link "Abrir Prontuário & Histórico" e o botão "Agendar Consulta"; os ícones de editar e arquivar ficam no canto superior direito, fora do clique do card.',
           ],
         },
         {
