@@ -1,6 +1,9 @@
 // Conteúdo funcional do documento de auditoria — Módulo 2: Agenda.
 // Atualizado na Fase 3 do Plano de Correções: remarcação de consulta (C3) e
 // validação de agenda no servidor — bloqueios e choque de horário (C4).
+// Atualizado de novo (v0.0.275): remarcação rápida, remarcação arrastando com o
+// mouse e a regra nova de 06/12 — bloqueio, sobreposição e fim de semana viram
+// AVISO e GRAVAM (a agenda não recusa mais nada, só data/hora inválida recusa).
 import type { ModuloAuditoria } from './tipos'
 
 export const doc: ModuloAuditoria = {
@@ -20,7 +23,7 @@ export const doc: ModuloAuditoria = {
             'Botões "semana anterior" e "próxima semana" movem o período inteiro.',
             'Um seletor de data permite pular direto para qualquer dia; a semana exibida se ajusta a ele.',
             'Um botão "Hoje" (quando a semana visível não é a atual) traz de volta a semana corrente.',
-            'Os dias de sábado e domingo aparecem na grade, mas começam bloqueados para marcação (ver seção 6).',
+            'Os dias de sábado e domingo aparecem na grade, mas começam marcados como dias sem atendimento (ver seção 6).',
           ],
         },
         {
@@ -50,10 +53,11 @@ export const doc: ModuloAuditoria = {
           ],
         },
         {
-          titulo: 'Proteções ao agendar (validadas no servidor)',
+          titulo: 'Avisos ao agendar (conferidos no servidor)',
           itens: [
-            'O sistema impede agendar dois atendimentos no mesmo horário para o mesmo profissional — a checagem acontece no SERVIDOR, não só na tela: mesmo que duas pessoas salvem ao mesmo tempo, o segundo salvamento é recusado.',
-            'Dias bloqueados (fins de semana por padrão e bloqueios criados na agenda) não aceitam marcação — também conferidos no servidor, na hora de salvar.',
+            'Se a nova consulta cair no mesmo horário de outro atendimento ativo, o servidor NÃO recusa: ele GRAVA a consulta e registra no log de auditoria o motivo do aviso ("sobreposição com o atendimento de...") — a recepção vê o aviso na tela e decide.',
+            'Dias bloqueados (bloqueios criados na agenda) e fins de semana sem desbloqueio também não param a marcação: o salvamento acontece e o servidor registra o aviso no log ("dia bloqueado na agenda" / "fim de semana").',
+            'Regra da clínica (em vigor desde 06/12): a agenda NÃO recusa marcações por bloqueio, sobreposição ou fim de semana — toda tentativa vira um AVISO e GRAVA normalmente. Somente uma data ou hora inválida é recusada de verdade.',
             'Ao salvar, o agendamento entra na contagem do Painel de Oportunidades e das mensagens automáticas (lembretes).',
           ],
         },
@@ -88,8 +92,9 @@ export const doc: ModuloAuditoria = {
     {
       titulo: '3.1 Remarcar consulta (nova data e horário, sem sujar o histórico)',
       paragrafos: [
-        'No diálogo de uma consulta existe o botão "Remarcar". Ele abre a escolha da NOVA DATA e do NOVO HORÁRIO (a grade de horários vem das configurações da clínica — início, fim e intervalo), mostra um resumo da nova marcação ("nova data, das X às Y, com a duração da consulta") e confirma.',
+        'No diálogo de uma consulta existe o botão "Remarcar". Ele abre IMEDIATAMENTE, já pronto para usar: os horários da semana chegam prontos na tela (a grade vem das configurações da clínica — início, fim e intervalo) e os avisos são calculados na memória do próprio aplicativo. Nenhuma consulta à internet acontece na abertura — o diálogo abre na hora, sem espera.',
         'A remarcação NÃO cancela nem recria a consulta: ela muda o dia e o horário da MESMA consulta — o mesmo registro, com o mesmo id e o MESMO status. Por isso o histórico do paciente fica intacto: as faltas e desmarcações continuam valendo nas listas do Painel de Oportunidades, e a consulta remarcada não aparece como "cancelada" em lugar nenhum.',
+        'Ao confirmar, a consulta muda na grade na hora (atualização otimista) e a semana é recarregada de leve no fundo, só para conferir os dados da agenda — a tela inteira NÃO recarrega: pacientes, mensagens e as outras telas não são buscados de novo. Aparece UM aviso de confirmação (uma única vez, sem repetição), que diz "com aviso de agenda" quando a nova marcação caiu em dia bloqueado, sobreposição ou fim de semana.',
         'Cada remarcação fica registrada no log de auditoria com a ação "remarcou", dizendo de quando para quando a consulta mudou e quem fez — padrão do log gerado no servidor (Módulo 16).',
       ],
       listas: [
@@ -102,14 +107,24 @@ export const doc: ModuloAuditoria = {
           ],
         },
         {
-          titulo: 'O que a remarcação respeita (recusas do servidor)',
+          titulo:
+            'O que a remarcação faz ao cair em bloqueio, sobreposição ou fim de semana (regra de 06/12)',
           itens: [
-            'Bloqueios da agenda: não é possível remarcar para dentro de um bloqueio (de dia inteiro ou de parte do dia, ex.: almoço).',
-            'Fim de semana bloqueado: a clínica não atende sábado/domingo por padrão, salvo desbloqueio registrado (ver seção 6).',
-            'Choque de horário: o novo horário não pode sobrepor outro atendimento ativo do mesmo dia; a própria consulta não conflita consigo mesma.',
-            'Se alguma dessas regras recusar, o aplicativo mostra a mensagem amigável do servidor explicando o motivo — e nada muda.',
+            'NADA é recusado: cair dentro de um bloqueio (do dia inteiro ou de parte do dia, ex.: almoço), sobrepor outro atendimento ativo do mesmo dia (a própria consulta não conflita consigo mesma) ou cair em fim de semana sem desbloqueio NÃO impede a remarcação.',
+            'Em todos esses casos a remarcação GRAVA normalmente e o servidor registra no log de auditoria o motivo do aviso ("dia bloqueado na agenda", "sobreposição com o atendimento de...", "fim de semana").',
+            'A tela mostra o aviso de "com aviso de agenda" no aviso de confirmação — a recepção fica sabendo e decide se ajusta, sem o sistema travar o trabalho.',
+            'Somente uma data ou hora inválida é recusada de verdade (a consulta não pode nascer sem quando).',
           ],
         },
+      ],
+    },
+    {
+      titulo: '3.2 Remarcar arrastando com o mouse (arrastar a consulta até o horário livre)',
+      paragrafos: [
+        'Além do botão "Remarcar", a recepção pode pegar uma consulta com o MOUSE na grade da semana e soltar no horário livre desejado — o dia e o horário mudam sozinhos. É o mesmo movimento de "arrastar um cartão": segura, leva, solta.',
+        'O arrasto usa EXATAMENTE a mesma rota da remarcação pelo botão: muda o dia e o horário da MESMA consulta (mesmo id, mesmo status), com as MESMAS regras, os MESMOS avisos (inclusive o "com aviso de agenda" quando cai em bloqueio, sobreposição ou fim de semana) e o MESMO registro no log de auditoria com a ação "remarcou". Nada de novo por baixo — só uma forma mais rápida de fazer a mesma coisa.',
+        'O clique simples continua sendo clique: um pequeno movimento do mouse (até 6 pixels) é considerado clique e abre o diálogo normal da consulta. Só um arrasto de verdade (movimento maior) troca a consulta de lugar.',
+        'Em tela de TOQUE (celular e tablet), o gesto de arrastar NÃO ativa — de propósito: tocar na consulta abre o diálogo dela, onde a remarcação segue pelo botão "Remarcar". Isso evita que a recepção mova uma consulta sem querer ao rolar a agenda no celular.',
       ],
     },
     {
@@ -139,8 +154,8 @@ export const doc: ModuloAuditoria = {
           itens: [
             'Somente o administrador cria e remove bloqueios.',
             'O bloqueio tem data, horário de início e de fim, e uma descrição do motivo.',
-            'Enquanto o bloqueio está ativo, o horário coberto por ele não aceita novas consultas — a checagem vale NO SERVIDOR: tentar salvar (agendar, editar ou remarcar) uma consulta que caia dentro do bloqueio é recusado com aviso do motivo, mesmo pela interface de programação e mesmo com dois atendentes salvando ao mesmo tempo.',
-            'Bloqueio de dia inteiro fecha a data completa; bloqueio de parte do dia (ex.: 12h às 13h) veta exatamente a faixa coberta.',
+            'O bloqueio aparece na grade e o aplicativo mostra o aviso quando uma marcação cai dentro dele, mas NÃO impede: tentar salvar (agendar, editar ou remarcar) uma consulta que caia dentro do bloqueio GRAVA a consulta e o servidor registra o aviso no log ("dia bloqueado na agenda") — mesmo pela interface de programação (regra da clínica desde 06/12: a agenda avisa, não recusa).',
+            'Bloqueio de dia inteiro cobre a data completa; bloqueio de parte do dia (ex.: 12h às 13h) cobre exatamente essa faixa — marcação que caia nela recebe o aviso, e grava (ver acima).',
             'A recepção vê os bloqueios na grade, mas não pode criá-los nem removê-los.',
           ],
         },
@@ -156,7 +171,7 @@ export const doc: ModuloAuditoria = {
           titulo: 'Regras',
           itens: [
             'Compromisso de dia inteiro ocupa o dia sem horário específico — útil para eventos, folgas e compromissos externos.',
-            'Sábado e domingo começam bloqueados por padrão: a clínica não atende, e o sistema impede marcação nesses dias — conferido no servidor ao salvar.',
+            'Sábado e domingo começam bloqueados por padrão: a clínica não atende, e o sistema mostra o aviso "fim de semana" quando alguém marca nesses dias — a marcação GRAVA normalmente e o servidor registra o aviso no log (regra da clínica desde 06/12: avisa e grava, não recusa).',
             'A clínica pode desbloquear uma data específica do fim de semana criando, na agenda, o registro de desbloqueio do dia: com ele, o sábado/domingo daquele dia aceita marcação normalmente.',
             'Se a clínica quiser atender em um fim de dia específico, o bloqueio do dia pode ser ajustado pelas pessoas com perfil de administrador.',
           ],
