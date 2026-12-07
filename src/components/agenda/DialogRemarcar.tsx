@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { Consulta, ClinicaConfig } from '@/types'
-import { consultasService, bloqueiosService } from '@/services/clinica'
-import { generateTimeSlots, addMinutesToTime, formatDateBr, isWeekend } from '@/lib/formatters'
+import React, { useMemo, useState, useEffect } from 'react'
+import { Consulta, ClinicaConfig, BloqueioAgenda } from '@/types'
+import { consultasService } from '@/services/clinica'
+import { generateTimeSlots, addMinutesToTime, formatDateBr } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
-import { FaixaOcupada, sobrepostasNaFaixa, textoDaSobreposicao } from '@/lib/agendaSobreposicao'
+import { avisosDaData, sobreposicoesDaConsulta, textoDaSobreposicao } from '@/lib/agendaAvisos'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -36,30 +36,31 @@ import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react'
  * dia bloqueado, faixa bloqueada, fim de semana e sobreposição aparecem como
  * aviso, a recepção confirma e grava, e o servidor (hook c3_c4_agenda)
  * registra o motivo no log de auditoria.
+ *
+ * RÁPIDO: nada de rede aqui. A página (AgendaPage) já carrega as consultas e
+ * os bloqueios da semana inteira — o diálogo recebe tudo pronto via props e
+ * calcula os avisos em memória. Antes ele buscava consultas e bloqueios do
+ * dia no backend a cada abertura e a cada troca de horário; essa espera era a
+ * lentidão da remarcação.
  */
 interface PropsDialogRemarcar {
   open: boolean
   consulta: Consulta | null
   config: ClinicaConfig | null
+  /** Consultas da semana exibida — a página já tem em memória. */
+  consultasSemana: Consulta[]
+  /** Bloqueios da semana exibida — a página já tem em memória. */
+  bloqueiosSemana: BloqueioAgenda[]
   onOpenChange: (open: boolean) => void
   onSucesso: (consultaAtualizada: Consulta) => void
-}
-
-/** "08:30" -> 510. Null quando não é hora válida. */
-function minutos(h?: string | null): number | null {
-  if (!h) return null
-  const partes = String(h).split(':')
-  if (partes.length < 2) return null
-  const hh = Number(partes[0])
-  const mm = Number(partes[1])
-  if (isNaN(hh) || isNaN(mm)) return null
-  return hh * 60 + mm
 }
 
 export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
   open,
   consulta,
   config,
+  consultasSemana,
+  bloqueiosSemana,
   onOpenChange,
   onSucesso,
 }) => {
@@ -67,9 +68,6 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
   const [novaData, setNovaData] = useState<string>('')
   const [novaHora, setNovaHora] = useState<string>('')
   const [salvando, setSalvando] = useState<boolean>(false)
-  const [consultasDoDia, setConsultasDoDia] = useState<FaixaOcupada[]>([])
-  /** Avisos de agenda da nova data (dia bloqueado, faixa bloqueada, fim de semana). */
-  const [avisosDia, setAvisosDia] = useState<string[]>([])
 
   useEffect(() => {
     if (open && consulta) {
@@ -94,85 +92,24 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
     ? novaData !== (consulta.data || '').slice(0, 10) || novaHora !== consulta.hora_inicio
     : false
 
-  // Quem já está marcado na data escolhida — alimenta o aviso de sobreposição.
-  useEffect(() => {
-    let cancelado = false
-    if (!open || !novaData) {
-      setConsultasDoDia([])
-      return
-    }
-    consultasService
-      .getByDate(novaData)
-      .then((lista) => {
-        if (cancelado) return
-        setConsultasDoDia(
-          lista.map((c) => ({
-            id: c.id,
-            hora_inicio: c.hora_inicio,
-            hora_fim: c.hora_fim,
-            status: c.status,
-            pacienteNome: c.expand?.paciente?.nome,
-          })),
-        )
-      })
-      .catch(() => {
-        if (!cancelado) setConsultasDoDia([])
-      })
-    return () => {
-      cancelado = true
-    }
-  }, [open, novaData])
-
+  // Avisos em memória — a MESMA lib usada pelo arrastar (agendaAvisos):
+  // sobreposição, dia bloqueado, faixa bloqueada e fim de semana. Nada impede
+  // a remarcação — só avisa (regra do dono, 06/12/2026).
   const sobrepostas = useMemo(
-    () => sobrepostasNaFaixa(consultasDoDia, novaHora, horaFim, consulta?.id),
-    [consultasDoDia, novaHora, horaFim, consulta?.id],
+    () =>
+      novaData && novaHora
+        ? sobreposicoesDaConsulta(consultasSemana, novaData, novaHora, horaFim, consulta?.id)
+        : [],
+    [consultasSemana, novaData, novaHora, horaFim, consulta?.id],
   )
 
-  // Avisos da nova data: dia bloqueado, faixa bloqueada e fim de semana.
-  // Nada impede a remarcação — só avisa (regra do dono, 06/12/2026).
-  useEffect(() => {
-    let cancelado = false
-    if (!open || !novaData) {
-      setAvisosDia([])
-      return
-    }
-    bloqueiosService
-      .getByDate(novaData)
-      .then((lista) => {
-        if (cancelado) return
-        const avisos: string[] = []
-        const ini = minutos(novaHora)
-        const fim = minutos(horaFim)
-        for (const b of lista) {
-          if (b.tipo === 'desbloqueio_fds') continue
-          if (b.dia_inteiro) {
-            avisos.push(
-              `Dia ${formatDateBr(novaData)} está bloqueado${b.motivo ? ` (${b.motivo})` : ''}.`,
-            )
-            break
-          }
-          const bIni = minutos(b.hora_inicio)
-          const bFim = minutos(b.hora_fim)
-          if (ini !== null && fim !== null && bIni !== null && bFim !== null) {
-            if (ini < bFim && bIni < fim) {
-              avisos.push(
-                `Horário dentro do bloqueio das ${b.hora_inicio} às ${b.hora_fim}${b.motivo ? ` (${b.motivo})` : ''}.`,
-              )
-            }
-          }
-        }
-        if (isWeekend(novaData) && (config?.bloquear_fins_de_semana ?? true)) {
-          avisos.push('É fim de semana — a clínica atende em fim de semana só por exceção.')
-        }
-        setAvisosDia(avisos)
-      })
-      .catch(() => {
-        if (!cancelado) setAvisosDia([])
-      })
-    return () => {
-      cancelado = true
-    }
-  }, [open, novaData, novaHora, horaFim, config])
+  const avisosDia = useMemo(
+    () =>
+      novaData && novaHora
+        ? avisosDaData(bloqueiosSemana, config, novaData, novaHora, horaFim)
+        : [],
+    [bloqueiosSemana, config, novaData, novaHora, horaFim],
+  )
 
   const remarcar = async () => {
     if (!consulta || !novaData || !novaHora) return

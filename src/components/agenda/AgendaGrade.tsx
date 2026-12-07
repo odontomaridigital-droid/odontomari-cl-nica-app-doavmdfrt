@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useRef, useState, useCallback } from 'react'
 import { Consulta } from '@/types'
 import { Badge } from '@/components/ui/badge'
 import { Plus, Lock, LockOpen, Cake } from 'lucide-react'
@@ -6,6 +6,11 @@ import { getDiaSemanaCurto } from '@/lib/semana'
 import { cn } from '@/lib/utils'
 import { ConsultaTooltip } from '@/components/agenda/ConsultaTooltip'
 import { extrairDiaMes } from '@/lib/aniversario'
+import {
+  useArrastarConsulta,
+  SlotAlvo,
+  ArrastarConsulta,
+} from '@/components/agenda/useArrastarConsulta'
 
 export const StatusConsultaBadge: React.FC<{ status: Consulta['status'] }> = ({ status }) => {
   switch (status) {
@@ -65,6 +70,12 @@ interface AgendaGradeProps {
    * criaria consulta nem bloqueio de dia. Consulta existente continua abrindo.
    */
   somenteLeitura?: boolean
+  /**
+   * Soltou uma consulta num slot (diaIndex + hora): a página grava pela MESMA
+   * rota da remarcação (update de data/hora, mesmo id e status). Ausente = sem
+   * arrastar (perfis só-leitura).
+   */
+  onArrastarSoltar?: (consulta: Consulta, slot: SlotAlvo) => void
 }
 
 const GUTTER_PX = 52
@@ -209,6 +220,7 @@ function layoutDoDia(consultas: Consulta[], inicioMin: number): EventoLayout[] {
 
 interface ColunaDiaProps {
   dia: AgendaDiaInfo
+  diaIndex: number
   eventos: EventoLayout[]
   inicioMin: number
   fimMin: number
@@ -219,10 +231,17 @@ interface ColunaDiaProps {
   onNovoAgendamento: (data: string, hora?: string) => void
   onToggleBloqueio: (data: string) => void
   somenteLeitura?: boolean
+  /** Soltou a consulta arrastada neste slot — grava pela rota da remarcação. */
+  onArrastarSoltar?: (consulta: Consulta, slot: SlotAlvo) => void
+  /** Controle do gesto de arrastar (compartilhado entre as colunas). */
+  arrastar: ArrastarConsulta
+  /** Registra o elemento da coluna para a grade achar o slot sob o ponteiro. */
+  registrarColuna: (diaIndex: number, el: HTMLDivElement | null) => void
 }
 
 const ColunaDia: React.FC<ColunaDiaProps> = ({
   dia,
+  diaIndex,
   eventos,
   inicioMin,
   fimMin,
@@ -233,6 +252,9 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
   onNovoAgendamento,
   onToggleBloqueio,
   somenteLeitura = false,
+  onArrastarSoltar,
+  arrastar,
+  registrarColuna,
 }) => {
   const yOf = (hora: string) => ((timeToMinutes(hora) - inicioMin) / 60) * HOUR_PX
 
@@ -250,8 +272,11 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
       (c) => c.status !== 'cancelada' && slot >= c.hora_inicio && slot < c.hora_fim,
     )
 
+  const alvoAqui = arrastar.arrastando && arrastar.alvo?.diaIndex === diaIndex
+
   return (
     <div
+      ref={(el) => registrarColuna(diaIndex, el)}
       className={cn(
         'relative h-full',
         dia.bloqueado && 'bg-slate-100/80',
@@ -266,6 +291,19 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
           style={{ top: yOf(h) }}
         />
       ))}
+
+      {/* slot-alvo do arrasto: linha destacada onde a consulta vai cair */}
+      {alvoAqui && arrastar.alvo?.hora && (
+        <div
+          className="absolute left-0 right-0 pointer-events-none z-30"
+          style={{ top: yOf(arrastar.alvo.hora) }}
+        >
+          <div className="h-0 border-t-2 border-dashed border-marca-vermelho/70" />
+          <span className="absolute right-1 -translate-y-full text-[9px] font-bold text-marca-vermelho bg-white/90 px-1 rounded">
+            {arrastar.alvo.hora}
+          </span>
+        </div>
+      )}
 
       {dia.bloqueado ? (
         // Dia bloqueado NÃO impede agendar (regra do dono, 06/12/2026): só
@@ -310,6 +348,7 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
           // conteúdo conforme a altura do bloco: nada de texto cortado
           const mostraProcedimento = height >= 50
           const mostraStatusTexto = height >= 68
+          const emArrasto = arrastar.estado.consulta?.id === c.id
           return (
             <button
               key={c.id}
@@ -317,15 +356,30 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
               className={cn(
                 'group absolute rounded border-l-[3px] border shadow-sm px-1 py-0.5 text-left overflow-hidden hover:shadow-md hover:z-20 transition-shadow z-10',
                 blockStyle(c.status),
+                emArrasto &&
+                  'opacity-80 shadow-lg z-50 cursor-grabbing ring-2 ring-marca-vermelho/60',
+                !somenteLeitura && !emArrasto && 'cursor-grab',
               )}
               style={{
                 top,
                 height,
                 left: `calc(${leftPct}% + 1px)`,
                 width: `calc(${widthPct}% - 2px)`,
+                transform: emArrasto
+                  ? `translate(${arrastar.estado.dx}px, ${arrastar.estado.dy}px)`
+                  : undefined,
               }}
-              onClick={() => onOpenConsulta(c)}
-              aria-label={`Consulta de ${nome} às ${c.hora_inicio}: ${procedimento || 'Procedimento odontológico'}`}
+              onPointerDown={(e) => {
+                if (somenteLeitura) return
+                arrastar.inicio(c, e)
+              }}
+              onClick={() => {
+                // clique simples abre a consulta; o clique que encerra um
+                // arrasto NÃO abre (o gesto já gravou a nova posição)
+                if (arrastar.cliqueEhArrasto()) return
+                onOpenConsulta(c)
+              }}
+              aria-label={`Consulta de ${nome} às ${c.hora_inicio}: ${procedimento || 'Procedimento odontológico'}. Arraste para mudar de horário${somenteLeitura ? '' : ' ou clique para abrir'}.`}
               tabIndex={0}
             >
               <ConsultaTooltip consulta={c} />
@@ -379,10 +433,50 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
   onNovoAgendamento,
   onToggleBloqueio,
   somenteLeitura = false,
+  onArrastarSoltar,
 }) => {
   const inicioMin = timeToMinutes(horarioInicio)
   const fimMin = Math.max(timeToMinutes(horarioFim), inicioMin + 60)
   const alturaCorpo = ((fimMin - inicioMin) / 60) * HOUR_PX
+
+  // Arrastar: um gesto para a grade inteira. A grade sabe converter as
+  // coordenadas do ponteiro em slot (coluna + hora encaixada); quem grava é a
+  // página, pela mesma rota da remarcação.
+  const refsColunas = useRef<Map<number, HTMLDivElement>>(new Map())
+  const registrarColuna = useCallback((i: number, el: HTMLDivElement | null) => {
+    if (el) refsColunas.current.set(i, el)
+    else refsColunas.current.delete(i)
+  }, [])
+
+  const obterAlvo = useCallback(
+    (clientX: number, clientY: number): SlotAlvo | null => {
+      for (const [i, el] of refsColunas.current) {
+        const r = el.getBoundingClientRect()
+        if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) continue
+        const minutosPonteiro = inicioMin + ((clientY - r.top) / HOUR_PX) * 60
+        const encaixe = Math.floor(minutosPonteiro / intervaloMinutos) * intervaloMinutos
+        const clamp = Math.max(inicioMin, Math.min(encaixe, fimMin - intervaloMinutos))
+        return {
+          diaIndex: i,
+          hora: `${String(Math.floor(clamp / 60)).padStart(2, '0')}:${String(clamp % 60).padStart(2, '0')}`,
+        }
+      }
+      return null
+    },
+    [inicioMin, fimMin, intervaloMinutos],
+  )
+
+  const arrastar = useArrastarConsulta({
+    habilitado: !somenteLeitura && !!onArrastarSoltar,
+    obterAlvo,
+    onSoltar: (consulta, slot) => {
+      const dia = dias[slot.diaIndex]
+      if (dia && onArrastarSoltar) onArrastarSoltar(consulta, slot)
+    },
+  })
+
+  // durante o arrasto, cursor de "pegando" em toda a grade
+  const cursorArrasto = arrastar.arrastando ? 'cursor-grabbing select-none' : ''
 
   // rótulos de hora cheia da lateral
   const hourLines = useMemo(() => {
@@ -419,7 +513,7 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
         página; o `pb-2` dá espaço para o rótulo não ser cortado.
       */}
       <div className="overflow-x-auto overflow-y-hidden">
-        <div className="min-w-[820px] pb-2">
+        <div className={cn('min-w-[820px] pb-2', cursorArrasto)}>
           {/* cabeçalho dos dias */}
           <div className="grid border-b border-slate-200 bg-white" style={colTemplate}>
             <div />
@@ -570,11 +664,14 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
                 className={cn(
                   'border-l border-slate-200',
                   d.isHoje && 'ring-1 ring-inset ring-marca-vermelho/20',
+                  // realce da coluna-alvo durante o arrasto
+                  alvoEm(dias, arrastar, i) && 'bg-marca-vermelho-claro/40',
                 )}
                 style={{ height: alturaCorpo }}
               >
                 <ColunaDia
                   dia={d}
+                  diaIndex={i}
                   eventos={eventosPorDia[i]}
                   inicioMin={inicioMin}
                   fimMin={fimMin}
@@ -585,6 +682,9 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
                   onNovoAgendamento={onNovoAgendamento}
                   onToggleBloqueio={onToggleBloqueio}
                   somenteLeitura={somenteLeitura}
+                  onArrastarSoltar={onArrastarSoltar}
+                  arrastar={arrastar}
+                  registrarColuna={registrarColuna}
                 />
               </div>
             ))}
@@ -593,4 +693,9 @@ export const AgendaGrade: React.FC<AgendaGradeProps> = ({
       </div>
     </div>
   )
+}
+
+/** A coluna i é o alvo atual do arrasto? */
+function alvoEm(dias: AgendaDiaInfo[], arrastar: ArrastarConsulta, i: number): boolean {
+  return arrastar.arrastando && arrastar.alvo?.diaIndex === i
 }

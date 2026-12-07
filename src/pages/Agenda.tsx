@@ -17,7 +17,13 @@ import {
   MensagemAutomatica,
   EnvioMensagem,
 } from '@/types'
-import { getTodayDateString, formatDateBr, isWeekend, createWhatsAppUrl } from '@/lib/formatters'
+import {
+  getTodayDateString,
+  formatDateBr,
+  isWeekend,
+  createWhatsAppUrl,
+  addMinutesToTime,
+} from '@/lib/formatters'
 import {
   getWeekStart,
   getWeekDays,
@@ -36,6 +42,8 @@ import { aniversarioNaJanela } from '@/lib/aniversario'
 import { aniversarioAvisoParaConsulta } from '@/lib/aniversarioAvisos'
 import { AvisoConsultaAniversarioLinha } from '@/components/agenda/AniversariantesFaixa'
 import { DialogRemarcar } from '@/components/agenda/DialogRemarcar'
+import { avisosDaData, sobreposicoesDaConsulta } from '@/lib/agendaAvisos'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { useAuth } from '@/contexts/AuthContext'
 import { Cake, ClipboardList, UserCheck } from 'lucide-react'
@@ -138,6 +146,25 @@ export const AgendaPage: React.FC = () => {
   }
 
   const recarregar = () => loadData(weekStart, weekEnd)
+
+  /**
+   * Recarga LEVE (sem spinner): só consultas + bloqueios da semana. Usada
+   * depois de remarcar/arrastar — a lista inteira de pacientes e as mensagens
+   * de aniversário não mudam com uma remarcação, e refazê-las era a outra
+   * metade da lentidão.
+   */
+  const recarregarAgenda = async () => {
+    try {
+      const [cons, bloq] = await Promise.all([
+        consultasService.getByDateRange(weekStart, weekEnd),
+        bloqueiosService.getByDateRange(weekStart, weekEnd),
+      ])
+      setConsultas(cons)
+      setBloqueios(bloq)
+    } catch (err) {
+      console.error('Erro ao recarregar agenda:', err)
+    }
+  }
 
   const idsEnviadosAniversario = new Set(
     enviosAniversario.filter((e) => e.status === 'enviado').map((e) => e.paciente),
@@ -371,6 +398,90 @@ export const AgendaPage: React.FC = () => {
     navigate(`/novo-agendamento?data=${data}${hora ? `&hora=${hora}` : ''}`)
   }
 
+  /**
+   * Soltou uma consulta arrastada na grade — o MESMO efeito do diálogo
+   * Remarcar: update de data/hora na consulta que já existe (mesmo id, mesmo
+   * status), com a MESMA lib de avisos (agendaAvisos). Sobreposição, dia
+   * bloqueado e fim de semana: aviso e grava de qualquer forma (regra de
+   * 06/12/2026); o hook c3_c4_agenda registra no log de auditoria.
+   */
+  const handleArrastarSoltar = async (
+    consulta: Consulta,
+    slot: { diaIndex: number; hora: string },
+  ) => {
+    if (isLeitura) return
+    const novaData = weekDays[slot.diaIndex]
+    if (!novaData) return
+    const novaHora = slot.hora
+    const duracao = consulta.duracao_minutos || 30
+    const horaFim = addMinutesToTime(novaHora, duracao)
+    const igualAoLugar =
+      (consulta.data || '').slice(0, 10) === novaData && consulta.hora_inicio === novaHora
+    if (igualAoLugar) return
+
+    // Avisos pela MESMA lib do diálogo (fonte única)
+    const avisos = [
+      ...avisosDaData(bloqueios, config, novaData, novaHora, horaFim),
+      ...(sobreposicoesDaConsulta(consultas, novaData, novaHora, horaFim, consulta.id).length > 0
+        ? [`Sobreposição de horário: já existe atendimento no intervalo ${novaHora}–${horaFim}.`]
+        : []),
+    ]
+
+    try {
+      // Otimista em memória ANTES da rede: a grade muda na hora (mesmo
+      // formato de data que o diálogo usa).
+      setConsultas((prev) =>
+        prev.map((c) =>
+          c.id === consulta.id
+            ? { ...c, data: `${novaData} 00:00:00.000Z`, hora_inicio: novaHora, hora_fim: horaFim }
+            : c,
+        ),
+      )
+      const atualizada = await consultasService.update(consulta.id, {
+        data: `${novaData} 00:00:00.000Z`,
+        hora_inicio: novaHora,
+        hora_fim: horaFim,
+      })
+      if (avisos.length > 0) {
+        toast({
+          title: 'Consulta movida (com aviso de agenda)',
+          description: `${formatDateBr(novaData)} ${novaHora}–${horaFim}. O aviso ficou registrado no log de auditoria.`,
+        })
+      } else {
+        toast({
+          title: 'Consulta movida',
+          description: `${formatDateBr(novaData)} ${novaHora}–${horaFim}.`,
+        })
+      }
+      // Atualiza a consulta selecionada se for a mesma (grade reflete o novo lugar)
+      setSelectedConsulta((prev) =>
+        prev && prev.id === atualizada.id
+          ? { ...prev, data: atualizada.data, hora_inicio: novaHora, hora_fim: horaFim }
+          : prev,
+      )
+      recarregarAgenda()
+    } catch (err: any) {
+      // Desfaz o otimista: a consulta volta para o lugar original na grade
+      setConsultas((prev) =>
+        prev.map((c) =>
+          c.id === consulta.id
+            ? {
+                ...c,
+                data: consulta.data,
+                hora_inicio: consulta.hora_inicio,
+                hora_fim: consulta.hora_fim,
+              }
+            : c,
+        ),
+      )
+      toast({
+        title: 'Não foi possível mover a consulta',
+        description: getErrorMessage(err),
+        variant: 'destructive',
+      })
+    }
+  }
+
   // Botão "Novo Agendamento" do topo: hoje se estiver na semana exibida, senão a segunda
   const dataNovoAgendamento = weekDays.includes(hoje) ? hoje : weekStart
 
@@ -591,6 +702,7 @@ export const AgendaPage: React.FC = () => {
           onNovoAgendamento={handleNovoAgendamento}
           onToggleBloqueio={setBlockTarget}
           somenteLeitura={isLeitura}
+          onArrastarSoltar={handleArrastarSoltar}
         />
       )}
 
@@ -828,25 +940,45 @@ export const AgendaPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* C3 — Remarcar consulta: nova data/hora, mesmo id e status */}
+      {/* C3 — Remarcar consulta: nova data/hora, mesmo id e status.
+          RÁPIDO: recebe as consultas e os bloqueios da semana já em memória —
+          o diálogo calcula os avisos localmente, sem tocar no backend. */}
       <DialogRemarcar
         open={remarcarOpen}
         consulta={selectedConsulta}
         config={config}
+        consultasSemana={consultas}
+        bloqueiosSemana={bloqueios}
         onOpenChange={setRemarcarOpen}
         onSucesso={(atualizada) => {
           setRemarcarOpen(false)
           toast({ title: 'Consulta remarcada com sucesso!' })
-          const pacId = atualizada.expand?.paciente?.id || atualizada.paciente
-          setSelectedConsulta(atualizada)
-          if (pacId) {
-            setSelectedConsulta((prev) =>
-              prev && prev.id === atualizada.id
-                ? { ...atualizada, expand: prev.expand }
-                : atualizada,
-            )
-          }
-          recarregar()
+          // Atualização otimista: a grade mostra o novo horário NA HORA, sem
+          // esperar a recarga da semana. selectedConsulta também, para o
+          // diálogo de detalhes não mostrar o horário velho se reabrir.
+          setConsultas((prev) =>
+            prev.map((c) =>
+              c.id === atualizada.id
+                ? {
+                    ...c,
+                    data: atualizada.data,
+                    hora_inicio: atualizada.hora_inicio,
+                    hora_fim: atualizada.hora_fim,
+                  }
+                : c,
+            ),
+          )
+          setSelectedConsulta((prev) =>
+            prev && prev.id === atualizada.id
+              ? {
+                  ...prev,
+                  data: atualizada.data,
+                  hora_inicio: atualizada.hora_inicio,
+                  hora_fim: atualizada.hora_fim,
+                }
+              : prev,
+          )
+          recarregarAgenda()
         }}
       />
 
