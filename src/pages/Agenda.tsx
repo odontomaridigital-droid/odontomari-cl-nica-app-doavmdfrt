@@ -667,7 +667,6 @@ export const AgendaPage: React.FC = () => {
             />
             <FaixaAniversario
               titulo="Hoje"
-              destaque
               cor="text-pink-700"
               itens={aniversariantes.hoje}
               onAbrir={(id) => navigate(`/pacientes/${id}/prontuario`)}

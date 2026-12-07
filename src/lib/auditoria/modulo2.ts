@@ -232,6 +232,7 @@ export const doc: ModuloAuditoria = {
           titulo: 'Aniversariante do dia',
           itens: [
             'O paciente que faz aniversário no dia fica em destaque dourado na coluna do dia em que tem consulta.',
+            'No painel de aniversariantes, a linha do aniversariante do dia mantém o fundo e a borda dourados, com o TEXTO em escuro (contraste corrigido na v0.0.282 — antes o texto branco sobre o dourado ficava ilegível). Avatares, selo de "já recebeu" e botão de WhatsApp seguem iguais nas três faixas (passaram, hoje e próximos).',
             'A etiqueta de aniversário acompanha a consulta na grade e no resumo.',
             'Se o aniversariante do dia não tiver consulta marcada, o sistema avisa — oportunidade de parabenizar e tentar o retorno.',
           ],

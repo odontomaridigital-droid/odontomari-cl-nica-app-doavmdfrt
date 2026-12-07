@@ -120,27 +120,14 @@ export const FaixaAniversario: React.FC<FaixaAniversarioProps> = ({
                   title={`Abrir prontuário de ${p.nome}`}
                   className="flex items-center gap-1.5 pl-0.5 pr-1.5 py-0.5 rounded-full hover:opacity-80"
                 >
-                  <PacienteAvatar
-                    paciente={p}
-                    className="w-5 h-5"
-                    textClassName={destaque && !jaEnviado ? 'text-[8px] text-white' : 'text-[8px]'}
-                  />
-                  <span
-                    className={cn(
-                      'text-[11px] font-semibold leading-none',
-                      jaEnviado ? 'text-emerald-900' : destaque ? 'text-white' : 'text-slate-800',
-                    )}
-                  >
+                  <PacienteAvatar paciente={p} className="w-5 h-5" textClassName="text-[8px]" />
+                  <span className={cn('text-[11px] font-semibold leading-none text-slate-800')}>
                     {p.nome}
                   </span>
                   <span
                     className={cn(
                       'text-[10px] leading-none',
-                      jaEnviado
-                        ? 'text-emerald-700'
-                        : destaque
-                          ? 'text-pink-100'
-                          : 'text-slate-500',
+                      jaEnviado ? 'text-emerald-700' : 'text-slate-500',
                     )}
                   >
                     {diaMes(p.data_nascimento)}
@@ -148,7 +135,7 @@ export const FaixaAniversario: React.FC<FaixaAniversarioProps> = ({
                     {' · '}
                     {quando(janela.offset)}
                   </span>
-                  {destaque && !jaEnviado && <Cake className="w-3 h-3 shrink-0" />}
+                  {destaque && !jaEnviado && <Cake className="w-3 h-3 shrink-0 text-pink-600" />}
                   {ehHoje && !jaEnviado && <Gift className="w-3 h-3 shrink-0 text-amber-600" />}
                 </button>
 

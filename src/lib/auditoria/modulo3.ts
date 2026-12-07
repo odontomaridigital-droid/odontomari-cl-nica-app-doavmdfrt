@@ -30,6 +30,7 @@ export const doc: ModuloAuditoria = {
             'Botão para agendar consulta para o paciente (vai ao Novo Agendamento com o nome já preenchido).',
             'Botão de editar.',
             'Tocar no card também abre o prontuário. Restaurado na v0.0.281: o visual da lista voltou ao layout de cards em duas colunas aprovado pela clínica — avatar com iniciais, telefone, data de nascimento e e-mail no card; rodapé com "Último atendimento", o link "Abrir Prontuário & Histórico" e o botão "Agendar Consulta"; os ícones de editar e arquivar ficam no canto superior direito, fora do clique do card.',
+            'Rodapé "Último atendimento" (corrigido na v0.0.282): mostra a data da última consulta que o paciente realmente TEVE — consultas realizadas e também as antigas marcadas como "agendada"/"confirmada" cuja data já passou (o histórico importado do sistema anterior veio com status "agendada" mesmo para atendimentos que aconteceram). Faltas e cancelamentos NÃO contam como atendimento, e quem nunca foi atendido mostra "—". O cálculo é feito em uma única busca no servidor, sem pesar a abertura da lista.',
           ],
         },
         {

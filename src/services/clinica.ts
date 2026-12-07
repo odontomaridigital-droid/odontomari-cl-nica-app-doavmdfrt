@@ -30,6 +30,7 @@ import {
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
 import { somenteData } from '@/lib/datas'
+import { ultimosAtendimentosPorPaciente } from '@/lib/ultimoAtendimento'
 import { urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { ClientResponseError } from 'pocketbase'
 import type { RespostasAnamnese } from '@/lib/anamneseModelo'
@@ -283,16 +284,14 @@ export const consultasService = {
   },
 
   /**
-   * Consultas realizadas, da mais recente para a mais antiga — alimenta a
+   * Consultas que contam como ATENDIMENTO (realizada, agendada ou confirmada
+   * com data já passada), da mais recente para a mais antiga — alimenta a
    * coluna "último atendimento" da lista de pacientes (1 busca só, sem N+1).
+   * Consultas antigas importadas do sistema anterior vieram com status
+   * "agendada" mesmo tendo acontecido; só falta e cancelamento ficam de fora.
    */
   async getUltimasRealizadas(): Promise<Consulta[]> {
-    return await pb.collection('consultas').getFullList<Consulta>({
-      filter: "status = 'realizada'",
-      sort: '-data,-hora_inicio',
-      fields:
-        'id,paciente,data,hora_inicio,hora_fim,duracao_minutos,status,observacoes,tipo_atendimento',
-    })
+    return await ultimosAtendimentosPorPaciente().then((mapa) => Object.values(mapa))
   },
 
   async getByDate(dateStr: string): Promise<Consulta[]> {
