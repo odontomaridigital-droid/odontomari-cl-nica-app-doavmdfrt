@@ -52,7 +52,8 @@ interface PropsDialogRemarcar {
   /** Bloqueios da semana exibida — a página já tem em memória. */
   bloqueiosSemana: BloqueioAgenda[]
   onOpenChange: (open: boolean) => void
-  onSucesso: (consultaAtualizada: Consulta) => void
+  /** comAviso = caiu em sobreposição / bloqueio / fim de semana (regra 06/12). */
+  onSucesso: (consultaAtualizada: Consulta, comAviso: boolean) => void
 }
 
 export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
@@ -122,13 +123,8 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
         hora_inicio: novaHora,
         hora_fim: horaFim,
       })
-      if (sobrepostas.length > 0 || avisosDia.length > 0) {
-        toast({
-          title: 'Consulta remarcada (com aviso de agenda)',
-          description: `Ficou em ${novaHora} às ${horaFim}. O aviso ficou registrado no log de auditoria.`,
-        })
-      }
-      onSucesso(atualizada)
+      // Um toast só: quem avisa (com aviso ou sucesso) é a página, no onSucesso.
+      onSucesso(atualizada, sobrepostas.length > 0 || avisosDia.length > 0)
     } catch (err: any) {
       toast({
         title: 'Não foi possível remarcar',

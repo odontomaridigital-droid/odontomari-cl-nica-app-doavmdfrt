@@ -950,9 +950,14 @@ export const AgendaPage: React.FC = () => {
         consultasSemana={consultas}
         bloqueiosSemana={bloqueios}
         onOpenChange={setRemarcarOpen}
-        onSucesso={(atualizada) => {
+        onSucesso={(atualizada, comAviso) => {
           setRemarcarOpen(false)
-          toast({ title: 'Consulta remarcada com sucesso!' })
+          toast({
+            title: comAviso
+              ? 'Consulta remarcada (com aviso de agenda)'
+              : 'Consulta remarcada com sucesso!',
+            description: comAviso ? 'O aviso ficou registrado no log de auditoria.' : undefined,
+          })
           // Atualização otimista: a grade mostra o novo horário NA HORA, sem
           // esperar a recarga da semana. selectedConsulta também, para o
           // diálogo de detalhes não mostrar o horário velho se reabrir.
