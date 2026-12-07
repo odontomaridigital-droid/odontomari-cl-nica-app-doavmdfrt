@@ -4,6 +4,9 @@
 // Atualizado de novo (v0.0.275): remarcação rápida, remarcação arrastando com o
 // mouse e a regra nova de 06/12 — bloqueio, sobreposição e fim de semana viram
 // AVISO e GRAVAM (a agenda não recusa mais nada, só data/hora inválida recusa).
+// Atualizado de novo: EDITAR CONSULTA — além de Remarcar, o diálogo da consulta
+// ganhou "Editar consulta": procedimento, duração em minutos, data e horário na
+// mesma tela (mesmo id e status, avisos de 06/12, recepção também edita).
 import type { ModuloAuditoria } from './tipos'
 
 export const doc: ModuloAuditoria = {
@@ -14,7 +17,7 @@ export const doc: ModuloAuditoria = {
       titulo: '1. Visão semanal',
       paragrafos: [
         'A Agenda é a tela inicial do sistema. Ela mostra a semana inteira em colunas, uma por dia, com todas as consultas do período. Cada consulta aparece com hora, paciente, tipo de atendimento (procedimento) e uma etiqueta colorida com o status: Agendada, Presença confirmada, Realizada, Cancelada ou Faltou.',
-        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação — entre eles "Remarcar" (ver seção 3.1).',
+        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação — entre eles "Editar consulta" (ver seção 3.3) e "Remarcar" (ver seção 3.1).',
       ],
       listas: [
         {
@@ -125,6 +128,35 @@ export const doc: ModuloAuditoria = {
         'O arrasto usa EXATAMENTE a mesma rota da remarcação pelo botão: muda o dia e o horário da MESMA consulta (mesmo id, mesmo status), com as MESMAS regras, os MESMOS avisos (inclusive o "com aviso de agenda" quando cai em bloqueio, sobreposição ou fim de semana) e o MESMO registro no log de auditoria com a ação "remarcou". Nada de novo por baixo — só uma forma mais rápida de fazer a mesma coisa.',
         'O clique simples continua sendo clique: um pequeno movimento do mouse (até 6 pixels) é considerado clique e abre o diálogo normal da consulta. Só um arrasto de verdade (movimento maior) troca a consulta de lugar.',
         'Em tela de TOQUE (celular e tablet), o gesto de arrastar NÃO ativa — de propósito: tocar na consulta abre o diálogo dela, onde a remarcação segue pelo botão "Remarcar". Isso evita que a recepção mova uma consulta sem querer ao rolar a agenda no celular.',
+      ],
+    },
+    {
+      titulo:
+        '3.3 Editar consulta (procedimento, duração, data e horário — a tela única de mudar o agendamento)',
+      paragrafos: [
+        'Além do botão "Remarcar" (que só muda dia e horário), o diálogo de uma consulta tem o botão "Editar consulta". É a opção para quando o que muda não é só o quando, mas o QUÊ: trocar o procedimento, alongar ou encurtar o tempo — por exemplo, uma consulta marcada com 30 minutos precisa virar uma de 120 minutos.',
+        'No diálogo de edição aparecem: o procedimento/tipo de atendimento (a duração cadastrada dele preenche os minutos sozinha, como no novo agendamento), a duração em minutos (editável à mão, sem travar em múltiplos do tipo), a data e o horário — a tela única de "mudar o agendamento", sem precisar passar por dois diálogos diferentes.',
+        'A edição usa a MESMA rota da remarcação: muda a MESMA consulta (mesmo id, mesmo status) — nada é cancelado ou recriado, o histórico do paciente e as listas de faltas do Painel de Oportunidades ficam intactos. Também é RÁPIDA como a remarcação: abre na hora (os avisos são calculados na memória, nenhuma consulta à internet na abertura) e, ao confirmar, a consulta muda na grade na hora (atualização otimista) com a semana recarregada de leve no fundo — a tela inteira NÃO recarrega. UM único aviso de confirmação aparece (sem repetição), dizendo "com aviso de agenda" quando a edição caiu em bloqueio, sobreposição ou fim de semana.',
+        'A recepção também edita: os botões do diálogo da consulta (Editar consulta, Remarcar, status) valem para a recepção — não há restrição de cargo para mudar procedimento, duração, data ou horário. Cada edição fica registrada no log de auditoria em nome de quem fez (padrão do log gerado no servidor, Módulo 16).',
+      ],
+      listas: [
+        {
+          titulo: 'O que pode mudar na edição',
+          itens: [
+            'Procedimento/tipo de atendimento — ao escolher, a duração dele preenche os minutos sozinha; dá para ajustar os minutos à mão em seguida.',
+            'Duração em minutos — editável manualmente (ex.: 30 → 120), com aviso de erro se o valor não for um número maior que zero.',
+            'Data e horário — no mesmo diálogo, com a mesma grade de horários da agenda; o horário de fim é recalculado sozinho pela duração.',
+          ],
+        },
+        {
+          titulo: 'O que a edição mantém (igual à remarcação)',
+          itens: [
+            'O mesmo registro da consulta: nada é apagado, cancelado ou criado de novo.',
+            'O status atual da consulta — editar nunca vira falta nem cancelamento.',
+            'O histórico do paciente e as listas de faltas/desmarcações do Painel de Oportunidades.',
+            'A regra de 06/12: cair em bloqueio, sobreposição ou fim de semana NÃO recusa — a edição grava e o servidor registra o motivo do aviso no log de auditoria. Somente data ou hora inválida é recusada.',
+          ],
+        },
       ],
     },
     {

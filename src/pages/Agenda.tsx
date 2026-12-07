@@ -8,6 +8,7 @@ import {
   mensagensAutomaticasService,
   enviosMensagemService,
   preencherMensagem,
+  tiposAtendimentoService,
 } from '@/services/clinica'
 import {
   Consulta,
@@ -16,6 +17,7 @@ import {
   Paciente,
   MensagemAutomatica,
   EnvioMensagem,
+  TipoAtendimento,
 } from '@/types'
 import {
   getTodayDateString,
@@ -42,6 +44,7 @@ import { aniversarioNaJanela } from '@/lib/aniversario'
 import { aniversarioAvisoParaConsulta } from '@/lib/aniversarioAvisos'
 import { AvisoConsultaAniversarioLinha } from '@/components/agenda/AniversariantesFaixa'
 import { DialogRemarcar } from '@/components/agenda/DialogRemarcar'
+import { DialogEditarConsulta } from '@/components/agenda/DialogEditarConsulta'
 import { avisosDaData, sobreposicoesDaConsulta } from '@/lib/agendaAvisos'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
@@ -73,6 +76,7 @@ import {
   FileEdit,
   MessageCircle,
   CalendarClock,
+  Pencil,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -111,17 +115,22 @@ export const AgendaPage: React.FC = () => {
   const [statusDialogOpen, setStatusDialogOpen] = useState<boolean>(false)
   // C3 — remarcação da consulta selecionada (mantém id e status)
   const [remarcarOpen, setRemarcarOpen] = useState<boolean>(false)
+  // Edição da consulta: procedimento, duração, data e horário (mesma consulta)
+  const [editarOpen, setEditarOpen] = useState<boolean>(false)
+  const [tiposAtendimento, setTiposAtendimento] = useState<TipoAtendimento[]>([])
 
   const loadData = async (inicio: string, fim: string) => {
     setLoading(true)
     try {
-      const [conf, cons, bloq, pacs] = await Promise.all([
+      const [conf, cons, bloq, pacs, tipos] = await Promise.all([
         configuracoesService.getConfigs(),
         consultasService.getByDateRange(inicio, fim),
         bloqueiosService.getByDateRange(inicio, fim),
         pacientesService.getAll(),
+        tiposAtendimentoService.getAll(true),
       ])
       setConfig(conf)
+      setTiposAtendimento(tipos)
       setConsultas(cons)
       setBloqueios(bloq)
       setPacientes(pacs)
@@ -852,18 +861,32 @@ export const AgendaPage: React.FC = () => {
                 </Button>
               )}
               {!isLeitura && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="text-xs bg-slate-100 hover:bg-slate-200"
-                  onClick={() => {
-                    setStatusDialogOpen(false)
-                    setRemarcarOpen(true)
-                  }}
-                >
-                  <CalendarClock className="w-3.5 h-3.5 mr-1 text-slate-600" />
-                  Remarcar
-                </Button>
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="text-xs bg-slate-100 hover:bg-slate-200"
+                    onClick={() => {
+                      setStatusDialogOpen(false)
+                      setEditarOpen(true)
+                    }}
+                  >
+                    <Pencil className="w-3.5 h-3.5 mr-1 text-slate-600" />
+                    Editar consulta
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="text-xs bg-slate-100 hover:bg-slate-200"
+                    onClick={() => {
+                      setStatusDialogOpen(false)
+                      setRemarcarOpen(true)
+                    }}
+                  >
+                    <CalendarClock className="w-3.5 h-3.5 mr-1 text-slate-600" />
+                    Remarcar
+                  </Button>
+                </>
               )}
             </div>
           )}
@@ -980,6 +1003,58 @@ export const AgendaPage: React.FC = () => {
                   data: atualizada.data,
                   hora_inicio: atualizada.hora_inicio,
                   hora_fim: atualizada.hora_fim,
+                }
+              : prev,
+          )
+          recarregarAgenda()
+        }}
+      />
+
+      {/* Edição da consulta — tela única de "mudar o agendamento": procedimento,
+          duração, data e horário. Mesmo id e status (não vira falta), aviso
+          nunca recusa (regra 06/12), toast único aqui na página. A recepção
+          também pode editar — a permissão é da tela, não do cargo. */}
+      <DialogEditarConsulta
+        open={editarOpen}
+        consulta={selectedConsulta}
+        config={config}
+        tipos={tiposAtendimento}
+        consultasSemana={consultas}
+        bloqueiosSemana={bloqueios}
+        onOpenChange={setEditarOpen}
+        onSucesso={(atualizada, comAviso) => {
+          setEditarOpen(false)
+          toast({
+            title: comAviso
+              ? 'Consulta editada (com aviso de agenda)'
+              : 'Consulta editada com sucesso!',
+            description: comAviso ? 'O aviso ficou registrado no log de auditoria.' : undefined,
+          })
+          // Atualização otimista: procedimento, duração e horário novos NA HORA
+          // na grade, sem esperar a recarga da semana.
+          setConsultas((prev) =>
+            prev.map((c) =>
+              c.id === atualizada.id
+                ? {
+                    ...c,
+                    tipo_atendimento: atualizada.tipo_atendimento,
+                    data: atualizada.data,
+                    hora_inicio: atualizada.hora_inicio,
+                    hora_fim: atualizada.hora_fim,
+                    duracao_minutos: atualizada.duracao_minutos,
+                  }
+                : c,
+            ),
+          )
+          setSelectedConsulta((prev) =>
+            prev && prev.id === atualizada.id
+              ? {
+                  ...prev,
+                  tipo_atendimento: atualizada.tipo_atendimento,
+                  data: atualizada.data,
+                  hora_inicio: atualizada.hora_inicio,
+                  hora_fim: atualizada.hora_fim,
+                  duracao_minutos: atualizada.duracao_minutos,
                 }
               : prev,
           )
