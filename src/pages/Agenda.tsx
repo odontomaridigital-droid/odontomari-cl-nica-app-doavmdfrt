@@ -45,6 +45,7 @@ import { aniversarioAvisoParaConsulta } from '@/lib/aniversarioAvisos'
 import { AvisoConsultaAniversarioLinha } from '@/components/agenda/AniversariantesFaixa'
 import { DialogRemarcar } from '@/components/agenda/DialogRemarcar'
 import { DialogEditarConsulta } from '@/components/agenda/DialogEditarConsulta'
+import { DialogPaciente } from '@/components/pacientes/DialogPaciente'
 import { avisosDaData, sobreposicoesDaConsulta } from '@/lib/agendaAvisos'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
@@ -77,6 +78,7 @@ import {
   MessageCircle,
   CalendarClock,
   Pencil,
+  UserCog,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
@@ -118,6 +120,9 @@ export const AgendaPage: React.FC = () => {
   // Edição da consulta: procedimento, duração, data e horário (mesma consulta)
   const [editarOpen, setEditarOpen] = useState<boolean>(false)
   const [tiposAtendimento, setTiposAtendimento] = useState<TipoAtendimento[]>([])
+  // Edição dos DADOS DO PACIENTE direto da consulta (botão "Dados do paciente")
+  const [pacienteEdicaoOpen, setPacienteEdicaoOpen] = useState<boolean>(false)
+  const [pacienteEdicao, setPacienteEdicao] = useState<Paciente | null>(null)
 
   const loadData = async (inicio: string, fim: string) => {
     setLoading(true)
@@ -860,6 +865,21 @@ export const AgendaPage: React.FC = () => {
                   Prontuário
                 </Button>
               )}
+              {!isLeitura && selectedPac?.id && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="text-xs bg-slate-100 hover:bg-slate-200"
+                  onClick={() => {
+                    const pacienteAtual = pacientes.find((p) => p.id === selectedPac.id) || null
+                    setPacienteEdicao(pacienteAtual)
+                    setPacienteEdicaoOpen(true)
+                  }}
+                >
+                  <UserCog className="w-3.5 h-3.5 mr-1 text-slate-600" />
+                  Dados do paciente
+                </Button>
+              )}
               {!isLeitura && (
                 <>
                   <Button
@@ -1060,6 +1080,47 @@ export const AgendaPage: React.FC = () => {
           )
           recarregarAgenda()
         }}
+      />
+
+      {/* Edição dos DADOS DO PACIENTE a partir da consulta — o mesmo diálogo
+          da tela Pacientes. Toast único aqui na página; a grade e o diálogo
+          de detalhes mostram o telefone novo sem recarregar a página. */}
+      <DialogPaciente
+        open={pacienteEdicaoOpen}
+        paciente={pacienteEdicao}
+        onOpenChange={setPacienteEdicaoOpen}
+        onSalvo={(salvo) => {
+          setPacienteEdicaoOpen(false)
+          toast({
+            title: 'Dados do paciente atualizados!',
+            description: salvo.nome,
+          })
+          // Atualização leve: o paciente novo entra na lista em memória (a
+          // grade usa expand.paciente dela) e o diálogo de detalhes passa a
+          // mostrar telefone/endereço novos imediatamente.
+          setPacientes((prev) =>
+            prev.some((p) => p.id === salvo.id)
+              ? prev.map((p) => (p.id === salvo.id ? salvo : p))
+              : [...prev, salvo],
+          )
+          // A grade e o tooltip leem expand.paciente de cada consulta.
+          setConsultas((prev) =>
+            prev.map((c) =>
+              c.expand?.paciente?.id === salvo.id
+                ? { ...c, expand: { ...c.expand, paciente: salvo } }
+                : c,
+            ),
+          )
+          setSelectedConsulta((prev) =>
+            prev && prev.expand?.paciente?.id === salvo.id
+              ? {
+                  ...prev,
+                  expand: { ...prev.expand, paciente: salvo },
+                }
+              : prev,
+          )
+        }}
+        onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
       />
 
       {/* Pós-realização: abrir prontuário ou deixar para depois (só dentista/admin) */}

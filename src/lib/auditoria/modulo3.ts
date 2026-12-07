@@ -87,6 +87,8 @@ export const doc: ModuloAuditoria = {
       titulo: '3. Editar paciente',
       paragrafos: [
         'Admin e recepção podem editar qualquer dado do cadastro. Ao salvar, a alteração fica registrada no log de auditoria em nome de quem fez. A foto pode ser trocada a qualquer momento pela mesma tela.',
+        'O formulário de cadastro/edição é UM SÓ, usado em duas portas: o botão de editar na lista da tela Pacientes e o botão "Dados do paciente" dentro do diálogo de uma consulta na Agenda (Módulo 2, seção 3.4). Pelas duas portas os campos são os mesmos — telefone, endereço, preferência de horário, observações, foto e origem — e a gravação segue o mesmo caminho, com o mesmo registro no log de auditoria.',
+        'A porta pela agenda existe para corrigir o cadastro na hora do atendimento: vendo no diálogo da consulta que o celular mudou, a recepção clica em "Dados do paciente", corrige e salva — o dado novo aparece na agenda na hora, sem recarregar a página.',
       ],
     },
     {

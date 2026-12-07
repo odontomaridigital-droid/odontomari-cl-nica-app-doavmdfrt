@@ -7,6 +7,9 @@
 // Atualizado de novo: EDITAR CONSULTA — além de Remarcar, o diálogo da consulta
 // ganhou "Editar consulta": procedimento, duração em minutos, data e horário na
 // mesma tela (mesmo id e status, avisos de 06/12, recepção também edita).
+// Atualizado de novo: DADOS DO PACIENTE — o diálogo da consulta ganhou o botão
+// "Dados do paciente", que abre o MESMO formulário de cadastro da tela
+// Pacientes (telefone, endereço, preferência de horário...) sem sair da agenda.
 import type { ModuloAuditoria } from './tipos'
 
 export const doc: ModuloAuditoria = {
@@ -17,7 +20,7 @@ export const doc: ModuloAuditoria = {
       titulo: '1. Visão semanal',
       paragrafos: [
         'A Agenda é a tela inicial do sistema. Ela mostra a semana inteira em colunas, uma por dia, com todas as consultas do período. Cada consulta aparece com hora, paciente, tipo de atendimento (procedimento) e uma etiqueta colorida com o status: Agendada, Presença confirmada, Realizada, Cancelada ou Faltou.',
-        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação — entre eles "Editar consulta" (ver seção 3.3) e "Remarcar" (ver seção 3.1).',
+        'Acima da grade ficam os comandos da semana e os resumos do dia: novo agendamento, navegação entre semanas e filtros. Ao tocar em uma consulta, um resumo rápido abre com os dados principais (paciente, horário, status e observações) e os botões de ação — entre eles "Editar consulta" (ver seção 3.3), "Remarcar" (ver seção 3.1) e "Dados do paciente" (ver seção 3.4).',
       ],
       listas: [
         {
@@ -157,6 +160,15 @@ export const doc: ModuloAuditoria = {
             'A regra de 06/12: cair em bloqueio, sobreposição ou fim de semana NÃO recusa — a edição grava e o servidor registra o motivo do aviso no log de auditoria. Somente data ou hora inválida é recusada.',
           ],
         },
+      ],
+    },
+    {
+      titulo: '3.4 Editar os dados do paciente direto da consulta (botão "Dados do paciente")',
+      paragrafos: [
+        'No diálogo de uma consulta existe também o botão "Dados do paciente". Ele abre o MESMO formulário de cadastro usado na tela Pacientes — com TODOS os campos editáveis: nome, telefone/WhatsApp, e-mail, data de nascimento, CPF, endereço completo (com busca de CEP), observações, foto, preferência de horário e origem ("como chegou à clínica").',
+        'O caso de uso é corrigir o cadastro na hora do atendimento: a recepção vê no diálogo que o celular do paciente mudou, clica em "Dados do paciente", corrige o telefone, aproveita para confirmar endereço e preferência de horário e salva — sem sair da agenda nem abrir a tela de Pacientes.',
+        'Ao salvar, o paciente é atualizado no banco de dados e o diálogo da consulta (e a grade inteira) passa a mostrar o dado novo IMEDIATAMENTE, sem recarregar a página — a mesma atualização leve usada pela remarcação e pela edição da consulta. Um único aviso de confirmação aparece, disparado pela página (padrão dos diálogos da agenda). Clicando de novo na mesma consulta, o dado corrigido já está lá.',
+        'A permissão segue a regra da tela Pacientes: recepção e admin editam pacientes (o botão não aparece para perfis de somente leitura). Cada gravação passa pelo mesmo caminho da edição de paciente, que registra no log de auditoria em nome de quem fez (Módulo 16).',
       ],
     },
     {
