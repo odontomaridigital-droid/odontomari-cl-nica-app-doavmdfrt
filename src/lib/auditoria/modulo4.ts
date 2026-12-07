@@ -38,6 +38,8 @@ export const doc: ModuloAuditoria = {
       titulo: '2. Dados pessoais no topo',
       paragrafos: [
         'A identificação do paciente fica sempre visível, em qualquer aba, para não ser preciso voltar à lista para saber com quem se está falando. Ali ficam também os botões de ação rápida: editar cadastro (admin/recepção) e, para o admin, excluir paciente com motivo obrigatório (ver módulo Pacientes).',
+        'O botão "Dados do paciente" no cabeçalho abre o MESMO formulário de cadastro usado na tela Pacientes e na Agenda (Módulo 3, seção 3): telefone, endereço, preferência de horário, observações, foto e origem. Serve para corrigir um dado de contato no lugar — entrou no prontuário e lembrou de algo, corrige ali mesmo, sem voltar à lista de Pacientes (v0.0.280).',
+        'Ao salvar, os dados exibidos no topo do prontuário (telefone, endereço, origem, preferência) atualizam na hora, sem recarregar a página nem refazer as buscas do histórico; a alteração fica registrada no log de auditoria em nome de quem fez.',
       ],
     },
     {

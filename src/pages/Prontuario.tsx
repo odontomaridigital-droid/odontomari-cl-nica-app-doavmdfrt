@@ -48,6 +48,8 @@ import { IconeDente } from '@/components/odontograma/IconeDente'
 import { useToast } from '@/hooks/use-toast'
 import { montarEnderecoTexto, enderecoDeRegistro } from '@/lib/endereco'
 import { textoPreferenciaHorario, textoOrigem } from '@/lib/pacienteCampos'
+import { DialogPaciente } from '@/components/pacientes/DialogPaciente'
+import { UserCog } from 'lucide-react'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { aniversarioDePaciente, textoAniversario } from '@/lib/aniversario'
 import { AnamneseTab } from '@/components/anamnese/AnamneseTab'
@@ -91,6 +93,12 @@ export const ProntuarioPage: React.FC = () => {
 
   // Odontograma interativo: registrar/planejar em um dente específico (só admin)
   const [denteAbertura, setDenteAbertura] = useState<RegistrarDenteAbertura | null>(null)
+
+  // Dados do paciente — o MESMO formulário compartilhado da tela Pacientes e da
+  // Agenda (botão "Dados do paciente" no diálogo da consulta). Abre pelo botão
+  // no cabeçalho do prontuário: a recepção corrige telefone/endereço no lugar,
+  // sem voltar para a lista de pacientes (pedido da usuária).
+  const [dadosPacienteOpen, setDadosPacienteOpen] = useState<boolean>(false)
 
   /** Histórico por dente (FDI) a partir do que já existe: evoluções com dente
       + itens de planejamento. Calculado em memória, sem consulta extra. */
@@ -285,6 +293,20 @@ export const ProntuarioPage: React.FC = () => {
             >
               <Calendar className="w-3.5 h-3.5 mr-1" />
               Nova Consulta
+            </Button>
+          )}
+
+          {/* Dados do paciente — o mesmo formulário da tela Pacientes e da
+              Agenda; a recepção também pode editar (permissão é da tela). */}
+          {!isLeitura && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs h-9"
+              onClick={() => setDadosPacienteOpen(true)}
+            >
+              <UserCog className="w-3.5 h-3.5 mr-1" />
+              Dados do paciente
             </Button>
           )}
 
@@ -830,6 +852,21 @@ export const ProntuarioPage: React.FC = () => {
         pacienteNome={paciente.nome}
         onFechar={() => setDenteAbertura(null)}
         onSalvo={() => loadData()}
+      />
+
+      {/* Dados do paciente — o MESMO DialogPaciente da tela Pacientes e da
+          Agenda. Atualização LEVE: o retorno do pacientesService.update entra
+          direto no estado `paciente` exibido no topo (sem recarregar a página
+          nem refazer todas as buscas do prontuário). Toast único na página. */}
+      <DialogPaciente
+        open={dadosPacienteOpen}
+        paciente={paciente}
+        onOpenChange={setDadosPacienteOpen}
+        onSalvo={(salvo) => {
+          setPaciente(salvo)
+          toast({ title: 'Dados do paciente atualizados!', description: salvo.nome })
+        }}
+        onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
       />
 
       {/* Add Prontuário Dialog (Admin only) */}

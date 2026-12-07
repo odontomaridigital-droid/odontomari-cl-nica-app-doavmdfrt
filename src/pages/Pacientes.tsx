@@ -12,7 +12,7 @@ import { hojeIso } from '@/lib/datas'
 import { casaBusca } from '@/lib/busca'
 import { formatDateBr } from '@/lib/formatters'
 import { ultimoAtendimentoPorPaciente } from '@/lib/ultimoAtendimento'
-import { Archive, Loader2 } from 'lucide-react'
+import { Archive, Loader2, CalendarPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -408,8 +408,37 @@ export const PacientesPage: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      {/* Ações — em botões, fora do clique do card */}
+                      {/* Ações — em botões, fora do clique do card. Restaurados os ATALHOS
+              de antes da extração do formulário compartilhado (v0.0.278):
+              abrir o prontuário e agendar consulta para o paciente — a tela
+              Pacientes não devia ter mudado de comportamento na refatoração. */}
                       <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Abrir prontuário de ${p.nome}`}
+                          title="Abrir prontuário"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            navigate(`/pacientes/${p.id}/prontuario`)
+                          }}
+                          className="h-8 w-8 text-slate-400 hover:text-marca-vermelho"
+                        >
+                          <FileText className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Agendar consulta para ${p.nome}`}
+                          title="Agendar consulta"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            navigate(`/novo-agendamento?pacienteId=${p.id}`)
+                          }}
+                          className="h-8 w-8 text-slate-400 hover:text-marca-vermelho"
+                        >
+                          <CalendarPlus className="w-4 h-4" />
+                        </Button>
                         {!isLeitura && (
                           <Button
                             variant="ghost"

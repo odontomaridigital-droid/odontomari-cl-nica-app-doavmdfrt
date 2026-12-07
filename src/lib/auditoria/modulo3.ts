@@ -27,7 +27,9 @@ export const doc: ModuloAuditoria = {
             'Foto do paciente (ou as iniciais, se não houver foto) — carregada de forma PROTEGIDA: o arquivo só abre com um token de acesso da sessão autenticada, buscado pelo próprio aplicativo; enquanto ele chega, aparece um indicador de carregamento no lugar da foto.',
             'Telefone formatado, com atalho direto para WhatsApp quando o número é celular.',
             'Botão para abrir o prontuário do paciente.',
+            'Botão para agendar consulta para o paciente (vai ao Novo Agendamento com o nome já preenchido).',
             'Botão de editar.',
+            'Tocar no card também abre o prontuário. Restaurado na v0.0.280: os atalhos de prontuário e agendamento, que haviam sumido na refatoração que extraiu o formulário de cadastro para componente compartilhado, voltaram a ser exatamente como antes dela.',
           ],
         },
         {
@@ -87,8 +89,9 @@ export const doc: ModuloAuditoria = {
       titulo: '3. Editar paciente',
       paragrafos: [
         'Admin e recepção podem editar qualquer dado do cadastro. Ao salvar, a alteração fica registrada no log de auditoria em nome de quem fez. A foto pode ser trocada a qualquer momento pela mesma tela.',
-        'O formulário de cadastro/edição é UM SÓ, usado em duas portas: o botão de editar na lista da tela Pacientes e o botão "Dados do paciente" dentro do diálogo de uma consulta na Agenda (Módulo 2, seção 3.4). Pelas duas portas os campos são os mesmos — telefone, endereço, preferência de horário, observações, foto e origem — e a gravação segue o mesmo caminho, com o mesmo registro no log de auditoria.',
+        'O formulário de cadastro/edição é UM SÓ, usado em TRÊS portas: o botão de editar na lista da tela Pacientes, o botão "Dados do paciente" dentro do diálogo de uma consulta na Agenda (Módulo 2, seção 3.4) e o botão "Dados do paciente" no cabeçalho do Prontuário (Módulo 4, seção 2). Por todas as portas os campos são os mesmos — telefone, endereço, preferência de horário, observações, foto e origem — e a gravação segue o mesmo caminho, com o mesmo registro no log de auditoria.',
         'A porta pela agenda existe para corrigir o cadastro na hora do atendimento: vendo no diálogo da consulta que o celular mudou, a recepção clica em "Dados do paciente", corrige e salva — o dado novo aparece na agenda na hora, sem recarregar a página.',
+        'A porta pelo prontuário (v0.0.280) atende o mesmo caso: depois de entrar na ficha, a recepção lembrou de um dado faltante — corrige ali mesmo, pelo botão "Dados do paciente", sem voltar para a lista de Pacientes; o topo do prontuário atualiza na hora.',
       ],
     },
     {
