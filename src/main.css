@@ -292,6 +292,16 @@
   }
 }
 
+/* ===== Selo "Criado com o Skip" =====
+   O script https://goskip.dev/skip.js (no <head> do index.html) injeta um
+   div#skip-badge fixo no canto inferior direito. Escondemos por CSS.
+   NUNCA resolver isso interceptando appendChild/insertBefore/append/prepend:
+   era o que causava a tela branca depois do login (ver src/main.tsx). */
+#skip-badge,
+.skip-badge {
+  display: none !important;
+}
+
 /* ===== Impressão de receituário ===== */
 @media print {
   /* Esconde todo o app; só o documento da receita aparece na folha */
