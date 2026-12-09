@@ -3,20 +3,20 @@ import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import './main.css'
 
-// Sobre o selo "Criado com o Skip":
-// o script https://goskip.dev/skip.js (carregado no <head> do index.html,
-// onde a plataforma exige que a referência permaneça) injeta um
-// div#skip-badge fixo no canto inferior direito. Ele é escondido
-// EXCLUSIVAMENTE por CSS (ver "Selo" em src/main.css).
+// O selo flutuante "Criado com o Skip" (script https://goskip.dev/skip.js, no
+// <head> do index.html) é escondido SOMENTE POR CSS — ver o bloco
+// "Selo Criado com o Skip" em src/main.css.
 //
-// NÃO fazer nada disso aqui, nunca mais:
-//  - interceptar appendChild/insertBefore/append/prepend (quebra a
-//    reconciliação do React e os portais do Radix -> app não abre);
-//  - varrer o DOM com querySelector/matches e chamar .remove() em
-//    candidatos: o <html> contém o selo, então qualquer teste de
-//    "meu descendente tem o selo" marca o próprio <html> e o remove —
-//    e o <body> vai junto, deixando a página em tela branca.
-// Esconder por CSS não mexe no DOM e não tem como derrubar o app.
+// HISTÓRICO — não repetir estes dois erros:
+//   1) v0.0.283/284: interceptar Node.prototype.appendChild/insertBefore com
+//      um wrapper de 1 argumento. O React chama com 2 e o app quebrava
+//      ("2 arguments required, but only 1 present") — tela branca após login.
+//   2) v0.0.291: varrer o DOM com MutationObserver e remover o que "contém" o
+//      selo. O <html> contém o <body>, que contém o selo; a varredura marcava
+//      o próprio <html> e o removia — o <body> ia junto e a página ficava sem
+//      corpo algum.
+//
+// Regra: NADA de JS mexendo no DOM aqui. Manter este arquivo só com o mount.
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
