@@ -1,7 +1,5 @@
-// Escritor de .docx (OOXML) sem dependências externas: monta o pacote ZIP
-// manualmente (armazenamento sem compressão, aceito pelo Word) e devolve um
-// Blob pronto para download no navegador.
 import type { ModuloAuditoria } from './tipos'
+import { REVISOES, VERSAO_ATUAL, versoesDesde } from './revisao'
 
 // ---------- CRC32 ----------
 const TABELA_CRC32: number[] = (() => {
@@ -40,7 +38,6 @@ function concat(...partes: Uint8Array<ArrayBuffer>[]): Uint8Array<ArrayBuffer> {
   return out
 }
 
-// número little-endian de 4 bytes (assinado — DateDOS pode ter o bit alto)
 function u32(valor: number): Uint8Array<ArrayBuffer> {
   const b = new Uint8Array(new ArrayBuffer(4))
   const dv = new DataView(b.buffer)
@@ -55,7 +52,6 @@ function u16(valor: number): Uint8Array<ArrayBuffer> {
   return b
 }
 
-// ---------- entrada de arquivo no ZIP ----------
 interface EntradaZip {
   nome: string
   bytes: Uint8Array<ArrayBuffer>
@@ -64,7 +60,6 @@ interface EntradaZip {
 function entradaLocal(e: EntradaZip): Uint8Array<ArrayBuffer> {
   const crc = crc32(e.bytes)
   const nome = utf8(e.nome)
-  // versão 20, sem compressão (método 0), hora/data DOS 0 (aceito pelo Word)
   return concat(
     u32(0x04034b50),
     u16(20),
@@ -133,7 +128,6 @@ function montarZip(entradas: EntradaZip[]): Blob {
   })
 }
 
-// ---------- escape de XML ----------
 function esc(t: string): string {
   return t
     .replace(/&/g, '&amp;')
@@ -143,7 +137,6 @@ function esc(t: string): string {
     .replace(/'/g, '&apos;')
 }
 
-// ---------- blocos de parágrafo OOXML ----------
 const FONTE = 'Calibri'
 const COR_TEXTO = '1F2937'
 const COR_VERMELHA = 'B91C1C'
@@ -169,21 +162,69 @@ function itemLista(texto: string): string {
   return `<w:p><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:r>${runProps}<w:t xml:space="preserve">•  ${esc(texto)}</w:t></w:r></w:p>`
 }
 
-// ---------- documento ----------
+/**
+ * Bloco de validade que abre o documento.
+ *
+ * POR QUÊ: até 09/12/2026 o Word saía com um subtítulo escrito à mão
+ * ("versão 0.0.202 — gerado em 06/12/2026") enquanto o app estava na 0.0.289.
+ * O auditor recebia um retrato ~87 publicações velho sem saber. Agora o
+ * documento declara a versão real e em que versão este módulo foi revisado —
+ * e diz, em texto, quantas publicações se passaram desde então.
+ */
+function blocoValidade(modulo: ModuloAuditoria): string[] {
+  const revisao = REVISOES.find((r) => r.id === modulo.mod)
+  const atras = revisao?.revisadoEm ? versoesDesde(revisao.revisadoEm, VERSAO_ATUAL) : null
+  const hoje = new Date().toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+
+  const situacao = !revisao?.revisadoEm
+    ? 'SEM REGISTRO DE REVISÃO — este módulo não foi conferido contra a versão atual do sistema. Trate o conteúdo abaixo como NÃO VERIFICADO.'
+    : atras === 0
+      ? 'REVISADO NESTA VERSÃO — o conteúdo abaixo corresponde ao sistema na versão atual.'
+      : `REVISADO NA VERSÃO ${revisao.revisadoEm} — ${atras} versão(ões) publicada(s) desde então. Confirme se o que está descrito ainda é o que o sistema faz.`
+
+  const linhas = [
+    'Validade deste documento',
+    situacao,
+    `Versão do sistema no momento da geração: ${VERSAO_ATUAL}. Última revisão deste módulo: ${revisao?.revisadoEm ?? 'não registrada'}.`,
+  ]
+  if (revisao?.nota) linhas.push(`O que mudou na última revisão: ${revisao.nota}`)
+  linhas.push(
+    'Este documento é um retrato do sistema na versão acima. Mudança publicada depois desta data não está descrita aqui.',
+  )
+  linhas.push(`Gerado em ${hoje}.`)
+  return linhas
+}
+
 export function gerarDocx(modulo: ModuloAuditoria): Blob {
   const partes: string[] = []
+  const hoje = new Date().toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
 
-  // Título do documento (vermelho da marca, grande)
   partes.push(
     paragrafo(modulo.titulo, { negrito: true, tamanho: 18, cor: COR_VERMELHA, espacoAntes: 0 }),
   )
   partes.push(
-    paragrafo('Auditoria funcional do sistema — Odontomari', {
-      tamanho: 10,
-      cor: COR_CINZA,
-      espacoAntes: 60,
-    }),
+    paragrafo(
+      `Auditoria funcional do sistema — Odontomari — versão ${VERSAO_ATUAL} — gerado em ${hoje}`,
+      { tamanho: 10, cor: COR_CINZA, espacoAntes: 60 },
+    ),
   )
+
+  // Validade vem ANTES do conteúdo: é o que diz ao auditor se pode confiar no que lê.
+  const validade = blocoValidade(modulo)
+  partes.push(
+    paragrafo(validade[0], { negrito: true, tamanho: 13, cor: COR_VERMELHA, espacoAntes: 240 }),
+  )
+  for (const linha of validade.slice(1)) {
+    partes.push(paragrafo(linha, { tamanho: 10, cor: COR_CINZA }))
+  }
 
   for (const secao of modulo.secoes) {
     partes.push(

@@ -78,7 +78,8 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Recepção não pode',
           itens: [
-            'Excluir pacientes, registros financeiros, anexos e configurações (consultas e bloqueios de agenda são a exceção — ver acima; exclusão de Planejamento de Tratamento também é só do administrador).',
+            'Excluir pacientes — ATENÇÃO: exclusão de paciente NÃO EXISTE MAIS para ninguém, nem para o administrador. O que existe é ARQUIVAMENTO, e só o administrador arquiva (ver Módulo 3, seção 4). Esta linha antes dizia que o administrador excluía paciente: estava desatualizada e foi corrigida em 09/12/2026.',
+            'Excluir registros financeiros, anexos e configurações, e excluir consultas ou bloqueios de agenda (estes dois a recepção também exclui).',
             'Escrever anotações/evolução no prontuário (só leitura) nem registrar atendimentos no odontograma.',
             'Lançar ou dar baixa em valores — quando NÃO tiver a permissão "Pode lançar no financeiro" (ve o financeiro inteiro, mas somente para consulta).',
             'Ligar ou desligar a própria permissão "Pode lançar no financeiro" (nem a de outra pessoa) — só o administrador altera essa permissão, inclusive por fora das telas.',
@@ -88,7 +89,7 @@ export const doc: ModuloAuditoria = {
         {
           titulo: 'Administrador (Dentista) pode — além de tudo da Recepção',
           itens: [
-            'Excluir registros com motivo obrigatório (ex.: paciente, consulta, anexo), sempre com registro no log de auditoria.',
+            'Excluir registros com motivo obrigatório (ex.: consulta, anexo, Planejamento de Tratamento), sempre com registro no log de auditoria. PACIENTE NÃO SE EXCLUI: arquiva-se (Módulo 3, seção 4).',
             'Gravar anotações/evolução no prontuário e registrar atendimentos no odontograma.',
             'Criar/editar Planejamentos de Tratamento e gerar Recebimentos a partir deles.',
             'Lançar e dar baixa em valores no financeiro, e ver os dashboards — o administrador pode sempre, com ou sem a permissão por usuário; é ele também quem liga e desliga a permissão "Pode lançar no financeiro" de cada usuário na aba Usuários.',
@@ -137,7 +138,7 @@ export const doc: ModuloAuditoria = {
           itens: [
             'Entrada no sistema (login) de cada usuário.',
             'Criação, alteração e exclusão de consultas, incluindo mudanças de status (falta, cancelamento, realizada).',
-            'Cadastro, edição e EXCLUSÃO de pacientes — a exclusão exige motivo e o motivo vai para o log.',
+            'Cadastro e edição de pacientes; ARQUIVAMENTO (e desarquivamento) de paciente com motivo obrigatório — o motivo e quem arquivou vão para o log. Exclusão de paciente não existe mais (Módulo 3, seção 4).',
             'Gravação de anotações/evolução no prontuário, odontograma, anamneses, receituários, documentos e Planejamentos de Tratamento.',
             'Movimentos financeiros: criação e baixa de Recebimentos e despesas.',
             'Alterações de configuração: procedimentos, tipos de atendimento, mensagens automáticas, áreas/categorias, usuários.',
