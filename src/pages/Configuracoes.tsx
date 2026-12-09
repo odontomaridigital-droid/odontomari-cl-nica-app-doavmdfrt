@@ -335,46 +335,54 @@ export const ConfiguracoesPage: React.FC = () => {
       </div>
 
       <Tabs value={aba} onValueChange={setAba} className="w-full">
-        <TabsList className="bg-white border border-slate-200 p-1">
-          <TabsTrigger value="geral" className="text-xs sm:text-sm">
-            Horários & Geral
-          </TabsTrigger>
-          <TabsTrigger value="tipos" className="text-xs sm:text-sm">
-            Tipos de Atendimento ({tipos.length})
-          </TabsTrigger>
-          <TabsTrigger value="procedimentos" className="text-xs sm:text-sm">
-            Procedimentos
-          </TabsTrigger>
-          <TabsTrigger value="pagamentos" className="text-xs sm:text-sm">
-            Pagamentos
-          </TabsTrigger>
-          <TabsTrigger value="mensagens" className="text-xs sm:text-sm">
-            Mensagens
-          </TabsTrigger>
-          <TabsTrigger value="financeiro" className="text-xs sm:text-sm">
-            Financeiro
-          </TabsTrigger>
-          <TabsTrigger value="bloqueios" className="text-xs sm:text-sm">
-            Bloqueios de Agenda ({bloqueios.length})
-          </TabsTrigger>
-          <TabsTrigger value="usuarios" className="text-xs sm:text-sm">
-            Usuários
-          </TabsTrigger>
-          <TabsTrigger value="medicamentos" className="text-xs sm:text-sm">
-            Medicamentos
-          </TabsTrigger>
-          <TabsTrigger value="receitas" className="text-xs sm:text-sm">
-            Modelos de Receita
-          </TabsTrigger>
-          <TabsTrigger value="documentos" className="text-xs sm:text-sm">
-            Modelos de Documento
-          </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="correcoes_ia" className="text-xs sm:text-sm">
-              Correções da IA
+        <div className="overflow-x-auto max-w-full">
+          <TabsList className="bg-white border border-slate-200 p-1">
+            <TabsTrigger value="geral" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">Horários &amp; Geral</span>
+              <span className="sm:hidden">Geral</span>
             </TabsTrigger>
-          )}
-        </TabsList>
+            <TabsTrigger value="tipos" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">Tipos de Atendimento ({tipos.length})</span>
+              <span className="sm:hidden">Tipos ({tipos.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="procedimentos" className="text-xs sm:text-sm">
+              Procedimentos
+            </TabsTrigger>
+            <TabsTrigger value="pagamentos" className="text-xs sm:text-sm">
+              Pagamentos
+            </TabsTrigger>
+            <TabsTrigger value="mensagens" className="text-xs sm:text-sm">
+              Mensagens
+            </TabsTrigger>
+            <TabsTrigger value="financeiro" className="text-xs sm:text-sm">
+              Financeiro
+            </TabsTrigger>
+            <TabsTrigger value="bloqueios" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">Bloqueios de Agenda ({bloqueios.length})</span>
+              <span className="sm:hidden">Bloqueios ({bloqueios.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="usuarios" className="text-xs sm:text-sm">
+              Usuários
+            </TabsTrigger>
+            <TabsTrigger value="medicamentos" className="text-xs sm:text-sm">
+              Medicamentos
+            </TabsTrigger>
+            <TabsTrigger value="receitas" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">Modelos de Receita</span>
+              <span className="sm:hidden">Receitas</span>
+            </TabsTrigger>
+            <TabsTrigger value="documentos" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">Modelos de Documento</span>
+              <span className="sm:hidden">Documentos</span>
+            </TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger value="correcoes_ia" className="text-xs sm:text-sm">
+                <span className="hidden sm:inline">Correções da IA</span>
+                <span className="sm:hidden">IA</span>
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </div>
 
         {/* Tab 1: Horários & Geral */}
         <TabsContent value="geral" className="space-y-4 pt-2">

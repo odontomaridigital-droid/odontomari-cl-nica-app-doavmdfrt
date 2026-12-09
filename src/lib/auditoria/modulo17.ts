@@ -61,11 +61,10 @@ export const doc: ModuloAuditoria = {
       ],
       listas: [
         {
-          titulo: 'Medido em 09/12/2026 (aguardando correção)',
+          titulo: 'Medido em 09/12/2026',
           itens: [
-            'Tela de Configurações: a barra com as 12 abas não quebra linha nem rola, e a página inteira passa da largura da tela (medido: 1.432 px de conteúdo para 393 px de tela). No celular, abas do fim da barra ficam fora do alcance.',
-            'Tela de Recibos e IR: a página passa da largura da tela (medido: 439 px de conteúdo para 393 px).',
-            'Correção prevista: quebra ou rolagem na barra de abas e ajuste do bloco de recibos. Não foi feita ainda — fica registrada aqui para não se perder.',
+            'Tela de Configurações (CORRIGIDO): a barra com as 12 abas não quebrava linha nem rolava e a página passava da largura da tela (medido: 1.432 px de conteúdo para 393 px). Correção entregue: no celular a barra quebra em mais de uma linha, com rótulos curtos nas abas longas, e o endereço direto para uma aba específica continua funcionando (ver Módulo 12).',
+            'Tela de Recibos e IR: a página passa da largura da tela (medido: 439 px de conteúdo para 393 px) — segue aguardando correção.',
           ],
         },
       ],

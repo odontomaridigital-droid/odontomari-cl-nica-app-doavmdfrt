@@ -14,6 +14,7 @@ export const doc: ModuloAuditoria = {
         'A tela de Configurações concentra as regras que valem para a clínica inteira: horários de atendimento, tipos de atendimento, catálogos, bloqueios de agenda, mensagens, financeiro, usuários e modelos. É organizada em abas no topo da tela, e um endereço direto pode abrir uma aba específica (por exemplo, abrir direto na aba Financeiro a partir de um atalho do Financeiro).',
         'Somente o perfil Administrador acessa a tela. A recepção que tentar abrir recebe a tela de "Acesso Restrito" com a explicação de que apenas o administrador pode alterar os horários da clínica, procedimentos e regras. Dentro da tela, a aba Correções da IA só aparece para o administrador.',
         'Tudo o que é salvo aqui vale imediatamente para todas as telas: os horários mudam a grade da Agenda, o tipo de atendimento muda o agendamento, a mensagem muda os lembretes e a meta aparece no painel do Financeiro.',
+        'No celular, a barra de abas se adapta: as abas quebram em mais de uma linha para que todas fiquem visíveis e alcançáveis (sem rolagem lateral da página), e alguns rótulos longos ganham versões curtas no celular (por exemplo, "Tipos de Atendimento" vira "Tipos", "Modelos de Receita" vira "Receitas" e "Correções da IA" vira "IA"). No computador a barra continua em uma única linha, como sempre foi.',
       ],
     },
     {

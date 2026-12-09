@@ -13,7 +13,11 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
+      // Mobile primeiro: quebra de linha e largura total (a barra inteira fica visível)
+      'flex w-full flex-wrap h-auto items-center justify-start gap-1 overflow-x-auto max-w-full',
+      'rounded-md bg-muted p-1 text-muted-foreground',
+      // Desktop (>= 640 px): barra única em uma linha, como antes
+      'sm:inline-flex sm:w-auto sm:max-w-none sm:flex-nowrap sm:justify-center sm:h-10 sm:gap-0 sm:overflow-x-visible',
       className,
     )}
     {...props}
@@ -28,7 +32,8 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
+      // Mobile: o texto pode quebrar; desktop: uma linha só
+      'inline-flex items-center justify-center rounded-sm px-3 py-1.5 text-xs sm:text-sm font-medium whitespace-normal sm:whitespace-nowrap ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
       className,
     )}
     {...props}
