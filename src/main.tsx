@@ -7,16 +7,58 @@ import './main.css'
 // https://goskip.dev/skip.js (carregado no <head> do index.html, onde a
 // plataforma exige que a referência permaneça).
 //
-// ATENÇÃO — não voltar a interceptar métodos do DOM (appendChild,
-// insertBefore, append, prepend) para esconder o selo. Havia aqui um
-// wrapper em Node.prototype.insertBefore que aceitava só 1 argumento:
-// - quando o pai era document.body e o React chamava insertBefore(no),
-//   o Chrome lançava "2 arguments required, but only 1 present";
-// - quando o pai era #root, o wrapper repassava original.call(this, no)
-//   e descartava a referência, quebrando a reconciliação do React.
-// Resultado: tela branca logo após o login (v0.0.283/v0.0.284).
-// Se o selo incomodar, resolva por CSS (ver src/main.css), nunca
-// sequestrando métodos nativos.
+// ATENÇÃO — não interceptar métodos do DOM (appendChild, insertBefore,
+// append, prepend) nem bloquear inserções fora de #root: isso quebra a
+// reconciliação do React e os portais do Radix/shadcn (diálogos, toasts,
+// dropdowns), que são montados no document.body — foi a causa do app
+// "não abrir" na v0.0.283. Aqui vai só um MutationObserver observador:
+// ele remove EXCLUSIVAMENTE o próprio selo do Skip (identificado pelo id
+// "skip-badge", pela classe "skip-badge" ou por um link para goskip.dev
+// num elemento fixo de canto), sem tocar em mais nada. A versão atual é
+// idempotente e nunca levanta erro.
+const SELETOR_SELO =
+  '#skip-badge, .skip-badge, [data-skip-badge], [id^="skip-badge"], [id^="skip-badge-"]'
+
+function ehSeloDoSkip(elemento: Element): boolean {
+  if (elemento.matches(SELETOR_SELO)) return true
+  if (elemento.querySelector(SELETOR_SELO)) return true
+  // O selo pode também ser um elemento fixo de canto que contém um link
+  // para goskip.dev (o script injeta um <a href="...goskip.dev/...">).
+  if (!elemento.querySelector('a[href*="goskip.dev"]')) return false
+  const estilo = window.getComputedStyle(elemento)
+  return estilo.position === 'fixed'
+}
+
+function removerSelos(raiz: ParentNode): void {
+  if (!(raiz instanceof Element)) return
+  const alvos = new Set<Element>()
+  if (ehSeloDoSkip(raiz)) alvos.add(raiz)
+  raiz.querySelectorAll(SELETOR_SELO).forEach((el) => alvos.add(el))
+  raiz.querySelectorAll('a[href*="goskip.dev"]').forEach((link) => {
+    const ancestral = link.closest('body > *')
+    if (ancestral && ancestral !== raiz && ehSeloDoSkip(ancestral)) alvos.add(ancestral)
+  })
+  alvos.forEach((el) => el.remove())
+}
+
+function vigiarSeloSkip(): void {
+  if (typeof document === 'undefined') return
+  const limpar = () => {
+    try {
+      removerSelos(document.body)
+      removerSelos(document.documentElement)
+    } catch {
+      // nunca deixar o neutralizador quebrar o app
+    }
+  }
+  limpar()
+  const observer = new MutationObserver(() => {
+    limpar()
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+}
+
+vigiarSeloSkip()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
