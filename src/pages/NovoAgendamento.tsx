@@ -345,12 +345,17 @@ export const NovoAgendamentoPage: React.FC = () => {
     }
   }
 
-  // C7 — busca sem acento: 'jose' acha 'José' (e telefone segue direto).
+  // C7 — busca sem acento: 'jose' acha 'José'. Telefone e CPF comparam só os
+  // DÍGITOS: o banco guarda "24 99938-8589" e quem busca digita "(24) 99938…"
+  // ou "24999388589" — comparar a string crua falhava por causa da pontuação.
+  const termoBusca = pacienteSearch.trim()
+  const digitosBusca = termoBusca.replace(/\D/g, '')
   const filteredPacientes = pacientes.filter(
     (p) =>
-      casaBusca(p.nome, pacienteSearch) ||
-      p.telefone.includes(pacienteSearch.trim()) ||
-      (p.cpf || '').includes(pacienteSearch.trim()),
+      casaBusca(p.nome, termoBusca) ||
+      (digitosBusca.length > 0 &&
+        ((p.telefone || '').replace(/\D/g, '').includes(digitosBusca) ||
+          (p.cpf || '').replace(/\D/g, '').includes(digitosBusca))),
   )
 
   const selectedPaciente = pacientes.find((p) => p.id === selectedPacienteId)

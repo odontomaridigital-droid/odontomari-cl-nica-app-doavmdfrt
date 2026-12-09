@@ -210,14 +210,18 @@ export const PacientesPage: React.FC = () => {
   }
 
   // C7 — busca sem acento, em memória: 'jose' acha 'José' (nome, telefone ou CPF).
+  // Telefone e CPF comparam só os DÍGITOS: o banco guarda "24 99938-8589" e a
+  // pessoa digita "(24) 99938-8589" ou "24999388589" — comparar a string crua
+  // fazia a busca falhar por causa de espaço, traço e parêntese.
   const pacientesFiltrados = useMemo(() => {
     const q = searchQuery.trim()
     if (!q) return pacientes
+    const digitos = q.replace(/\D/g, '')
     return pacientes.filter(
       (p) =>
         casaBusca(p.nome, q) ||
-        p.telefone.includes(q) ||
-        (p.cpf || '').replace(/\D/g, '').includes(q.replace(/\D/g, '')),
+        (digitos.length > 0 && (p.telefone || '').replace(/\D/g, '').includes(digitos)) ||
+        (digitos.length > 0 && (p.cpf || '').replace(/\D/g, '').includes(digitos)),
     )
   }, [pacientes, searchQuery])
 
