@@ -265,8 +265,17 @@ export default function Layout() {
 
       {/* Mobile Dropdown Navigation */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-marca-cinza-grafite text-white border-b border-black/40 px-4 py-3 space-y-1 sticky top-[57px] z-30 shadow-xl">
-          <div className="pb-2 mb-2 border-b border-white/10 flex items-center justify-between">
+        <div
+          className="md:hidden bg-marca-cinza-grafite text-white border-b border-black/40 px-4 py-3 sticky top-[57px] z-30 shadow-xl flex flex-col overflow-hidden"
+          style={{
+            /* Cabe na tela: altura total menos o topo do menu (57px) menos a
+               barra inferior fixa de atalhos (+ safe-area). O "Sair" fica no
+               rodape do menu, fora da area rolavel, e nunca fica escondido
+               atras da barra (relato: "sair fica meio escondido no celular"). */
+            maxHeight: 'calc(100dvh - 57px - 4rem - env(safe-area-inset-bottom))',
+          }}
+        >
+          <div className="pb-2 mb-2 border-b border-white/10 flex items-center justify-between shrink-0">
             <span className="text-xs text-slate-300">Logado como {user.name}</span>
             <Badge
               variant="outline"
@@ -279,31 +288,35 @@ export default function Layout() {
             </Badge>
           </div>
 
-          {filteredNavItems.map((item) => {
-            const Icon = item.icon
-            const isActive = location.pathname === item.href
-            return (
-              <NavLink
-                to={item.href}
-                key={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(
-                  'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium',
-                  isActive ? 'bg-marca-vermelho text-white' : 'text-slate-300 hover:bg-white/10',
-                )}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.title}</span>
-              </NavLink>
-            )
-          })}
+          {/* Lista de itens rola DENTRO do menu (o container pai tem overflow-hidden). */}
+          <nav className="space-y-1 overflow-y-auto min-h-0">
+            {filteredNavItems.map((item) => {
+              const Icon = item.icon
+              const isActive = location.pathname === item.href
+              return (
+                <NavLink
+                  to={item.href}
+                  key={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium',
+                    isActive ? 'bg-marca-vermelho text-white' : 'text-slate-300 hover:bg-white/10',
+                  )}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.title}</span>
+                </NavLink>
+              )
+            })}
+          </nav>
 
+          {/* Sair fora da area rolavel: sempre visivel na base do dropdown. */}
           <button
             onClick={() => {
               setMobileMenuOpen(false)
               logout()
             }}
-            className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium text-red-300 hover:bg-white/10 rounded-lg pt-2"
+            className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium text-red-300 hover:bg-white/10 rounded-lg pt-2 shrink-0"
           >
             <LogOut className="w-4 h-4" />
             <span>Sair</span>
