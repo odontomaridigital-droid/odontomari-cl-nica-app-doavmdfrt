@@ -321,6 +321,9 @@ export default function Layout() {
             <LogOut className="w-4 h-4" />
             <span>Sair</span>
           </button>
+          <p className="text-[10px] text-slate-500 text-center mt-1 shrink-0 select-none">
+            Versão {VERSAO_APP}
+          </p>
         </div>
       )}
 

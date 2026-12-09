@@ -26,6 +26,10 @@ export const doc: ModuloAuditoria = {
           titulo: 'Adaptações do celular',
           itens: [
             'Menu: em vez da barra lateral fixa do computador, o topo tem o menu hambúrguer, que abre a lista completa de telas respeitando o perfil logado (administrador ou recepção) e mostra o perfil ativo abaixo da logo.',
+            'Rolagem interna do menu (v0.0.288): quando a lista de telas é maior que a altura disponível, ela rola DENTRO do próprio menu, sem empurrar nem esconder o restante; a altura do menu é calculada para caber na tela, descontando o topo e a barra inferior de atalhos.',
+            'Sair fixo no rodapé do menu (v0.0.288): o botão "Sair" fica num bloco fixo na base do menu, fora da área que rola, sempre visível e nunca escondido atrás da barra inferior.',
+            'Versão do app no menu do celular: o número da versão aparece em texto pequeno e discreto logo abaixo do "Sair", igual ao rodapé do menu lateral do computador. A mesma versão aparece na tela de entrada.',
+            'Sem selo de terceiros: nenhuma tela mostra o aviso flutuante "Criado com o Skip" (que antes ficava sobre a barra inferior no celular). Um ajuste de inicialização remove esse selo de qualquer tela, sem alterar o conteúdo do sistema.',
             'Barra inferior de atalhos: quatro botões fixos no rodapé — Agenda, Agendar, Pacientes e Lembretes — para o uso mais frequente da recepção em um toque.',
             'Cabeçalho compacto: logo, slogan e perfil do usuário acompanham a rolagem, sempre visíveis no topo.',
             'Listas e cards: as tabelas largas do computador viram empilhamentos de cartões, que ocupam a largura da tela — na Agenda, cada dia é uma coluna única rolável; na busca de pacientes, os resultados em cards de tela cheia abrem o prontuário no toque.',
