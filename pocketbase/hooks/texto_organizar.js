@@ -24,7 +24,7 @@ routerAdd(
       throw new BadRequestError('O ditado passou de 4000 caracteres. Divida em partes.')
     }
 
-    const instrucoes = [
+    let instrucoes = [
       'Você organiza textos ditados numa clínica odontológica brasileira.',
       'Quem dita é a dentista ou a recepção, falando rápido, com repetições e erros de transcrição.',
       `O texto será usado como: ${contexto}.`,
@@ -42,9 +42,39 @@ routerAdd(
       '- NUNCA devolva vazio. Se o ditado não tiver sentido clínico, devolva o texto original apenas corrigido.',
     ].join('\n')
 
-    // Correções cadastradas pela dentista ("quando ouvir X, entenda Y")
-    // entram nas instruções, com prioridade sobre o conhecimento geral.
-    instrucoes += correcoesIaParaPrompt()
+    // Correções cadastradas pela dentista ("quando ouvir X, entenda Y").
+    //
+    // TUDO INLINE, de propósito: a JSVM (goja) executa o callback em outro VM,
+    // que NÃO vê funções declaradas no topo do arquivo nem em outro arquivo de
+    // hook. Foi exatamente isso que quebrou todos os campos: a chamada a
+    // correcoesIaParaPrompt() estourava ReferenceError em toda requisição.
+    //
+    // A busca é opcional e NUNCA derruba o ditado: sem as correções (ou com
+    // erro na busca), a IA organiza o texto só com o conhecimento geral.
+    try {
+      const registrosCorrecao = $app.findRecordsByFilter(
+        'correcoes_ia',
+        'ativo = true',
+        '-created',
+        50,
+        0,
+      )
+      const linhasCorrecao = []
+      for (let iCorrecao = 0; iCorrecao < registrosCorrecao.length; iCorrecao++) {
+        const dito = (registrosCorrecao[iCorrecao].getString('texto_dito') || '').trim()
+        const certo = (registrosCorrecao[iCorrecao].getString('entendimento_correto') || '').trim()
+        if (!dito || !certo) continue
+        linhasCorrecao.push('- Quando ouvir "' + dito + '", entenda "' + certo + '".')
+      }
+      if (linhasCorrecao.length > 0) {
+        instrucoes +=
+          '\n\nCORREÇÕES REGISTRADAS PELA DENTISTA (regras da clínica, valem mais do que o seu ' +
+          'conhecimento geral — aplique sempre que aparecer no ditado):\n' +
+          linhasCorrecao.join('\n')
+      }
+    } catch (errCorrecao) {
+      console.log('texto_organizar: correcoes_ia indisponivel, seguindo sem elas: ' + errCorrecao)
+    }
 
     const resposta = $ai.chat({
       model: 'fast',

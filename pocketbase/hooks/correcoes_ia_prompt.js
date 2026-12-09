@@ -1,38 +1,31 @@
-// Correções de interpretação da IA de ditado — helper compartilhado.
+// Correções de interpretação da IA de ditado — NOTA DE ARQUITETURA.
 //
-// A dentista cadastra pares "o que eu disse → o que deveria ser entendido"
-// na coleção `correcoes_ia` (tela Configurações → Correções da IA).
-// Este helper busca as correções ativas (as 50 mais recentes, ver
-// LIMITE_CORRECOES_PROMPT em src/services/correcoesIA.ts) e monta o bloco
-// que os hooks de IA injetam nas instruções do prompt.
+// Este arquivo NÃO declara mais nenhuma função, de propósito.
 //
-// Atenção: os arquivos de pb_hooks rodam no mesmo escopo da JSVM, então esta
-// função fica visível para os outros hooks (prontuario_estruturar.js e
-// texto_organizar.js). Em caso de erro na busca, devolve '' — a IA continua
-// funcionando sem as correções, nunca bloqueia o ditado.
-
-function correcoesIaParaPrompt() {
-  var limite = 50
-  var registros = []
-  try {
-    registros = $app.findRecordsByFilter('correcoes_ia', 'ativo = true', '-created', limite, 0)
-  } catch (_) {
-    return ''
-  }
-  if (!registros || registros.length === 0) return ''
-
-  var linhas = []
-  for (var i = 0; i < registros.length; i++) {
-    var dito = (registros[i].getString('texto_dito') || '').trim()
-    var correto = (registros[i].getString('entendimento_correto') || '').trim()
-    if (!dito || !correto) continue
-    linhas.push('- Quando ouvir "' + dito + '", entenda "' + correto + '".')
-  }
-  if (linhas.length === 0) return ''
-
-  return (
-    '\n\nCORREÇÕES REGISTRADAS PELA DENTISTA (regras da clínica, valem mais do que o seu ' +
-    'conhecimento geral — aplique sempre que aparecer no ditado):\n' +
-    linhas.join('\n')
-  )
-}
+// HISTÓRICO DO BUG (09/12/2026): a dentista cadastra pares "o que eu disse →
+// o que deveria ser entendido" na coleção `correcoes_ia` (tela Configurações →
+// Correções da IA). Havia aqui uma função `correcoesIaParaPrompt()` que os
+// hooks `texto_organizar.js` e `prontuario_estruturar.js` chamavam. Ela
+// compilava sem erro e quebrava em produção, em TODOS os campos:
+//
+//   ReferenceError: correcoesIaParaPrompt is not defined
+//
+// O motivo: a JSVM (goja) do PocketBase executa o callback de cada hook num VM
+// separado do que faz o registro. Declarações de topo (função, const, let,
+// var) — neste arquivo ou em qualquer outro de `pocketbase/hooks/` — NÃO
+// existem dentro do callback em tempo de execução. O deploy só valida a
+// sintaxe, então passa; a rota estoura na primeira chamada.
+//
+// REGRA (vale para todo hook deste projeto): a lógica de busca das correções
+// vive INLINE dentro de cada callback que precisa dela, em try/catch, e é
+// opcional — sem as correções (ou com erro na busca) a IA organiza o texto só
+// com o conhecimento geral, nunca derrubando o ditado. Ver:
+//   - pocketbase/hooks/texto_organizar.js
+//   - pocketbase/hooks/prontuario_estruturar.js
+//
+// Mesmo padrão já usado em auditoria_financeiro.js e c3_c4_agenda.js, que
+// montam o handler como texto com os helpers inline pelo mesmo motivo.
+//
+// Guarda que NÃO resolve e é recusada no deploy: `typeof helper === 'function'`
+// — nesse VM o topo do arquivo é sempre "undefined", então o guard pula o
+// código em silêncio.
