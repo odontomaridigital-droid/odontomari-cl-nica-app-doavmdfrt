@@ -81,7 +81,7 @@ export const REVISOES: RevisaoModulo[] = [
   { id: 'modulo14-esterilizacao', revisadoEm: null },
   { id: 'modulo15-recibos', revisadoEm: null },
   {
-    id: 'modulo16',
+    id: 'modulo-16',
     revisadoEm: '0.0.222',
     nota: 'Log do Financeiro gerado no servidor (S4).',
   },
