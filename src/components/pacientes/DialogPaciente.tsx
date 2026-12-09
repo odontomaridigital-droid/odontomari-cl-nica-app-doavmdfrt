@@ -25,6 +25,12 @@ import {
   montarEnderecoTexto,
   enderecoDeRegistro,
 } from '@/lib/endereco'
+import {
+  DadosClinicos,
+  dadosClinicosVazios,
+  limparCondicionaisDadosClinicos,
+} from './DadosClinicosSection'
+import DadosClinicosSection from './DadosClinicosSection'
 
 /**
  * Formulário de paciente em diálogo — o MESMO usado pela tela de Pacientes.
@@ -64,6 +70,9 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
   const [preferencia, setPreferencia] = useState({ tipo: '', de: '', ate: '', obs: '' })
   const [origem, setOrigem] = useState('')
   const [origemComplemento, setOrigemComplemento] = useState('')
+  // Convênio e dados clínicos — seção recolhível, FECHADA por padrão
+  const [dadosClinicos, setDadosClinicos] = useState<DadosClinicos>(dadosClinicosVazios)
+  const [secaoClinicosAberta, setSecaoClinicosAberta] = useState(false)
   const [fotoPreview, setFotoPreview] = useState<string | null>(null)
   const [fotoRemovida, setFotoRemovida] = useState<boolean>(false)
   const fotoFileRef = useRef<File | null>(null)
@@ -165,6 +174,35 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
       })
       setOrigem(p.origem || '')
       setOrigemComplemento(p.origem_complemento || '')
+      setDadosClinicos({
+        ...dadosClinicosVazios,
+        tem_convenio: !!p.tem_convenio,
+        convenio: p.convenio || '',
+        convenio_carteirinha: p.convenio_carteirinha || '',
+        convenio_titular: p.convenio_titular || '',
+        convenio_ans: p.convenio_ans || '',
+        convenio_contrato: p.convenio_contrato || '',
+        menor_idade: !!p.menor_idade,
+        responsavel_nome: p.responsavel_nome || '',
+        responsavel_cpf: p.responsavel_cpf || '',
+        responsavel_telefone: p.responsavel_telefone || '',
+        responsavel_parentesco: p.responsavel_parentesco || '',
+        rg: p.rg || '',
+        cartao_sus: p.cartao_sus || '',
+        estado_civil: p.estado_civil || '',
+        nacionalidade: p.nacionalidade || '',
+        profissao: p.profissao || '',
+        empresa: p.empresa || '',
+        nome_pai: p.nome_pai || '',
+        nome_mae: p.nome_mae || '',
+        telefone_fixo: p.telefone_fixo || '',
+        contato_emergencia: p.contato_emergencia || '',
+        indicado_por_paciente: p.indicado_por_paciente || '',
+        recibo_outro_pagador: !!p.recibo_outro_pagador,
+        recibo_pagador_nome: p.recibo_pagador_nome || '',
+        recibo_pagador_cpf: p.recibo_pagador_cpf || '',
+        recibo_parentesco: p.recibo_parentesco || '',
+      })
       setEnderecoForm(enderecoDeRegistro(p))
       // Foto é arquivo protegido: a URL vem do servidor, com o token da
       // sessão. Vazio = ainda carregando (mostra o quadro vazio).
@@ -207,6 +245,8 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
       setPreferencia({ tipo: '', de: '', ate: '', obs: '' })
       setOrigem('')
       setOrigemComplemento('')
+      setDadosClinicos(dadosClinicosVazios)
+      setSecaoClinicosAberta(false)
       setEnderecoForm(enderecoVazio)
       setFotoPreview(null)
       setFotoRemovida(false)
@@ -224,8 +264,19 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
       return
     }
 
+    // Menor de idade exige responsável (regra da especificação).
+    if (dadosClinicos.menor_idade && !dadosClinicos.responsavel_nome.trim()) {
+      setSecaoClinicosAberta(true)
+      onErro('Responsável obrigatório', 'Paciente menor de idade: informe o nome do responsável.')
+      return
+    }
+
     setSaving(true)
     try {
+      // Cuidado nº 1 da especificação: ao desmarcar um condicional, os campos
+      // do bloco LIMPAM antes de gravar (nada de convênio sobrando em
+      // paciente particular).
+      const clinicos = limparCondicionaisDadosClinicos(dadosClinicos)
       const payload: any = {
         ...formData,
         ...enderecoForm,
@@ -238,6 +289,10 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
         preferencia_horario_obs: preferencia.obs.trim() || null,
         origem: origem || null,
         origem_complemento: origemComplemento.trim() || null,
+        ...clinicos,
+        tem_convenio: clinicos.tem_convenio,
+        menor_idade: clinicos.menor_idade,
+        recibo_outro_pagador: clinicos.recibo_outro_pagador,
       }
       if (formData.data_nascimento) {
         payload.data_nascimento = `${formData.data_nascimento} 00:00:00.000Z`
@@ -559,6 +614,17 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
                 </div>
               </div>
             </div>
+
+            {/* Convênio e dados clínicos — seção recolhível, FECHADA por padrão.
+                Compartilhada com a tela de Pacientes: não quebra em 393 px. */}
+            <DadosClinicosSection
+              pacienteId={paciente?.id || null}
+              secaoAberta={secaoClinicosAberta}
+              onSecaoAbertaChange={setSecaoClinicosAberta}
+              dados={dadosClinicos}
+              setDados={setDadosClinicos}
+              onErro={onErro}
+            />
 
             {/* Preferência de horário */}
             <div className="sm:col-span-2 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/40 p-3">

@@ -19,6 +19,7 @@ import { ModelosReceita } from '@/components/config/ModelosReceita'
 import { ModelosDocumento } from '@/components/config/ModelosDocumento'
 import { CorrecoesIAPainel } from '@/components/config/CorrecoesIAPainel'
 import { CatalogoFinanceiro } from '@/components/config/CatalogoFinanceiro'
+import ConveniosAba from '@/components/config/ConveniosAba'
 import {
   Dialog,
   DialogContent,
@@ -341,6 +342,9 @@ export const ConfiguracoesPage: React.FC = () => {
               <span className="hidden sm:inline">Horários &amp; Geral</span>
               <span className="sm:hidden">Geral</span>
             </TabsTrigger>
+            <TabsTrigger value="convenios" className="text-xs sm:text-sm">
+              Convênios
+            </TabsTrigger>
             <TabsTrigger value="tipos" className="text-xs sm:text-sm">
               <span className="hidden sm:inline">Tipos de Atendimento ({tipos.length})</span>
               <span className="sm:hidden">Tipos ({tipos.length})</span>
@@ -546,6 +550,11 @@ export const ConfiguracoesPage: React.FC = () => {
               </CardContent>
             </Card>
           </form>
+        </TabsContent>
+
+        {/* Tab: Convênios (cadastro próprio, usado no bloco Convênio do paciente) */}
+        <TabsContent value="convenios" className="space-y-4 pt-2">
+          <ConveniosAba />
         </TabsContent>
 
         {/* Tab 2: Tipos de Atendimento */}

@@ -62,6 +62,15 @@ export interface Procedimento {
   updated?: string
 }
 
+/** Convênio (plano odontológico) — cadastro próprio, lista gerenciável em Configurações */
+export interface Convenio {
+  id: string
+  nome: string
+  ativo?: boolean
+  created?: string
+  updated?: string
+}
+
 export interface Paciente {
   id: string
   nome: string
@@ -90,6 +99,40 @@ export interface Paciente {
   extras?: Record<string, unknown> | null
   /** Foto do paciente (arquivo no PocketBase) */
   foto?: string
+  /**
+   * Convênio e dados clínicos — seção recolhível do cadastro (v0.0.304+).
+   * tem_convenio e menor_idade LIGAM os blocos condicionais; ao desligar,
+   * os campos do bloco são LIMPOS no app antes de gravar.
+   */
+  tem_convenio?: boolean
+  /** Convênio do paciente = vínculo com a coleção "convenios" (nunca texto solto) */
+  convenio?: string
+  convenio_carteirinha?: string
+  convenio_titular?: string
+  convenio_ans?: string
+  convenio_contrato?: string
+  menor_idade?: boolean
+  responsavel_nome?: string
+  responsavel_cpf?: string
+  responsavel_telefone?: string
+  responsavel_parentesco?: string
+  rg?: string
+  cartao_sus?: string
+  estado_civil?: string
+  nacionalidade?: string
+  profissao?: string
+  empresa?: string
+  nome_pai?: string
+  nome_mae?: string
+  telefone_fixo?: string
+  contato_emergencia?: string
+  /** Quem indicou: vínculo com OUTRO paciente da base (nunca texto solto) */
+  indicado_por_paciente?: string
+  /** Recibo: quem paga não é o paciente */
+  recibo_outro_pagador?: boolean
+  recibo_pagador_nome?: string
+  recibo_pagador_cpf?: string
+  recibo_parentesco?: string
   /** S2 (Fase 2): arquivamento em vez de exclusão — campos só alteráveis pelo admin */
   motivo_arquivamento?: string
   arquivado_em?: string

@@ -84,6 +84,20 @@ export const doc: ModuloAuditoria = {
             'Serve de guia na hora de agendar: a recepção vê a preferência antes de marcar.',
           ],
         },
+        {
+          titulo: 'Convênio e dados clínicos (seção recolhível — v0.0.303)',
+          itens: [
+            'Seção RECOLHÍVEL no fim do cadastro, FECHADA por padrão: o cadastro rápido (nome + telefone) continua levando menos de 1 minuto — os blocos abaixo só são preenchidos quando a clínica precisa.',
+            'Bloco CONVÊNIO — aparece só quando "Possui convênio" está marcado: plano (escolhido da lista de convênios cadastrados), número da carteirinha, titular, número ANS e número do contrato. Ao DESMARCAR, os campos do bloco são LIMPOS ao salvar — nada de convênio sobrando em paciente particular.',
+            'Bloco RESPONSÁVEL — aparece só quando "Menor de idade" está marcado, e aí é OBRIGATÓRIO: nome (obrigatório), CPF, telefone e parentesco. Ao desmarcar, os campos limpam.',
+            'Bloco DOCUMENTOS — RG, Cartão SUS, estado civil, nacionalidade, profissão, empresa, nome do pai e nome da mãe.',
+            'Bloco RECIBO — aparece só quando "Quem paga não é o paciente" está marcado: nome do pagador, CPF e parentesco. Ao desmarcar, os campos limpam.',
+            'Bloco CONTATO ADICIONAL — telefone fixo, contato de emergência e "Quem indicou": vínculo com OUTRO PACIENTE da base (lista de seleção, nunca texto solto), para campanhas de indicação.',
+            'Convênio é cadastro PRÓPRIO (coleção "convenios"), não texto solto: a lista já vem com "Particular" e os principais convênios pré-cadastrados (Unimed, Amil, SulAmérica, Bradesco Dental, OdontoPrev, Odonto Empresas, MetLife, Porto Seguro, Itaú, Bradesco Saúde, Hapvida, Nippon, Golden Cross e CaberGS).',
+            'Cadastro rápido de convênio IN-LOCO: dentro do bloco Convênio do paciente, o botão "+ Cadastrar novo convênio" cria o convênio ali mesmo, sem sair da tela — e já deixa selecionado. A lista completa é gerenciada em Configurações › Convênios (nome + ativo/inativo; inativos somem da lista do cadastro, mas continuam nos pacientes já vinculados).',
+            'Testada em 393 px (celular) e abrindo paciente já existente — o componente é compartilhado por todas as portas do cadastro (lista, agenda e prontuário).',
+          ],
+        },
       ],
     },
     {

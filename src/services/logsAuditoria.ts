@@ -38,6 +38,7 @@ export type EntidadeLog =
   | 'financeiro_categoria_despesa'
   | 'recusa_financeiro'
   | 'usuario'
+  | 'convenio'
 
 export interface LogAuditoria {
   id: string

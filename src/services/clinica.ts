@@ -27,6 +27,7 @@ import {
   EnvioMensagem,
   AnexoPaciente,
   ItemOrcamento,
+  Convenio,
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
 import { somenteData } from '@/lib/datas'
@@ -165,6 +166,30 @@ export const pacientesService = {
     throw new Error(
       'A exclusão de pacientes não existe mais: use o arquivamento (somente administrador), que guarda os dados para consulta futura.',
     )
+  },
+}
+
+// =================== CONVÊNIOS (cadastro próprio, nunca texto solto) ===================
+export const conveniosService = {
+  async getAll(somenteAtivos = false): Promise<Convenio[]> {
+    return await pb.collection('convenios').getFullList<Convenio>({
+      filter: somenteAtivos ? 'ativo = true' : '',
+      sort: 'nome',
+    })
+  },
+
+  async create(nome: string): Promise<Convenio> {
+    const created = await pb
+      .collection('convenios')
+      .create<Convenio>({ nome: nome.trim(), ativo: true })
+    registrarLog('criou', 'convenio', `Criou convênio ${created.nome || ''}`, created.id)
+    return created
+  },
+
+  async update(id: string, data: Partial<Convenio>): Promise<Convenio> {
+    const updated = await pb.collection('convenios').update<Convenio>(id, data)
+    registrarLog('editou', 'convenio', `Editou convênio ${updated.nome || ''}`, updated.id)
+    return updated
   },
 }
 
