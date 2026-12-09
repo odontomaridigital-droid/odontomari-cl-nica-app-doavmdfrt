@@ -27,8 +27,13 @@ import { Convenio, Paciente } from '@/types'
  *
  * Regra importante (cuidado nº 1 da especificação): ao DESMARCAR um
  * condicional, os campos do bloco são LIMPOS — nada de convênio sobrando em
- * paciente particular. A limpeza acontece no app (limparDadosClinicos
- * condicionais) ANTES de gravar.
+ * paciente particular. A limpeza acontece no app (limparCondicionaisDadosClinicos)
+ * ANTES de gravar.
+ *
+ * Convênio padrão (ajuste pedido pela usuária): o seletor de convênio vem
+ * SEMPRE preenchido com "Particular" — não existe opção "Não informado".
+ * Paciente sem convênio definido (ou com o campo vazio no banco) é tratado
+ * como Particular.
  */
 
 export const ESTADO_CIVIL_OPCOES = [
@@ -169,6 +174,10 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
   const atual = <K extends keyof DadosClinicos>(chave: K, valor: DadosClinicos[K]) =>
     setDados((prev) => ({ ...prev, [chave]: valor }))
 
+  /** Id do convênio "Particular" na lista — valor padrão do seletor (regra da usuária). */
+  const idConvenioParticular = (lista: Convenio[]) =>
+    lista.find((c) => c.nome.trim().toLowerCase() === 'particular')?.id || ''
+
   /** Lista de convênios (ativos) — carrega quando a seção abre pela 1ª vez. */
   const carregarConvenios = async () => {
     setCarregandoConvenios(true)
@@ -182,6 +191,16 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
       setCarregandoConvenios(false)
     }
   }
+
+  // Convênio padrão "Particular": ao marcar "Possui convênio" (ou abrir um
+  // paciente com o campo vazio), o seletor já parte de Particular — nunca de
+  // um estado "Não informado" (que não existe mais).
+  useEffect(() => {
+    if (!dados.tem_convenio || dados.convenio || !conveniosCarregados) return
+    const idParticular = idConvenioParticular(convenios)
+    if (idParticular) atual('convenio', idParticular)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados.tem_convenio, dados.convenio, conveniosCarregados])
 
   // Pacientes para "quem indicou": id + nome, sem o próprio paciente.
   useEffect(() => {
@@ -304,7 +323,6 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
                       onChange={(e) => atual('convenio', e.target.value)}
                       className="mt-1 w-full text-xs sm:text-sm border border-slate-200 rounded-md px-2 py-2 bg-white text-slate-700"
                     >
-                      <option value="">Não informado</option>
                       {convenios.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.nome}

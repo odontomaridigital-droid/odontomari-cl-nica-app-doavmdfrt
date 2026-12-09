@@ -89,6 +89,7 @@ export const doc: ModuloAuditoria = {
           itens: [
             'Seção RECOLHÍVEL no fim do cadastro, FECHADA por padrão: o cadastro rápido (nome + telefone) continua levando menos de 1 minuto — os blocos abaixo só são preenchidos quando a clínica precisa.',
             'Bloco CONVÊNIO — aparece só quando "Possui convênio" está marcado: plano (escolhido da lista de convênios cadastrados), número da carteirinha, titular, número ANS e número do contrato. Ao DESMARCAR, os campos do bloco são LIMPOS ao salvar — nada de convênio sobrando em paciente particular.',
+            'Regra do convênio padrão (ajuste v0.0.306, pedido da clínica): TODO paciente é tratado como "Particular" por padrão — o seletor do bloco já vem preenchido com Particular ao abrir o cadastro novo, e paciente já existente sem convênio definido é exibido como Particular. NÃO existe a opção "Não informado" em nenhuma lista, filtro ou exibição de convênio no sistema.',
             'Bloco RESPONSÁVEL — aparece só quando "Menor de idade" está marcado, e aí é OBRIGATÓRIO: nome (obrigatório), CPF, telefone e parentesco. Ao desmarcar, os campos limpam.',
             'Bloco DOCUMENTOS — RG, Cartão SUS, estado civil, nacionalidade, profissão, empresa, nome do pai e nome da mãe.',
             'Bloco RECIBO — aparece só quando "Quem paga não é o paciente" está marcado: nome do pagador, CPF e parentesco. Ao desmarcar, os campos limpam.',

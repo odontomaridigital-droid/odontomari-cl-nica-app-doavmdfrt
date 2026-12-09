@@ -79,7 +79,8 @@ const ConveniosAba: React.FC = () => {
         <CardTitle className="text-base flex items-center gap-2">Convênios</CardTitle>
         <CardDescription className="text-xs">
           Lista usada no cadastro do paciente (bloco Convênio). Inativos não aparecem na lista do
-          cadastro, mas continuam nos pacientes já vinculados.
+          cadastro, mas continuam nos pacientes já vinculados. Não existe opção "Não informado":
+          paciente sem convênio é Particular.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
