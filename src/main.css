@@ -294,11 +294,23 @@
 
 /* ===== Selo "Criado com o Skip" =====
    O script https://goskip.dev/skip.js (no <head> do index.html) injeta um
-   div#skip-badge fixo no canto inferior direito. Escondemos por CSS.
-   NUNCA resolver isso interceptando appendChild/insertBefore/append/prepend:
-   era o que causava a tela branca depois do login (ver src/main.tsx). */
+   div#skip-badge fixo no canto inferior direito. Escondemos por CSS — e só
+   por CSS. NUNCA resolver isso interceptando appendChild/insertBefore ou
+   varrendo o DOM com .remove(): um teste de "meu descendente tem o selo"
+   marca o próprio <html>, o remove, e o <body> vai junto (tela branca).
+   Ver src/main.tsx. */
 #skip-badge,
-.skip-badge {
+.skip-badge,
+[data-skip-badge],
+[id^='skip-badge'] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* O script às vezes injeta um <a> fixo de canto apontando para goskip.dev */
+body > a[href*='goskip.dev'],
+body > div[href*='goskip.dev'] {
   display: none !important;
 }
 
