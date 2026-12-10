@@ -67,8 +67,12 @@ export const ConfiguracoesPage: React.FC = () => {
   const [mensagemLembrete, setMensagemLembrete] = useState('')
   const [dentistaNome, setDentistaNome] = useState('')
   const [dentistaCro, setDentistaCro] = useState('')
-  /** Título impresso no PDF do pedido de exame (e futuras mensagens): Dr. ou Dra. */
-  const [dentistaTitulo, setDentistaTitulo] = useState<'Dr.' | 'Dra.'>('Dr.')
+  /**
+   * Título impresso no PDF do pedido de exame e nas mensagens: Dr., Dra. ou
+   * VAZIO. Vazio é a opção de verdade (correção de 10/12/2026): sem título
+   * cadastrado, o PDF e a mensagem saem só com o nome, nunca com "Dr.".
+   */
+  const [dentistaTitulo, setDentistaTitulo] = useState<'' | 'Dr.' | 'Dra.'>('')
   const [savingConfig, setSavingConfig] = useState(false)
 
   // Meta de faturamento mensal (aba Financeiro): um valor único, vale para todos os meses
@@ -117,7 +121,9 @@ export const ConfiguracoesPage: React.FC = () => {
       setMensagemLembrete(cfg.mensagem_lembrete_padrao)
       setDentistaNome(cfg.dentista_nome || '')
       setDentistaCro(cfg.dentista_cro || '')
-      setDentistaTitulo(cfg.dentista_titulo === 'Dra.' ? 'Dra.' : 'Dr.')
+      setDentistaTitulo(
+        cfg.dentista_titulo === 'Dra.' ? 'Dra.' : cfg.dentista_titulo === 'Dr.' ? 'Dr.' : '',
+      )
       setMetaMensal(
         cfg.meta_faturamento_mensal ? formatValorInput(cfg.meta_faturamento_mensal) : '',
       )
@@ -524,16 +530,25 @@ export const ConfiguracoesPage: React.FC = () => {
                       id="dentista-titulo"
                       value={dentistaTitulo}
                       onChange={(e) =>
-                        setDentistaTitulo(e.target.value === 'Dra.' ? 'Dra.' : 'Dr.')
+                        setDentistaTitulo(
+                          e.target.value === 'Dra.'
+                            ? 'Dra.'
+                            : e.target.value === 'Dr.'
+                              ? 'Dr.'
+                              : '',
+                        )
                       }
                       disabled={!isAdmin}
                       className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs sm:text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho disabled:opacity-60"
                     >
+                      <option value="">Sem título (só o nome)</option>
                       <option value="Dr.">Dr.</option>
                       <option value="Dra.">Dra.</option>
                     </select>
                     <p className="mt-1 text-[11px] text-slate-400">
-                      Aparece no PDF do pedido de exame (ex.: “Dr. Maria”).
+                      Aparece no PDF do pedido de exame e na mensagem ao paciente (ex.: “Dra.
+                      Maria”). Sem título, sai só o nome — escolha “Sem título” se a dentista não
+                      usa Dr./Dra.
                     </p>
                   </div>
                   <div />

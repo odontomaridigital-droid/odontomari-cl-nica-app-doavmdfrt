@@ -594,8 +594,10 @@ export interface ClinicaConfig {
   /**
    * Título da dentista impresso no PDF e nas mensagens (migração 0090):
    * "Dr." ou "Dra." — "Dra. Marinalva" sai sob a linha de assinatura.
+   * VAZIO por padrão: sem título cadastrado sai só o nome (correção de
+   * 10/12/2026 — antes o padrão era 'Dr.' e imprimia "Dr. Marinalva").
    */
-  dentista_titulo?: 'Dr.' | 'Dra.'
+  dentista_titulo?: '' | 'Dr.' | 'Dra.'
   /**
    * URL da imagem do punho assinado da dentista que emite (migração 0090,
    * campo assinatura do users). Preenchida por quem chama gerarPdfReceita;
