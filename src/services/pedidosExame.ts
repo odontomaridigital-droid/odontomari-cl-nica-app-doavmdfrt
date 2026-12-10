@@ -44,7 +44,12 @@ export const pedidosExameService = {
     return await pb.collection('pedidos_exame').getFullList<PedidoExame>({
       filter: `paciente = "${pacienteId}"`,
       expand: 'dentista',
-      sort: '-created',
+      // Ordena por id, NÃO por created (correção de 10/12/2026): a coleção
+      // nasceu sem os campos de sistema created/updated (migração 0090) e o
+      // PocketBase devolvia 400 em sort=-created — o Promise.all do prontuário
+      // rejeitava e a ficha de TODO paciente caía em "Paciente não encontrado".
+      // `id` não depende de nenhum campo e desbloqueia antes da 0092.
+      sort: '-id',
     })
   },
 
