@@ -11,24 +11,31 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { conveniosService, pacientesService } from '@/services/clinica'
 import { Convenio, Paciente } from '@/types'
+import { somenteData, hojeIso } from '@/lib/datas'
 
 /**
  * Seção recolhível "Convênio e dados clínicos" do cadastro de paciente
  * (especificação acordada com a usuária). Fechada por padrão: o cadastro
  * rápido (nome + telefone) continua levando menos de 1 minuto.
  *
- * 5 blocos:
- *  1. Convênio — só quando "Possui convênio" está marcado;
- *  2. Responsável — só quando "Menor de idade" está marcado (obrigatório);
+ * 4 blocos:
+ *  1. Convênio — seletor SEMPRE visível, já preenchido com "Particular";
+ *     os campos do plano (carteirinha/titular/ANS/contrato) só aparecem
+ *     quando o convênio escolhido NÃO é o Particular;
+ *  2. Responsável — aparece (e é obrigatório) quando o paciente é MENOR de
+ *     18 anos CALCULADO pela data de nascimento (sem checkbox: ao completar
+ *     18 anos, o paciente vira adulto sozinho). Sem data de nascimento,
+ *     o bloco não aparece; com a flag antiga menor_idade=true salva no
+ *     banco e sem data, a flag é usada;
  *  3. Documentos — sempre dentro da seção;
  *  4. Recibo — só quando "quem paga não é o paciente" está marcado;
  *  5. Contato adicional — fixo, emergência e quem indicou (vínculo com outro
  *     paciente da base, nunca texto solto).
  *
- * Regra importante (cuidado nº 1 da especificação): ao DESMARCAR um
- * condicional, os campos do bloco são LIMPOS — nada de convênio sobrando em
- * paciente particular. A limpeza acontece no app (limparCondicionaisDadosClinicos)
- * ANTES de gravar.
+ * Regra importante (cuidado nº 1 da especificação): ao VOLTAR o seletor de
+ * convênio para "Particular" (ou desmarcar um condicional), os campos do
+ * bloco são LIMPOS — nada de convênio sobrando em paciente particular. A
+ * limpeza acontece no app (limparCondicionaisDadosClinicos) ANTES de gravar.
  *
  * Convênio padrão (ajuste pedido pela usuária): o seletor de convênio vem
  * SEMPRE preenchido com "Particular" — não existe opção "Não informado".
@@ -114,21 +121,51 @@ export const dadosClinicosVazios: DadosClinicos = {
   recibo_parentesco: '',
 }
 
+/** Menor de 18 anos HOJE, calculado pela data de nascimento (YYYY-MM-DD). */
+export function menorDeIdadePelaData(dataNascimento: string): boolean {
+  const nasc = somenteData(dataNascimento || '')
+  if (!nasc || nasc.length !== 10) return false
+  const [ano, mes, dia] = nasc.split('-').map(Number)
+  if (!ano || !mes || !dia) return false
+  const hoje = hojeIso().split('-').map(Number)
+  let idade = hoje[0] - ano
+  if (hoje[1] < mes || (hoje[1] === mes && hoje[2] < dia)) idade -= 1
+  return idade < 18
+}
+
+/** Idade em anos completos pela data de nascimento (YYYY-MM-DD). */
+export function idadePelaData(dataNascimento: string): number | null {
+  const nasc = somenteData(dataNascimento || '')
+  if (!nasc || nasc.length !== 10) return null
+  const [ano, mes, dia] = nasc.split('-').map(Number)
+  if (!ano || !mes || !dia) return null
+  const hoje = hojeIso().split('-').map(Number)
+  let idade = hoje[0] - ano
+  if (hoje[1] < mes || (hoje[1] === mes && hoje[2] < dia)) idade -= 1
+  return idade
+}
+
 /**
  * Cuidado nº 1 da especificação: campos condicionais LIMPAM quando o
- * interruptor do bloco é desmarcado (nada de convênio sobrando em paciente
- * particular). Chamar ANTES de montar o payload de salvamento.
+ * interruptor do bloco sai (convênio voltou para "Particular", paciente
+ * virou adulto, recibo no próprio nome). Chamar ANTES de montar o payload
+ * de salvamento.
  */
-export function limparCondicionaisDadosClinicos(d: DadosClinicos): DadosClinicos {
+export function limparCondicionaisDadosClinicos(
+  d: DadosClinicos,
+  dataNascimento?: string,
+): DadosClinicos {
   const limpo = { ...d }
-  if (!limpo.tem_convenio) {
+  const naoTemConvenio = !limpo.convenio || limpo.convenio === NOME_CONVENIO_PARTICULAR
+  if (naoTemConvenio) {
     limpo.convenio = ''
     limpo.convenio_carteirinha = ''
     limpo.convenio_titular = ''
     limpo.convenio_ans = ''
     limpo.convenio_contrato = ''
   }
-  if (!limpo.menor_idade) {
+  const menor = menorDeIdadePelaData(dataNascimento || '') || limpo.menor_idade
+  if (!menor) {
     limpo.responsavel_nome = ''
     limpo.responsavel_cpf = ''
     limpo.responsavel_telefone = ''
@@ -145,6 +182,8 @@ export function limparCondicionaisDadosClinicos(d: DadosClinicos): DadosClinicos
 interface PropsDadosClinicosSection {
   /** Paciente em edição (null = novo) — para não listar a si mesmo em "quem indicou" */
   pacienteId: string | null
+  /** Data de nascimento do formulário (controla o bloco Responsável) */
+  dataNascimento: string
   secaoAberta: boolean
   onSecaoAbertaChange: (aberta: boolean) => void
   dados: DadosClinicos
@@ -153,8 +192,11 @@ interface PropsDadosClinicosSection {
   onErro: (title: string, description: string) => void
 }
 
+const NOME_CONVENIO_PARTICULAR = 'Particular'
+
 const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
   pacienteId,
+  dataNascimento,
   secaoAberta,
   onSecaoAbertaChange,
   dados,
@@ -178,6 +220,18 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
   const idConvenioParticular = (lista: Convenio[]) =>
     lista.find((c) => c.nome.trim().toLowerCase() === 'particular')?.id || ''
 
+  /**
+   * O bloco Responsável aparece (e é obrigatório) quando o paciente é menor
+   * de 18 anos CALCULADO pela data de nascimento. Prioridade da regra:
+   *   1. data de nascimento preenchida → vale o CÁLCULO (menor de idade pela
+   *      data — ao completar 18, vira adulto sozinho);
+   *   2. sem data → vale a flag antiga menor_idade salva no banco (pacientes
+   *      do comportamento anterior continuam menores);
+   *   3. nem data nem flag → bloco não aparece e o responsável não é exigido.
+   */
+  const menorPelaData = menorDeIdadePelaData(dataNascimento)
+  const responsavelVisivel = dataNascimento ? menorPelaData : dados.menor_idade
+
   /** Lista de convênios (ativos) — carrega quando a seção abre pela 1ª vez. */
   const carregarConvenios = async () => {
     setCarregandoConvenios(true)
@@ -192,15 +246,15 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
     }
   }
 
-  // Convênio padrão "Particular": ao marcar "Possui convênio" (ou abrir um
-  // paciente com o campo vazio), o seletor já parte de Particular — nunca de
-  // um estado "Não informado" (que não existe mais).
+  // Convênio padrão "Particular": ao abrir a seção (ou editar um paciente com
+  // o campo vazio), o seletor já parte de Particular — nunca de um estado
+  // "Não informado" (que não existe mais).
   useEffect(() => {
-    if (!dados.tem_convenio || dados.convenio || !conveniosCarregados) return
+    if (!secaoAberta || dados.convenio || !conveniosCarregados) return
     const idParticular = idConvenioParticular(convenios)
     if (idParticular) atual('convenio', idParticular)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dados.tem_convenio, dados.convenio, conveniosCarregados])
+  }, [secaoAberta, dados.convenio, conveniosCarregados])
 
   // Pacientes para "quem indicou": id + nome, sem o próprio paciente.
   useEffect(() => {
@@ -231,6 +285,28 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
     if (aberta && !conveniosCarregados && !carregandoConvenios) {
       carregarConvenios()
     }
+  }
+
+  /**
+   * Troca do seletor de convênio: ao VOLTAR para "Particular", os campos do
+   * bloco LIMPAM na hora (cuidado nº 1 da especificação — nada de convênio
+   * sobrando em paciente particular).
+   */
+  const handleTrocarConvenio = (novoId: string) => {
+    const eraParticular = !dados.convenio || dados.convenio === idConvenioParticular(convenios)
+    const novoEParticular = !novoId || novoId === idConvenioParticular(convenios)
+    if (novoEParticular && !eraParticular) {
+      setDados((prev) => ({
+        ...prev,
+        convenio: novoId,
+        convenio_carteirinha: '',
+        convenio_titular: '',
+        convenio_ans: '',
+        convenio_contrato: '',
+      }))
+      return
+    }
+    atual('convenio', novoId)
   }
 
   const handleCriarConvenio = async () => {
@@ -282,158 +358,143 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
           </span>
         </AccordionTrigger>
         <AccordionContent className="space-y-3 pt-1 pb-3">
-          {/* ---------- Bloco 1: Convênio ---------- */}
+          {/* ---------- Bloco 1: Convênio (seletor sempre visível, Particular padrão) ---------- */}
           <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/40 p-3">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="tem-convenio"
-                checked={dados.tem_convenio}
-                onCheckedChange={(v) => atual('tem_convenio', v === true)}
-              />
-              <Label htmlFor="tem-convenio" className="text-xs font-medium cursor-pointer">
-                Possui convênio
-              </Label>
-            </div>
-            {dados.tem_convenio && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <Label htmlFor="convenio" className="text-xs">
-                      Convênio / Plano
-                    </Label>
-                    {!criandoNovoConvenio && (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="h-auto p-0 text-[11px] text-marca-vermelho"
-                        onClick={() => {
-                          setCriandoNovoConvenio(true)
-                          setTimeout(() => novoConvenioInputRef.current?.focus(), 0)
-                        }}
-                      >
-                        + Cadastrar novo convênio
-                      </Button>
-                    )}
-                  </div>
-                  {!criandoNovoConvenio ? (
-                    <select
-                      id="convenio"
-                      value={dados.convenio}
-                      onChange={(e) => atual('convenio', e.target.value)}
-                      className="mt-1 w-full text-xs sm:text-sm border border-slate-200 rounded-md px-2 py-2 bg-white text-slate-700"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label htmlFor="convenio" className="text-xs">
+                    Convênio / Plano
+                  </Label>
+                  {!criandoNovoConvenio && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-[11px] text-marca-vermelho"
+                      onClick={() => {
+                        setCriandoNovoConvenio(true)
+                        setTimeout(() => novoConvenioInputRef.current?.focus(), 0)
+                      }}
                     >
-                      {convenios.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nome}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <Input
-                        ref={novoConvenioInputRef}
-                        value={novoConvenioNome}
-                        onChange={(e) => setNovoConvenioNome(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            handleCriarConvenio()
-                          }
-                        }}
-                        placeholder="Nome do convênio (ex.: Unimax)"
-                        className="text-xs sm:text-sm"
-                        aria-label="Nome do novo convênio"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-8 text-xs bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white shrink-0"
-                        onClick={handleCriarConvenio}
-                        disabled={salvandoConvenio || !novoConvenioNome.trim()}
-                      >
-                        {salvandoConvenio ? 'Criando...' : 'Criar'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 text-xs shrink-0"
-                        onClick={() => {
-                          setCriandoNovoConvenio(false)
-                          setNovoConvenioNome('')
-                        }}
-                      >
-                        Cancelar
-                      </Button>
-                    </div>
+                      + Cadastrar novo convênio
+                    </Button>
                   )}
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Não achou? Cadastre aqui mesmo — a lista vive em Configurações › Convênios.
-                  </p>
                 </div>
-                <div>
-                  <Label htmlFor="convenio-carteirinha" className="text-xs">
-                    Nº da carteirinha
-                  </Label>
-                  <Input
-                    id="convenio-carteirinha"
-                    value={dados.convenio_carteirinha}
-                    onChange={(e) => atual('convenio_carteirinha', e.target.value)}
-                    className={inputCx}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="convenio-titular" className="text-xs">
-                    Titular
-                  </Label>
-                  <Input
-                    id="convenio-titular"
-                    value={dados.convenio_titular}
-                    onChange={(e) => atual('convenio_titular', e.target.value)}
-                    className={inputCx}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="convenio-ans" className="text-xs">
-                    Nº ANS
-                  </Label>
-                  <Input
-                    id="convenio-ans"
-                    inputMode="numeric"
-                    value={dados.convenio_ans}
-                    onChange={(e) => atual('convenio_ans', e.target.value)}
-                    className={inputCx}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="convenio-contrato" className="text-xs">
-                    Nº do contrato
-                  </Label>
-                  <Input
-                    id="convenio-contrato"
-                    value={dados.convenio_contrato}
-                    onChange={(e) => atual('convenio_contrato', e.target.value)}
-                    className={inputCx}
-                  />
-                </div>
+                {!criandoNovoConvenio ? (
+                  <select
+                    id="convenio"
+                    value={dados.convenio}
+                    onChange={(e) => handleTrocarConvenio(e.target.value)}
+                    className="mt-1 w-full text-xs sm:text-sm border border-slate-200 rounded-md px-2 py-2 bg-white text-slate-700"
+                  >
+                    {convenios.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <Input
+                      ref={novoConvenioInputRef}
+                      value={novoConvenioNome}
+                      onChange={(e) => setNovoConvenioNome(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleCriarConvenio()
+                        }
+                      }}
+                      placeholder="Nome do convênio (ex.: Unimax)"
+                      className="text-xs sm:text-sm"
+                      aria-label="Nome do novo convênio"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 text-xs bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white shrink-0"
+                      onClick={handleCriarConvenio}
+                      disabled={salvandoConvenio || !novoConvenioNome.trim()}
+                    >
+                      {salvandoConvenio ? 'Criando...' : 'Criar'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs shrink-0"
+                      onClick={() => {
+                        setCriandoNovoConvenio(false)
+                        setNovoConvenioNome('')
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                )}
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Padrão "Particular". Os dados do plano só aparecem para convênio de verdade.
+                </p>
               </div>
-            )}
+              {dados.convenio && dados.convenio !== idConvenioParticular(convenios) && (
+                <>
+                  <div>
+                    <Label htmlFor="convenio-carteirinha" className="text-xs">
+                      Nº da carteirinha
+                    </Label>
+                    <Input
+                      id="convenio-carteirinha"
+                      value={dados.convenio_carteirinha}
+                      onChange={(e) => atual('convenio_carteirinha', e.target.value)}
+                      className={inputCx}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="convenio-titular" className="text-xs">
+                      Titular
+                    </Label>
+                    <Input
+                      id="convenio-titular"
+                      value={dados.convenio_titular}
+                      onChange={(e) => atual('convenio_titular', e.target.value)}
+                      className={inputCx}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="convenio-ans" className="text-xs">
+                      Nº ANS
+                    </Label>
+                    <Input
+                      id="convenio-ans"
+                      inputMode="numeric"
+                      value={dados.convenio_ans}
+                      onChange={(e) => atual('convenio_ans', e.target.value)}
+                      className={inputCx}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="convenio-contrato" className="text-xs">
+                      Nº do contrato
+                    </Label>
+                    <Input
+                      id="convenio-contrato"
+                      value={dados.convenio_contrato}
+                      onChange={(e) => atual('convenio_contrato', e.target.value)}
+                      className={inputCx}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
-          {/* ---------- Bloco 2: Responsável (obrigatório se menor de idade) ---------- */}
-          <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/40 p-3">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="menor-idade"
-                checked={dados.menor_idade}
-                onCheckedChange={(v) => atual('menor_idade', v === true)}
-              />
-              <Label htmlFor="menor-idade" className="text-xs font-medium cursor-pointer">
-                Menor de idade
-              </Label>
-            </div>
-            {dados.menor_idade && (
+          {/* ---------- Bloco 2: Responsável (obrigatório se menor de 18 pela DATA) ---------- */}
+          {responsavelVisivel && (
+            <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/40 p-3">
+              <p className="text-xs font-semibold text-slate-700">
+                Responsável (paciente menor de idade — obrigatório)
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2">
                   <Label htmlFor="responsavel-nome" className="text-xs">
@@ -441,7 +502,7 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
                   </Label>
                   <Input
                     id="responsavel-nome"
-                    required={dados.menor_idade}
+                    required={responsavelVisivel}
                     autoComplete="off"
                     value={dados.responsavel_nome}
                     onChange={(e) => atual('responsavel_nome', e.target.value)}
@@ -495,8 +556,8 @@ const DadosClinicosSection: React.FC<PropsDadosClinicosSection> = ({
                   </select>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* ---------- Bloco 3: Documentos ---------- */}
           <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/40 p-3">

@@ -101,8 +101,12 @@ export interface Paciente {
   foto?: string
   /**
    * Convênio e dados clínicos — seção recolhível do cadastro (v0.0.304+).
-   * tem_convenio e menor_idade LIGAM os blocos condicionais; ao desligar,
-   * os campos do bloco são LIMPOS no app antes de gravar.
+   * O convênio é SEMPRE "Particular" por padrão (v0.0.306) — os campos do
+   * plano só existem para convênio diferente de Particular; tem_convenio
+   * espelha se há convênio de verdade. menor_idade é CALCULADO pela data de
+   * nascimento (v0.0.307) — sem data, vale a flag antiga gravada; ao salvar,
+   * o campo é sincronizado com o cálculo. Ao limpar um condicional, os
+   * campos do bloco são LIMPOS no app antes de gravar.
    */
   tem_convenio?: boolean
   /** Convênio do paciente = vínculo com a coleção "convenios" (nunca texto solto) */

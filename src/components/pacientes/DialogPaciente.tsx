@@ -29,6 +29,7 @@ import {
   DadosClinicos,
   dadosClinicosVazios,
   limparCondicionaisDadosClinicos,
+  menorDeIdadePelaData,
 } from './DadosClinicosSection'
 import DadosClinicosSection from './DadosClinicosSection'
 
@@ -264,19 +265,27 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
       return
     }
 
-    // Menor de idade exige responsável (regra da especificação).
-    if (dadosClinicos.menor_idade && !dadosClinicos.responsavel_nome.trim()) {
+    // Menor de 18 anos CALCULADO pela data de nascimento exige responsável
+    // (regra da especificação): sem data, vale a flag antiga menor_idade do
+    // banco; com data, vale o cálculo — completou 18, vira adulto sozinho.
+    const menorPelaData = menorDeIdadePelaData(formData.data_nascimento)
+    const menorIdade = formData.data_nascimento ? menorPelaData : dadosClinicos.menor_idade
+    if (menorIdade && !dadosClinicos.responsavel_nome.trim()) {
       setSecaoClinicosAberta(true)
-      onErro('Responsável obrigatório', 'Paciente menor de idade: informe o nome do responsável.')
+      onErro(
+        'Responsável obrigatório',
+        'Paciente menor de idade (menos de 18 anos pela data de nascimento): informe o nome do responsável.',
+      )
       return
     }
 
     setSaving(true)
     try {
-      // Cuidado nº 1 da especificação: ao desmarcar um condicional, os campos
-      // do bloco LIMPAM antes de gravar (nada de convênio sobrando em
-      // paciente particular).
-      const clinicos = limparCondicionaisDadosClinicos(dadosClinicos)
+      // Cuidado nº 1 da especificação: condicionais que saem LIMPAM os campos
+      // do bloco antes de gravar — convênio de volta em "Particular" (nada
+      // sobrando em paciente particular) e paciente que virou adulto (ou sem
+      // data e sem a flag antiga) não guarda responsável.
+      const clinicos = limparCondicionaisDadosClinicos(dadosClinicos, formData.data_nascimento)
       const payload: any = {
         ...formData,
         ...enderecoForm,
@@ -290,8 +299,11 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
         origem: origem || null,
         origem_complemento: origemComplemento.trim() || null,
         ...clinicos,
-        tem_convenio: clinicos.tem_convenio,
-        menor_idade: clinicos.menor_idade,
+        // Sincronismo dos campos lidos por outras telas: menor_idade segue o
+        // CÁLCULO pela data de nascimento (flag antiga só sem data); tem_convenio
+        // reflete se há convênio de verdade (Particular/limpo = false).
+        tem_convenio: !!clinicos.convenio,
+        menor_idade: menorIdade,
         recibo_outro_pagador: clinicos.recibo_outro_pagador,
       }
       if (formData.data_nascimento) {
@@ -619,6 +631,7 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
                 Compartilhada com a tela de Pacientes: não quebra em 393 px. */}
             <DadosClinicosSection
               pacienteId={paciente?.id || null}
+              dataNascimento={formData.data_nascimento}
               secaoAberta={secaoClinicosAberta}
               onSecaoAbertaChange={setSecaoClinicosAberta}
               dados={dadosClinicos}
