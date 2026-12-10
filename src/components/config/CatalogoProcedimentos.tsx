@@ -5,7 +5,6 @@ import { formatCurrency } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -25,6 +24,7 @@ import {
 } from '@/components/ui/select'
 import { Plus, Search, Edit2, Trash2, Wallet } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 
 /**
  * Catálogo de PROCEDIMENTOS CLÍNICOS — o que se faz e se cobra.
@@ -398,13 +398,16 @@ export const CatalogoProcedimentos: React.FC = () => {
               <Label htmlFor="proc-obs" className="text-xs">
                 Observações
               </Label>
-              <Textarea
-                id="proc-obs"
-                value={observacoes}
-                onChange={(e) => setObservacoes(e.target.value)}
+              <CampoComIA
+                contexto="detalhes técnicos de um procedimento odontológico: materiais, etapas e condições"
                 rows={2}
                 placeholder="Detalhes, materiais, condições"
                 className="text-sm mt-1"
+                value={observacoes}
+                onChange={setObservacoes}
+                onErro={(titulo, mensagem) =>
+                  toast({ title: titulo, description: mensagem, variant: 'destructive' })
+                }
               />
             </div>
             <DialogFooter className="gap-2">

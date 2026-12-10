@@ -9,7 +9,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -30,6 +29,7 @@ import { useToast } from '@/hooks/use-toast'
 import { hojeIso } from '@/lib/datas'
 import { formatCurrency, formatValorInput, parseValorInput } from '@/lib/formatters'
 import type { Procedimento } from '@/types'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 
 /**
  * RegistrarDenteDialog — ação EXPLÍCITA de admin sobre um dente.
@@ -245,13 +245,16 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
 
           <div className="space-y-1.5">
             <Label htmlFor="dente-obs">Observação</Label>
-            <Textarea
-              id="dente-obs"
+            <CampoComIA
+              contexto="observação registrada no dente durante o atendimento odontológico, sobre o que foi encontrado ou realizado"
               rows={3}
-              value={observacao}
-              onChange={(e) => setObservacao(e.target.value)}
               placeholder="Opcional"
               maxLength={600}
+              value={observacao}
+              onChange={setObservacao}
+              onErro={(titulo, mensagem) =>
+                toast({ title: titulo, description: mensagem, variant: 'destructive' })
+              }
             />
           </div>
 

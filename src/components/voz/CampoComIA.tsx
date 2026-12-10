@@ -42,6 +42,8 @@ interface CampoComIAProps {
   className?: string
   /** Classe extra para o próprio textarea (ex.: font-mono no conteúdo de documento) */
   classNameCampo?: string
+  /** Limite de caracteres do campo (mantido na fala e na organização por IA) */
+  maxLength?: number
 }
 
 export const CampoComIA: React.FC<CampoComIAProps> = ({
@@ -56,6 +58,7 @@ export const CampoComIA: React.FC<CampoComIAProps> = ({
   ajuda,
   className,
   classNameCampo,
+  maxLength,
 }) => {
   const [temVoz, setTemVoz] = useState(false)
   const [ouvindo, setOuvindo] = useState(false)
@@ -162,7 +165,8 @@ export const CampoComIA: React.FC<CampoComIAProps> = ({
         method: 'POST',
         body: { texto: conteudo, contexto },
       })
-      const organizado = (resposta?.texto || '').trim()
+      let organizado = (resposta?.texto || '').trim()
+      if (maxLength && organizado.length > maxLength) organizado = organizado.slice(0, maxLength)
       if (organizado && organizado !== conteudo) {
         setVersaoAnterior(conteudo)
         onChange(organizado)
@@ -202,6 +206,7 @@ export const CampoComIA: React.FC<CampoComIAProps> = ({
           }}
           rows={rows}
           placeholder={placeholder}
+          maxLength={maxLength}
           className={cn(
             'w-full rounded-md border border-slate-300 bg-white p-2 text-xs sm:text-sm leading-relaxed outline-none focus:border-marca-vermelho',
             classNameCampo,

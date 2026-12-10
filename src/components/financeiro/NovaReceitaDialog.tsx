@@ -17,8 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 import {
   MEIOS_PAGAMENTO,
   areasReceitaService,
@@ -234,16 +234,17 @@ export function NovaReceitaDialog({
               </Select>
             </div>
           </div>
-          <div>
-            <Label htmlFor="rec-obs">Observações</Label>
-            <Textarea
-              id="rec-obs"
-              rows={2}
-              value={observacoes}
-              onChange={(e) => setObservacoes(e.target.value)}
-              placeholder="Anotações internas (opcional)"
-            />
-          </div>
+          <CampoComIA
+            label="Observações"
+            contexto="observações internas de um lançamento de recebimento no financeiro da clínica odontológica"
+            rows={2}
+            placeholder="Anotações internas (opcional)"
+            value={observacoes}
+            onChange={setObservacoes}
+            onErro={(titulo, mensagem) =>
+              toast({ title: titulo, description: mensagem, variant: 'destructive' })
+            }
+          />
 
           {/* Prévia das parcelas */}
           {valor > 0 && (
