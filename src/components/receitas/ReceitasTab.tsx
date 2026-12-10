@@ -29,7 +29,8 @@ import {
 import { ReceitaDocumento } from '@/components/receitas/ReceitaDocumento'
 import { ReceitaPosSalvarDialog } from '@/components/receitas/ReceitaPosSalvarDialog'
 import { DadosReceitaDialog } from '@/components/receitas/DadosReceitaDialog'
-import { pendenciasParaReceita } from '@/lib/dadosReceita'
+import { camposObrigatoriosDoPaciente } from '@/lib/receitaDigital'
+import { baixarPdf as baixarArquivo, gerarPdfReceita } from '@/lib/receitaPdf'
 import {
   medicamentosService,
   receitasService,
@@ -47,7 +48,6 @@ import {
 } from '@/components/ui/select'
 import { formatDateBr, getTodayDateString, createWhatsAppUrl } from '@/lib/formatters'
 import { normalizarItensReceita, montarMensagemWhatsApp } from '@/lib/receitas'
-import { gerarPdfReceita } from '@/lib/receitaPdf'
 import { useToast } from '@/hooks/use-toast'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { cn } from '@/lib/utils'
@@ -81,8 +81,10 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
 }) => {
   const { toast } = useToast()
 
-  // ===== dados que a receita digital exige (CPF, nascimento, e-mail) =====
-  // A trava fica aqui, não no cadastro: a recepção não perde tempo no balcão.
+  // ===== REGRA DO DONO (09/12/2026) =====
+  // "Quando for fazer a receita, verifica os campos obrigatórios e solicita antes
+  // de prosseguir." São quatro: nome completo, CPF, data de nascimento e telefone.
+  // A checagem é feita em camposObrigatoriosDoPaciente, a MESMA regra do diálogo.
   const [dadosOpen, setDadosOpen] = useState(false)
   const [pacienteAtual, setPacienteAtual] = useState<Paciente | undefined>(paciente)
 
@@ -90,17 +92,14 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
     setPacienteAtual(paciente)
   }, [paciente])
 
-  const faltaParaReceita = (
-    pacienteAtual
-      ? pendenciasParaReceita({
-          nome: pacienteAtual.nome,
-          telefone: pacienteAtual.telefone,
-          email: pacienteAtual.email,
-          data_nascimento: pacienteAtual.data_nascimento,
-          cpf: pacienteAtual.cpf,
-        })
-      : []
-  ).length
+  const faltandoParaReceita = pacienteAtual
+    ? camposObrigatoriosDoPaciente({
+        nome: pacienteAtual.nome,
+        telefone: pacienteAtual.telefone,
+        data_nascimento: pacienteAtual.data_nascimento,
+        cpf: pacienteAtual.cpf,
+      })
+    : []
 
   // ===== catálogo + configurações (dados da clínica/dentista p/ assinatura) =====
   const [catalogo, setCatalogo] = useState<Medicamento[]>([])
@@ -151,8 +150,9 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
       )
       return
     }
-    // antes de abrir a receita, garante o que a plataforma de prescrição exige
-    if (faltaParaReceita > 0) {
+    // REGRA DO DONO: confere os obrigatórios ANTES de prosseguir. Faltando
+    // algum, o diálogo pede SÓ o que falta e devolve o paciente já salvo.
+    if (faltandoParaReceita.length > 0) {
       setDadosOpen(true)
       return
     }
@@ -269,11 +269,17 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
         })
         toast({ title: 'Receita registrada no prontuário!' })
       }
+      // ===== PDF GRAVADO (Etapa 0) =====
+      // Receita salva sem documento é receita que precisa ser refeita a cada
+      // via pedida. Geramos o PDF agora, guardamos no próprio registro e só
+      // então mostramos a pergunta de imprimir/WhatsApp.
+      const salvaComPdf = await arquivarPdfDaReceita(salva)
+
       setDialogOpen(false)
       setConfirmando(false)
       setEditandoId(null)
       onSaved()
-      setPosSalvar(salva)
+      setPosSalvar(salvaComPdf)
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar receita',
@@ -285,16 +291,64 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
     }
   }
 
-  // ===== PDF + WhatsApp =====
+  // ===== PDF GRAVADO + WhatsApp =====
+  //
+  // Mudança da Etapa 0: o PDF deixou de ser "gerar e baixar". Ele é gerado,
+  // GRAVADO no registro da receita (`receitas.pdf_assinado`, arquivo protegido)
+  // e depois baixado a partir do arquivo gravado. Assim a receita tem documento
+  // no prontuário: qualquer via pedida depois sai do mesmo PDF, idêntico ao que
+  // a dentista entregou ao paciente.
   const [gerandoPdf, setGerandoPdf] = useState(false)
 
-  const baixarPdf = async (receita: Receita) => {
-    setGerandoPdf(true)
+  /**
+   * Gera o PDF e o guarda no registro. Devolve a receita já com `pdf_assinado`.
+   *
+   * Não interrompe o fluxo quando o upload falha: a receita JÁ está salva, e
+   * perder tudo por causa do arquivo seria pior. O aviso diz o que aconteceu e
+   * o botão "Baixar PDF" continua funcionando (gera de novo na hora).
+   */
+  const arquivarPdfDaReceita = async (receita: Receita): Promise<Receita> => {
     try {
-      await gerarPdfReceita(receita, pacienteNome, config)
+      const arquivo = await gerarPdfReceita(receita, pacienteNome, config)
+      return await receitasService.arquivarPdf(receita.id, arquivo)
     } catch (err: any) {
       toast({
-        title: 'Erro ao gerar o PDF da receita',
+        title: 'Receita salva, mas o PDF não foi guardado',
+        description:
+          err?.message ||
+          'A receita está no prontuário. Use "Baixar PDF" para gerar o documento novamente.',
+        variant: 'destructive',
+      })
+      return receita
+    }
+  }
+
+  /**
+   * Baixa o PDF. Preferência: o arquivo GRAVADO no registro (é o documento que
+   * o paciente recebeu). Sem arquivo gravado — receita antiga, anterior a esta
+   * versão — gera na hora e guarda, para as próximas vias saírem do mesmo PDF.
+   */
+  const baixarPdfDaReceita = async (receita: Receita) => {
+    setGerandoPdf(true)
+    try {
+      if (receita.pdf_assinado) {
+        const url = await receitasService.urlPdfGravado(receita)
+        if (!url) throw new Error('Não foi possível abrir o arquivo guardado. Entre novamente.')
+        window.open(url, '_blank')
+        return
+      }
+      const arquivo = await gerarPdfReceita(receita, pacienteNome, config)
+      baixarArquivo(arquivo.blob, arquivo.nomeArquivo)
+      // guarda em segundo plano: o download não espera o upload
+      receitasService
+        .arquivarPdf(receita.id, arquivo)
+        .then(() => onSaved())
+        .catch(() => {
+          /* sem PDF guardado o botão continua funcionando; não interrompe */
+        })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao abrir o PDF da receita',
         description: err?.message || 'Tente novamente.',
         variant: 'destructive',
       })
@@ -304,20 +358,11 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
   }
 
   /**
-   * Gera o PDF da receita (baixa automaticamente) e abre o WhatsApp com uma
-   * mensagem curta — a recepção anexa o PDF baixado. Sem telefone, mostra o
-   * aviso e ainda assim baixa o PDF.
+   * Abre o WhatsApp com uma mensagem curta; o PDF fica baixado para a recepção
+   * anexar. Sem telefone, avisa e ainda assim baixa o documento.
    */
   const enviarWhatsApp = async (receita: Receita) => {
-    try {
-      await gerarPdfReceita(receita, pacienteNome, config)
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao gerar o PDF da receita',
-        description: err?.message || 'Tente novamente.',
-        variant: 'destructive',
-      })
-    }
+    await baixarPdfDaReceita(receita)
     if (!pacienteTelefone) {
       toast({
         title: 'Paciente sem telefone',
@@ -352,7 +397,7 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
 
   const posSalvarBaixarPdf = (receita: Receita) => {
     setPosSalvar(null)
-    baixarPdf(receita)
+    baixarPdfDaReceita(receita)
   }
 
   return (
@@ -438,7 +483,7 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
                         size="sm"
                         className="text-xs h-8"
                         disabled={gerandoPdf}
-                        onClick={() => baixarPdf(r)}
+                        onClick={() => baixarPdfDaReceita(r)}
                       >
                         {gerandoPdf ? (
                           <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
@@ -826,7 +871,7 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
                 variant="outline"
                 className="text-xs h-8"
                 disabled={gerandoPdf}
-                onClick={() => visualizando && baixarPdf(visualizando)}
+                onClick={() => visualizando && baixarPdfDaReceita(visualizando)}
               >
                 {gerandoPdf ? (
                   <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />

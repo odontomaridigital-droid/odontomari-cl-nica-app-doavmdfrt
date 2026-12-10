@@ -30,9 +30,8 @@ import {
   Convenio,
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
-import { somenteData } from '@/lib/datas'
 import { ultimosAtendimentosPorPaciente } from '@/lib/ultimoAtendimento'
-import { urlArquivoProtegido } from '@/lib/pacienteFoto'
+import { tokenArquivo, urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { ClientResponseError } from 'pocketbase'
 import type { RespostasAnamnese } from '@/lib/anamneseModelo'
 import type { CondicaoDente, FaceDente } from '@/lib/odontograma'
@@ -1190,6 +1189,38 @@ export const medicamentosService = {
 
 // =================== RECEITAS ===================
 export const receitasService = {
+  /**
+   * Guarda o PDF da receita NO REGISTRO (campo `pdf_assinado`, migração 0077).
+   *
+   * POR QUÊ: até aqui o PDF era gerado, baixado e pronto — o arquivo vivia só
+   * no computador de quem clicou. Receita guardada no prontuário sem documento
+   * é receita que precisa ser refeita toda vez que alguém pede uma via.
+   *
+   * O arquivo é PROTEGIDO no servidor (como foto de paciente e anexos): só abre
+   * com sessão autenticada, porque é dado clínico do paciente (LGPD).
+   */
+  async arquivarPdf(id: string, arquivo: { blob: Blob; nomeArquivo: string }): Promise<Receita> {
+    const corpo = new FormData()
+    corpo.append('pdf_assinado', arquivo.blob, arquivo.nomeArquivo)
+    const atualizada = await pb.collection('receitas').update<Receita>(id, corpo)
+    registrarLog('editou', 'receita', 'Guardou o PDF da receita no prontuário', id)
+    return atualizada
+  },
+
+  /**
+   * URL do PDF gravado, pronta para abrir/baixar no navegador.
+   * Arquivo protegido: precisa do token de sessão (mesmo caminho da foto do
+   * paciente — src/lib/pacienteFoto.ts). Sem token, devolve ''.
+   */
+  async urlPdfGravado(receita: Pick<Receita, 'id' | 'pdf_assinado'>): Promise<string> {
+    if (!receita?.id || !receita.pdf_assinado) return ''
+    const token = await tokenArquivo()
+    if (!token) return ''
+    return pb.files.getURL({ id: receita.id, collectionName: 'receitas' }, receita.pdf_assinado, {
+      token,
+    })
+  },
+
   async getByPaciente(pacienteId: string): Promise<Receita[]> {
     return await pb.collection('receitas').getFullList<Receita>({
       filter: `paciente = "${pacienteId}"`,
@@ -1681,6 +1712,15 @@ export const DEFAULT_CONFIGS: ClinicaConfig = {
     'Olá {paciente}, confirmamos sua consulta no {clinica} no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.',
   dentista_nome: '',
   dentista_cro: '',
+  /* Receita digital (Etapa 0) — tudo opcional, vazio até o dono preencher.
+     `dentista_cro` acima continua sendo o texto IMPRESSO no PDF ("CRO-SP 108.613");
+     estes campos separados são os que a plataforma de prescrição pede. */
+  dentista_cpf: '',
+  dentista_cro_numero: '',
+  dentista_cro_uf: '',
+  dentista_cro_cidade: '',
+  dentista_especialidade: '',
+  memed_usuario_externo: '',
   meta_faturamento_mensal: 0,
 }
 
@@ -1694,6 +1734,12 @@ const ROTULOS_CONFIG: Partial<Record<keyof ClinicaConfig, string>> = {
   mensagem_lembrete_padrao: 'mensagem padrão de lembrete',
   dentista_nome: 'nome do dentista',
   dentista_cro: 'CRO do dentista',
+  dentista_cpf: 'CPF do dentista (receita digital)',
+  dentista_cro_numero: 'número do CRO do dentista',
+  dentista_cro_uf: 'UF do CRO do dentista',
+  dentista_cro_cidade: 'cidade de inscrição do CRO',
+  dentista_especialidade: 'especialidade do dentista',
+  memed_usuario_externo: 'identidade da dentista na plataforma de prescrição',
   meta_faturamento_mensal: 'meta de faturamento mensal',
 }
 

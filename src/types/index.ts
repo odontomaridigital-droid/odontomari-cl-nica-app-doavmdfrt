@@ -566,7 +566,21 @@ export interface ClinicaConfig {
   mensagem_lembrete_padrao: string
   /** Dados do dentista para assinatura de receitas */
   dentista_nome?: string
+  /**
+   * CRO como aparece IMPRESSO na receita (ex.: "CRO-SP 108.613").
+   * NÃO é o mesmo que o CRO em campos separados abaixo: este é o texto do PDF,
+   * e mexer nele muda o que já está impresso. Mantido por compatibilidade.
+   */
   dentista_cro?: string
+  /** Receita digital (Etapa 0): CPF da dentista, exigido na assinatura */
+  dentista_cpf?: string
+  /** CRO em partes — número, UF e cidade de inscrição (a plataforma pede assim) */
+  dentista_cro_numero?: string
+  dentista_cro_uf?: string
+  dentista_cro_cidade?: string
+  dentista_especialidade?: string
+  /** Identidade da dentista na plataforma de prescrição (Etapa 1) */
+  memed_usuario_externo?: string
   /** Meta de faturamento mensal da clínica, em R$ — um único valor, vale para todos os meses */
   meta_faturamento_mensal?: number
 }
@@ -623,6 +637,22 @@ export interface Receita {
   orientacoes?: string
   origem: ReceitaOrigem
   data: string
+  /**
+   * Assinatura digital (migração 0077). Tudo opcional e vazio nesta etapa:
+   * a integração (Memed) só entra quando o dono tiver o par de chaves.
+   * Receita sem `assinado` é o receituário simples de sempre.
+   */
+  assinado?: boolean
+  assinatura_provider?: string
+  assinatura_status?: string
+  assinatura_id?: string
+  assinatura_hash?: string
+  assinado_em?: string
+  assinado_por?: string
+  /** PDF da receita guardado no próprio registro (arquivo protegido) */
+  pdf_assinado?: string
+  link_paciente?: string
+  erro_assinatura?: string
   created?: string
   updated?: string
   expand?: {

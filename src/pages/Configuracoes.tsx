@@ -19,6 +19,7 @@ import { ModelosDocumento } from '@/components/config/ModelosDocumento'
 import { CorrecoesIAPainel } from '@/components/config/CorrecoesIAPainel'
 import { CatalogoFinanceiro } from '@/components/config/CatalogoFinanceiro'
 import ConveniosAba from '@/components/config/ConveniosAba'
+import ReceitaDigitalAba from '@/components/config/ReceitaDigitalAba'
 import {
   Dialog,
   DialogContent,
@@ -378,6 +379,9 @@ export const ConfiguracoesPage: React.FC = () => {
               <span className="hidden sm:inline">Modelos de Documento</span>
               <span className="sm:hidden">Documentos</span>
             </TabsTrigger>
+            <TabsTrigger value="receita_digital" className="text-xs sm:text-sm">
+              Receita digital
+            </TabsTrigger>
             {isAdmin && (
               <TabsTrigger value="correcoes_ia" className="text-xs sm:text-sm">
                 <span className="hidden sm:inline">Correções da IA</span>
@@ -676,6 +680,11 @@ export const ConfiguracoesPage: React.FC = () => {
         {/* Modelos de receita prontos */}
         <TabsContent value="receitas" className="space-y-4 pt-2">
           <ModelosReceita />
+        </TabsContent>
+
+        {/* Receita digital — prontidão (4 itens) e cadastro da dentista */}
+        <TabsContent value="receita_digital" className="space-y-4 pt-2">
+          <ReceitaDigitalAba isAdmin={isAdmin} />
         </TabsContent>
 
         {/* Modelos de documento (atestado, orientações pós-cirúrgicas...) */}

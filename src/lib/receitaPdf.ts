@@ -84,11 +84,19 @@ function desenharParagrafo(
   return yy
 }
 
+/**
+ * Gera o PDF do receituário e devolve o arquivo em memória.
+ *
+ * ANTES ele chamava doc.save() direto e o arquivo só existia no computador de
+ * quem clicou — se a pessoa fechasse a aba, a receita ficava sem documento.
+ * Agora quem gera recebe o Blob, guarda em `receitas.pdf_assinado` e baixa do
+ * arquivo gravado (ver src/services/clinica.ts: receitasService.arquivarPdf).
+ */
 export async function gerarPdfReceita(
   receita: Receita,
   pacienteNome: string,
   config?: Pick<ClinicaConfig, 'nome_clinica' | 'dentista_nome' | 'dentista_cro'>,
-): Promise<void> {
+): Promise<{ blob: Blob; nomeArquivo: string }> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const itens = normalizarItensReceita(Array.isArray(receita.itens) ? receita.itens : [])
 
@@ -274,5 +282,23 @@ export async function gerarPdfReceita(
     align: 'center',
   })
 
-  doc.save(nomeArquivoReceita(pacienteNome, receita.data))
+  const nomeArquivo = nomeArquivoReceita(pacienteNome, receita.data)
+  const blob = doc.output('blob') as Blob
+  return { blob, nomeArquivo }
+}
+
+/**
+ * Abre o PDF para download no navegador. O objeto URL é revogado depois, para
+ * não deixar memória presa quando a dentista emite várias receitas seguidas.
+ */
+export function baixarPdf(blob: Blob, nomeArquivo: string): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nomeArquivo
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  // 30 s: tempo de o navegador começar o download mesmo em conexão lenta.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
