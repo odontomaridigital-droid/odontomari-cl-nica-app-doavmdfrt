@@ -55,6 +55,15 @@ export const doc: ModuloAuditoria = {
       ],
     },
     {
+      titulo: 'Conferência de versão e cache (corrigido em 10/12/2026)',
+      paragrafos: [
+        'O rodapé — na tela de entrada, no menu lateral do computador e no menu do celular — mostra agora DOIS dados: a versão da build e o identificador do arquivo do sistema que o navegador abriu (ex.: "v0.0.334 · build iXaiAAeI").',
+        'Antes o rodapé mostrava sempre uma versão atrás do que o Skip registrava. O motivo: o serviço de publicação compila o sistema primeiro e carimba o número da versão depois, então cada build lia o número do build anterior. Isso inutilizava justamente a conferência de cache: o número no rodapé nunca batia com a última versão publicada, mesmo quando o navegador já estava atualizado.',
+        'Como conferir agora: o número da versão no rodapé é IGUAL ao que o painel do Skip informa para aquela build, e o identificador depois de "build" muda a cada publicação. Se o identificador for o mesmo de antes, o navegador está com o sistema antigo em cache — basta recarregar com Ctrl+Shift+R (ou aceitar o aviso "Nova versão disponível"). Se for diferente, o navegador está com a build nova, mesmo que a tela pareça igual.',
+        'Medido no ambiente de teste em duas builds seguidas: 0.0.333 com o identificador DGING_Os e, logo depois, 0.0.334 com iXaiAAeI — o rodapé acompanhou as duas, no computador e no celular.',
+      ],
+    },
+    {
       titulo: 'Pendências conhecidas de layout no celular',
       paragrafos: [
         'Esta seção existe para o auditor saber o que AINDA não está resolvido — um documento que só descreve o que funciona não serve para auditar. Os dois itens abaixo foram medidos em tela de 393 px e confirmados também no sistema publicado; não são hipótese.',
