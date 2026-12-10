@@ -70,8 +70,8 @@ export const REVISOES: RevisaoModulo[] = [
   },
   {
     id: 'modulo4-prontuario',
-    revisadoEm: '0.0.314',
-    nota: 'Seção 9 nova: receita digital Etapa 0 — pedido dos quatro dados obrigatórios com o diálogo pedindo só o que falta, PDF guardado no registro (protegido) e aba de prontidão em Configurações.',
+    revisadoEm: '0.0.323',
+    nota: 'Seção 10 nova: aba Exames (pedidos de exame radiográfico, PDF guardado no pedido e link do paciente), e o registro da correção de 10/12/2026 que devolvia "Paciente não encontrado" na ficha inteira.',
   },
   { id: 'modulo5-odontograma', revisadoEm: null },
   { id: 'modulo6-planejamento', revisadoEm: null },

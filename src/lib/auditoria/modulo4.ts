@@ -20,6 +20,7 @@ export const doc: ModuloAuditoria = {
             'Planejamento — os Planejamentos de Tratamento e seus itens.',
             'Anamnese — o questionário de saúde respondido pelo paciente.',
             'Receituários — receitas médicas emitidas.',
+            'Exames — pedidos de exame radiográfico (panorâmica, periapical, interproximal, oclusal, ATM), com o PDF do pedido e o link que o paciente mostra na clínica de imagem.',
             'Documentos — documentos e declarações emitidos.',
             'Anexos — radiografias, fotos e arquivos.',
             'Financeiro — os Recebimentos vinculados ao paciente.',
@@ -151,6 +152,15 @@ export const doc: ModuloAuditoria = {
         'A receita emitida passa a ter o PDF guardado no próprio registro do prontuário. O documento é protegido: só abre com sessão autenticada. A via pedida depois sai do mesmo arquivo, idêntico ao entregue ao paciente. Receita anterior a esta versão, ainda sem PDF guardado, gera e guarda na primeira vez que alguém pedir a via.',
         'A aba Receita digital de Configurações mostra a prontidão em quatro itens (plataforma de prescrição, certificado, cadastro da dentista e dados do paciente), com ✓ ou ✗ e o que fazer em cada um. O certificado e a plataforma dependem da Etapa 1 (integração de assinatura), que ainda não entrou: enquanto ela não entra, nada muda no atendimento e a receita continua saindo pelo receituário simples.',
         'O campo CRO impresso na receita (o texto que aparece assinado no PDF) NÃO é alterado pela aba nova: os campos separados (número, UF e cidade) servem à assinatura digital e convivem com ele.',
+      ],
+    },
+    {
+      titulo: '10. Pedidos de exame radiográfico (aba Exames)',
+      paragrafos: [
+        'A aba Exames registra o pedido de radiografia: escolhe-se o tipo de exame, marca-se o dente no odontograma (nas modalidades que pedem dente) ou a região anatômica (ATM), e o app gera o pedido em PDF com a identidade da clínica. O pedido nasce como Emitido, passa a Enviado ao paciente quando o link é enviado e a Resultado anexado quando a clínica de imagem devolve o arquivo.',
+        'O PDF fica guardado no próprio pedido, como arquivo protegido: só abre com sessão autenticada. O paciente, que não tem login, recebe um link próprio — válido por 90 dias e renovado no mesmo código a cada reenvio — e mostra esse link na clínica de imagem. Link vencido e código errado repetido em excesso caem na mesma página de aviso, sem revelar qual foi o motivo.',
+        'O texto do WhatsApp do pedido é editável em Configurações → Mensagens, em duas versões: rotina e urgente. Só o administrador (dentista) cria o pedido; a recepção baixa o PDF, envia, copia o link e anexa o resultado; a conta de leitura apenas consulta.',
+        'Correção de 10/12/2026 (v0.0.323): a coleção de pedidos nasceu sem os carimbos de data de criação e de atualização, e a lista pedia ordenação justamente por essa data — o servidor recusava, a ficha do paciente inteira deixava de carregar e aparecia "Paciente não encontrado" para QUALQUER paciente. O carimbo foi acrescentado e a lista passou a ordenar pelo identificador do registro, que não depende de campo. Ficha e criação de pedido foram medidas no preview depois da correção.',
       ],
     },
   ],
