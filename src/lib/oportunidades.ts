@@ -572,22 +572,40 @@ export function calcularRetornosAgendar(
 
   const hojeDia = diaDeHoje()
 
-  // Por paciente+tipo: a última consulta que aconteceu e se há alguma futura.
-  const ultimaPorChave = new Map<string, { data: string; dia: number }>()
-  const temFuturaPorChave = new Set<string>()
+  // Por paciente + conjunto de tipos da consulta: a última que aconteceu e o
+  // intervalo que vale (o MAIOR entre os tipos dela).
+  const ultimaPorChave = new Map<
+    string,
+    { data: string; dia: number; tipoIds: string[]; intervaloDias: number }
+  >()
+  /** Pares paciente+tipo que já têm consulta marcada para frente. */
+  const temFuturaPorTipo = new Set<string>()
   for (const c of consultas) {
-    if (!tiposComRetorno.has(c.tipo_atendimento)) continue
     if (c.status === 'faltou' || c.status === 'cancelada') continue
     const dia = diaDaConsulta(c.data)
     if (dia === null) continue
-    const chave = `${c.paciente}:${c.tipo_atendimento}`
+
+    // Tipos desta consulta que têm retorno configurado (pode ser mais de um).
+    const comRetorno: { id: string; nome: string; dias: number }[] = []
+    for (const tipoId of idsTipoAtendimento(c.tipo_atendimento)) {
+      const tipo = tiposComRetorno.get(tipoId)
+      if (tipo) comRetorno.push({ id: tipoId, ...tipo })
+    }
+    if (comRetorno.length === 0) continue
+
     if (dia > hojeDia) {
-      temFuturaPorChave.add(chave)
+      // Consulta futura: conta como retorno já marcado para TODOS os tipos dela.
+      for (const t of comRetorno) temFuturaPorTipo.add(`${c.paciente}:${t.id}`)
       continue
     }
+
+    const tipoIds = comRetorno.map((t) => t.id)
+    // REGRA DO DONO (10/12/2026): com vários tipos vale o MAIOR retorno.
+    const intervaloDias = comRetorno.reduce((maior, t) => Math.max(maior, t.dias), 0)
+    const chave = `${c.paciente}:${[...tipoIds].sort().join('+')}`
     const atual = ultimaPorChave.get(chave)
     if (!atual || dia > atual.dia) {
-      ultimaPorChave.set(chave, { data: c.data, dia })
+      ultimaPorChave.set(chave, { data: c.data, dia, tipoIds, intervaloDias })
     }
   }
 
@@ -596,20 +614,26 @@ export function calcularRetornosAgendar(
 
   const lista: OportunidadeRetorno[] = []
   for (const [chave, info] of ultimaPorChave) {
-    if (temFuturaPorChave.has(chave)) continue
+    const [pacienteId] = chave.split(':')
+    const paciente = pacientesPorId.get(pacienteId)
+    if (!paciente) continue // paciente apagado depois da consulta
+
+    // Retorno já marcado: basta UMA consulta futura com um dos tipos.
+    if (info.tipoIds.some((id) => temFuturaPorTipo.has(`${pacienteId}:${id}`))) continue
+
     const dias = Math.floor((hojeDia - info.dia) / UM_DIA_MS)
     if (dias < 1) continue // ainda dentro do intervalo (ou hoje)
-    const [pacienteId, tipoId] = chave.split(':')
-    const tipo = tiposComRetorno.get(tipoId)
-    const paciente = pacientesPorId.get(pacienteId)
-    if (!tipo || !paciente) continue // tipo/paciente apagado depois da consulta
-    if (dias < tipo.dias) continue // ainda não venceu o intervalo
+    if (dias < info.intervaloDias) continue // ainda não venceu o intervalo
+
+    const nomes = info.tipoIds.map((id) => tiposComRetorno.get(id)?.nome || '').filter(Boolean)
+    if (nomes.length === 0) continue // tipo apagado depois da consulta
+
     lista.push({
       pacienteId,
       pacienteNome: paciente.nome || 'Paciente',
       telefone: (paciente.telefone || '').trim(),
-      tipoNome: tipo.nome,
-      intervaloDias: tipo.dias,
+      tipoNome: nomes.join(', '),
+      intervaloDias: info.intervaloDias,
       ultimaData: info.data,
       dias,
     })
