@@ -38,6 +38,7 @@ import { useToast } from '@/hooks/use-toast'
 import { usuariosService, UsuarioSistema, PapelUsuario } from '@/services/usuarios'
 import { useAuth } from '@/contexts/AuthContext'
 import { CampoSenha } from '@/components/CampoSenha'
+import { AssinaturaNoCardUsuario } from '@/components/config/AssinaturaNoCardUsuario'
 
 const ROTULO_PERFIL: Record<string, string> = {
   admin: 'Dentista / Administrador',
@@ -428,10 +429,11 @@ export const GestaoUsuarios: React.FC = () => {
                             </Label>
                           </div>
                         )}
+                        {ehAdmin && !u.inativo && <AssinaturaNoCardUsuario usuario={u} />}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0 absolute top-4 right-4">
                       <Button
                         variant="ghost"
                         size="icon"

@@ -17,6 +17,12 @@ export interface UsuarioSistema {
    * nem o próprio usuário consegue ligar/desligar pela API.
    */
   pode_lancar_financeiro?: boolean
+  /**
+   * Imagem do punho assinado da DENTISTA (migração 0090) — cola no PDF da
+   * receita e, no futuro, no pedido de exame. Cada profissional assina com o
+   * próprio punho; o arquivo é de cada usuário, não da clínica.
+   */
+  assinatura?: string
   verified?: boolean
   created?: string
   updated?: string
@@ -97,6 +103,34 @@ export const usuariosService = {
       id,
     )
     return atualizado
+  },
+
+  /**
+   * Salva (ou troca) a imagem do punho assinado de um usuário — o admin sobe a
+   * imagem na aba Usuários, para si ou para a dentista (migração 0090).
+   * Envia como FormData porque é upload de arquivo.
+   */
+  async salvarAssinatura(id: string, arquivo: File): Promise<UsuarioSistema> {
+    const corpo = new FormData()
+    corpo.append('assinatura', arquivo)
+    const atualizado = await pb.collection(COLECAO).update<UsuarioSistema>(id, corpo)
+    registrarLog('editou', 'configuracoes', 'Salvou a assinatura de um usuário', id)
+    return atualizado
+  },
+
+  /**
+   * URL da assinatura de um usuário. Ainda não é campo protegido (a 0090 não
+   * protege arquivos de users), então a URL pública do PB basta.
+   */
+  urlAssinatura(registro: { id: string; collectionName?: string }, nomeArquivo?: string): string {
+    if (!registro?.id || !nomeArquivo) return ''
+    return pb.files.getURL(
+      {
+        id: registro.id,
+        collectionName: registro.collectionName || 'users',
+      },
+      nomeArquivo,
+    )
   },
 
   /**

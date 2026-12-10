@@ -12,6 +12,12 @@ export interface User {
    * altera — regra campo a campo da migração 0061).
    */
   pode_lancar_financeiro?: boolean
+  /**
+   * Imagem do punho assinado da DENTISTA (migração 0090) — cola no PDF da
+   * receita e, nas rodadas seguintes, no pedido de exame. Cada profissional
+   * assina com o próprio punho; o arquivo é de cada usuário, não da clínica.
+   */
+  assinatura?: string
   avatar?: string
   created: string
   updated: string
@@ -583,6 +589,17 @@ export interface ClinicaConfig {
   memed_usuario_externo?: string
   /** Meta de faturamento mensal da clínica, em R$ — um único valor, vale para todos os meses */
   meta_faturamento_mensal?: number
+  /**
+   * Título da dentista impresso no PDF e nas mensagens (migração 0090):
+   * "Dr." ou "Dra." — "Dra. Marinalva" sai sob a linha de assinatura.
+   */
+  dentista_titulo?: 'Dr.' | 'Dra.'
+  /**
+   * URL da imagem do punho assinado da dentista que emite (migração 0090,
+   * campo assinatura do users). Preenchida por quem chama gerarPdfReceita;
+   * sem ela, o PDF sai com a linha de assinatura em branco.
+   */
+  assinatura_url?: string
 }
 
 import type { RespostasAnamnese } from '@/lib/anamneseModelo'

@@ -95,7 +95,10 @@ function desenharParagrafo(
 export async function gerarPdfReceita(
   receita: Receita,
   pacienteNome: string,
-  config?: Pick<ClinicaConfig, 'nome_clinica' | 'dentista_nome' | 'dentista_cro'>,
+  config?: Pick<
+    ClinicaConfig,
+    'nome_clinica' | 'dentista_nome' | 'dentista_cro' | 'assinatura_url'
+  >,
 ): Promise<{ blob: Blob; nomeArquivo: string }> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const itens = normalizarItensReceita(Array.isArray(receita.itens) ? receita.itens : [])
@@ -250,6 +253,9 @@ export async function gerarPdfReceita(
   }
 
   // ===== assinatura =====
+  // A assinatura é do punho da DENTISTA que emitiu (campo assinatura do users,
+  // migração 0090). Com imagem cadastrada, ela é colada sobre a linha; sem
+  // imagem, sai a linha em branco como sempre.
   const nomeDentista = config?.dentista_nome || receita.expand?.autor?.name || 'Dentista'
   const cro = config?.dentista_cro
   doc.setFont('helvetica', 'normal')
@@ -261,9 +267,52 @@ export async function gerarPdfReceita(
     doc.addPage()
     y = MARGEM + 10
   }
+  let assinaturaColada = false
+  if (config?.assinatura_url) {
+    try {
+      const imgAssinatura = new Image()
+      imgAssinatura.crossOrigin = 'anonymous'
+      imgAssinatura.src = config.assinatura_url
+      await new Promise<void>((resolve) => {
+        imgAssinatura.onload = () => resolve()
+        imgAssinatura.onerror = () => resolve() // sem assinatura, linha em branco
+      })
+      if (imgAssinatura.complete && imgAssinatura.naturalWidth > 0) {
+        // área da imagem: encaixa dentro da largura da linha, altura máx. 14 mm
+        const larguraMax = larguraLinha
+        const alturaMax = 14
+        const escala = Math.min(
+          larguraMax / imgAssinatura.naturalWidth,
+          alturaMax / imgAssinatura.naturalHeight,
+        )
+        const larguraImg = imgAssinatura.naturalWidth * escala
+        const alturaImg = imgAssinatura.naturalHeight * escala
+        // encosta na linha, com pequena folga para o traço não tocar o traço
+        doc.addImage(
+          imgAssinatura,
+          'PNG',
+          105 - larguraImg / 2,
+          y + 14 - alturaImg - 0.8,
+          larguraImg,
+          alturaImg,
+          undefined,
+          'FAST',
+        )
+        assinaturaColada = true
+      }
+    } catch {
+      // falha ao carregar: mantém a linha em branco, não quebra a receita
+    }
+  }
   doc.setDrawColor(120, 124, 130)
   doc.setLineWidth(0.3)
   doc.line(xLinha, y + 14, xLinha + larguraLinha, y + 14)
+  if (assinaturaColada) {
+    // volta o traço da linha por baixo da imagem branca, caso a foto tenha
+    // fundo levemente cinza — a linha fica visível nos dois lados da imagem
+    doc.setDrawColor(120, 124, 130)
+    doc.setLineWidth(0.3)
+  }
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9.5)
   doc.text(nomeDentista, 105, y + 19, { align: 'center' })

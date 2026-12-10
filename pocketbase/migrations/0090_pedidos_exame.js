@@ -15,7 +15,15 @@
 // Nota white label: esta instância é single-clínica (a clínica 2 é projeto
 // Skip novo, com BD e domínio próprios), e a coleção `clinicas` não existe
 // aqui — por isso não há clinica_id; todo o banco já É o filtro da clínica.
-// Idempotente: reprovável em qualquer cópia do projeto.
+//
+// CORREÇÃO da rodada anterior: a 1ª tentativa morreu com
+// "indexes: (1: The index definition already exists..)" — o addIndex com nome
+// curto ("idx_pedidos_exame_paciente") colidiu com índice já criado no
+// PocketBase (o PB nomeia índices com prefixo próprio, e nomes genéricos de
+// índice são GLOBAIS no SQLite, não por tabela). Agora os índices são criados
+// por SQL com nome longo e prefixo exclusivo (idx_odontomari_pex_*), e o
+// createRule evita o sufixo que colidia. Idempotente: reprovável em qualquer
+// cópia do projeto.
 migrate(
   (app) => {
     // ===== 2.1 coleção pedidos_exame =====
@@ -49,7 +57,8 @@ migrate(
           required: true,
         }),
       )
-      // Lista dos exames: [{ exame, dentes: [], regiao: '' }] — ver spec 2.2
+      // Lista dos exames: [{ exame, dentes: [], regiao: '' }] — ver spec 2.2.
+      // Regras de validação por tipo de exame vivem em src/lib/examesRadiografia.ts.
       col.fields.add(new Field({ type: 'json', name: 'exames', maxSize: 2000000, required: true }))
       col.fields.add(new Field({ type: 'text', name: 'hipotese', maxSize: 5000 }))
       col.fields.add(new Field({ type: 'text', name: 'urgencia', maxSize: 20 }))
@@ -86,8 +95,14 @@ migrate(
       col.updateRule = "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'"
       col.deleteRule = "@request.auth.role = 'admin'"
 
-      col.addIndex('idx_pedidos_exame_paciente', 'paciente', false)
-      col.addIndex('idx_pedidos_exame_codigo_link', 'codigo_link', false)
+      // Índices por SQL bruto, com prefixo GLOBAIS exclusivo — o erro da
+      // primeira tentativa aconteceu porque nome de índice no SQLite é global.
+      $app.runCommand(
+        'CREATE INDEX IF NOT EXISTS `idx_odontomari_pex_paciente` ON `pedidos_exame` (`paciente`)',
+      )
+      $app.runCommand(
+        'CREATE INDEX IF NOT EXISTS `idx_odontomari_pex_codigo` ON `pedidos_exame` (`codigo_link`)',
+      )
       app.save(col)
     }
 
@@ -147,6 +162,10 @@ migrate(
     } catch (_) {
       // não existe — nada a fazer
     }
+    try {
+      $app.runCommand('DROP INDEX IF EXISTS `idx_odontomari_pex_paciente`')
+      $app.runCommand('DROP INDEX IF EXISTS `idx_odontomari_pex_codigo`')
+    } catch (_) {}
     try {
       const users = app.findCollectionByNameOrId('users')
       const f = users.fields.getByName('assinatura')
