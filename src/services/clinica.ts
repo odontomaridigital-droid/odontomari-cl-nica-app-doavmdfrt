@@ -30,6 +30,7 @@ import {
   Convenio,
 } from '@/types'
 import { montarPlanoRecebimento } from '@/lib/recebimento'
+import { somenteData } from '@/lib/datas'
 import { ultimosAtendimentosPorPaciente } from '@/lib/ultimoAtendimento'
 import { tokenArquivo, urlArquivoProtegido } from '@/lib/pacienteFoto'
 import { ClientResponseError } from 'pocketbase'

@@ -49,6 +49,8 @@ import {
 import { formatDateBr, getTodayDateString, createWhatsAppUrl } from '@/lib/formatters'
 import { normalizarItensReceita, montarMensagemWhatsApp } from '@/lib/receitas'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAssinaturaUsuario } from '@/hooks/useAssinaturaUsuario'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { cn } from '@/lib/utils'
 
@@ -80,6 +82,11 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
   onError,
 }) => {
   const { toast } = useToast()
+  const { user } = useAuth()
+  // Imagem do punho assinado da DENTISTA LOGADA (migração 0090): o PDF cola
+  // sobre a linha de assinatura quando existe, e sai a linha em branco quando
+  // não existe (comportamento antigo preservado).
+  const assinaturaUrl = useAssinaturaUsuario(user)
 
   // ===== REGRA DO DONO (09/12/2026) =====
   // "Quando for fazer a receita, verifica os campos obrigatórios e solicita antes
@@ -309,7 +316,10 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
    */
   const arquivarPdfDaReceita = async (receita: Receita): Promise<Receita> => {
     try {
-      const arquivo = await gerarPdfReceita(receita, pacienteNome, config)
+      const arquivo = await gerarPdfReceita(receita, pacienteNome, {
+        ...config,
+        assinatura_url: assinaturaUrl || undefined,
+      })
       return await receitasService.arquivarPdf(receita.id, arquivo)
     } catch (err: any) {
       toast({
@@ -337,7 +347,10 @@ export const ReceitasTab: React.FC<ReceitasTabProps> = ({
         window.open(url, '_blank')
         return
       }
-      const arquivo = await gerarPdfReceita(receita, pacienteNome, config)
+      const arquivo = await gerarPdfReceita(receita, pacienteNome, {
+        ...config,
+        assinatura_url: assinaturaUrl || undefined,
+      })
       baixarArquivo(arquivo.blob, arquivo.nomeArquivo)
       // guarda em segundo plano: o download não espera o upload
       receitasService

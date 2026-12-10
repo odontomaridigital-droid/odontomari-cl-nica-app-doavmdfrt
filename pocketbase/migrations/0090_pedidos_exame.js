@@ -1,4 +1,4 @@
-// 0090 — Solicitação de Exame Radiográfico (Parte 2 da especificação).
+// 0090 — Solicitação de Exame Radiográfico (rodada 1 da especificação).
 //
 // Cria a coleção pedidos_exame e acrescenta:
 //   - users.assinatura (imagem do punho da DENTISTA — cada profissional assina
@@ -6,42 +6,39 @@
 //   - configuracoes.dentista_titulo ('Dr.' | 'Dra.' — usado no PDF e na mensagem).
 //
 // NÃO existe campo 'categoria': o pedido não é "de radiografia" nem "de
-// tomografia" — o tipo mora DENTRO de cada exame da lista json `exames`.
+// tomografia" — o tipo mora DENTRO de cada exame da lista json `exames`
+// (regras por tipo em src/lib/examesRadiografia.ts).
 //
-// O campo pdf é PROTEGIDO (mesmo padrão da 0058): se o PDF ficasse num
+// O campo pdf é PROTEGIDO (mesmo padrão da 0058/0077): se o PDF ficasse num
 // endereço público do armazenamento, a expiração do link seria decorativa —
-// quem tivesse o endereço do arquivo continuaria abrindo depois dos 90 dias.
+// quem tivesse o endereço do arquivo continuaria abrindo depois do vencimento.
+// O JSVM não garante a opção `protected` no construtor do FileField: ela é
+// atribuída DEPOIS de criar o campo (padrão da 0077).
 //
-// Nota white label: esta instância é single-clínica (a clínica 2 é projeto
-// Skip novo, com BD e domínio próprios), e a coleção `clinicas` não existe
-// aqui — por isso não há clinica_id; todo o banco já É o filtro da clínica.
+// Índices: nome de índice no SQLite é GLOBAL (não por tabela). A 1ª tentativa
+// morreu com "index definition already exists" porque reutilizou nomes curtos
+// já usados por outras coleções. Aqui os índices nascem com prefixo exclusivo
+// idx_odontomari_pex_*, criados por SQL bruto com IF NOT EXISTS (idempotente).
 //
-// CORREÇÃO da rodada anterior: a 1ª tentativa morreu com
-// "indexes: (1: The index definition already exists..)" — o addIndex com nome
-// curto ("idx_pedidos_exame_paciente") colidiu com índice já criado no
-// PocketBase (o PB nomeia índices com prefixo próprio, e nomes genéricos de
-// índice são GLOBAIS no SQLite, não por tabela). Agora os índices são criados
-// por SQL com nome longo e prefixo exclusivo (idx_odontomari_pex_*), e o
-// createRule evita o sufixo que colidia. Idempotente: reprovável em qualquer
-// cópia do projeto.
+// Nota white label: instância single-clínica — a coleção `clinicas` não existe
+// e todo o banco já É o filtro da clínica, por isso não há clinica_id.
 migrate(
   (app) => {
-    // ===== 2.1 coleção pedidos_exame =====
-    let col
+    // ===== coleção pedidos_exame =====
+    let col = null
     try {
       col = app.findCollectionByNameOrId('pedidos_exame')
     } catch (_) {
       col = null
     }
     if (!col) {
+      const pacientes = app.findCollectionByNameOrId('pacientes')
+      const users = app.findCollectionByNameOrId('_pb_users_auth_')
+
       col = new Collection({ type: 'base', name: 'pedidos_exame' })
 
-      const pacientes = app.findCollectionByNameOrId('pacientes')
-      const users = app.findCollectionByNameOrId('users')
-
       col.fields.add(
-        new Field({
-          type: 'relation',
+        new RelationField({
           name: 'paciente',
           collectionId: pacientes.id,
           maxSelect: 1,
@@ -49,67 +46,70 @@ migrate(
         }),
       )
       col.fields.add(
-        new Field({
-          type: 'relation',
+        new RelationField({
           name: 'dentista',
           collectionId: users.id,
           maxSelect: 1,
           required: true,
         }),
       )
-      // Lista dos exames: [{ exame, dentes: [], regiao: '' }] — ver spec 2.2.
-      // Regras de validação por tipo de exame vivem em src/lib/examesRadiografia.ts.
-      col.fields.add(new Field({ type: 'json', name: 'exames', maxSize: 2000000, required: true }))
-      col.fields.add(new Field({ type: 'text', name: 'hipotese', maxSize: 5000 }))
-      col.fields.add(new Field({ type: 'text', name: 'urgencia', maxSize: 20 }))
-      col.fields.add(new Field({ type: 'text', name: 'status', maxSize: 40 }))
-      col.fields.add(
-        new Field({
-          type: 'file',
-          name: 'pdf',
-          maxSelect: 1,
-          mimeTypes: ['application/pdf'],
-          protected: true,
-          maxSize: 10485760,
-        }),
-      )
-      col.fields.add(new Field({ type: 'text', name: 'codigo_link', maxSize: 100 }))
-      col.fields.add(new Field({ type: 'date', name: 'link_expira_em' }))
-      col.fields.add(new Field({ type: 'date', name: 'enviado_em' }))
-      col.fields.add(new Field({ type: 'number', name: 'envios', onlyInt: true }))
-      col.fields.add(new Field({ type: 'text', name: 'assinatura_tipo', maxSize: 40 }))
-      col.fields.add(
-        new Field({
-          type: 'file',
-          name: 'anexo_resultado',
-          maxSelect: 1,
-          maxSize: 20971520,
-          mimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
-        }),
-      )
-      col.fields.add(new Field({ type: 'date', name: 'resultado_em' }))
+      // Lista dos exames: [{ exame, dentes: [], regiao: '' }].
+      col.fields.add(new JSONField({ name: 'exames', maxSize: 2000000, required: true }))
+      col.fields.add(new TextField({ name: 'hipotese', max: 5000 }))
+      col.fields.add(new TextField({ name: 'urgencia', max: 20 }))
+      // novo | enviado | resultado_recebido — texto livre para não exigir
+      // migração nova a cada estado novo do fluxo.
+      col.fields.add(new TextField({ name: 'status', max: 40 }))
+      const pdfField = new FileField({
+        name: 'pdf',
+        maxSelect: 1,
+        maxSize: 10485760, // 10 MB
+        mimeTypes: ['application/pdf'],
+      })
+      pdfField.protected = true
+      col.fields.add(pdfField)
+      col.fields.add(new TextField({ name: 'codigo_link', max: 100 }))
+      col.fields.add(new DateField({ name: 'link_expira_em' }))
+      col.fields.add(new DateField({ name: 'enviado_em' }))
+      col.fields.add(new NumberField({ name: 'envios', onlyInt: true }))
+      // 'digital' (punho cadastrado) | 'manuscrita' (assinado depois de impresso)
+      col.fields.add(new TextField({ name: 'assinatura_tipo', max: 40 }))
+      const anexoField = new FileField({
+        name: 'anexo_resultado',
+        maxSelect: 1,
+        maxSize: 20971520, // 20 MB
+        mimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+      })
+      col.fields.add(anexoField)
+      col.fields.add(new DateField({ name: 'resultado_em' }))
 
-      col.listRule = '@request.auth.id != ""'
-      col.viewRule = '@request.auth.id != ""'
+      col.listRule = "@request.auth.id != ''"
+      col.viewRule = "@request.auth.id != ''"
       col.createRule = "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'"
       col.updateRule = "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'"
       col.deleteRule = "@request.auth.role = 'admin'"
 
-      // Índices por SQL bruto, com prefixo GLOBAIS exclusivo — o erro da
-      // primeira tentativa aconteceu porque nome de índice no SQLite é global.
-      $app.runCommand(
-        'CREATE INDEX IF NOT EXISTS `idx_odontomari_pex_paciente` ON `pedidos_exame` (`paciente`)',
-      )
-      $app.runCommand(
-        'CREATE INDEX IF NOT EXISTS `idx_odontomari_pex_codigo` ON `pedidos_exame` (`codigo_link`)',
-      )
       app.save(col)
+
+      // Índices por SQL bruto, prefixo exclusivo (global no SQLite).
+      app
+        .db()
+        .newQuery(
+          'CREATE INDEX IF NOT EXISTS `idx_odontomari_pex_paciente` ON `pedidos_exame` (`paciente`)',
+        )
+        .execute()
+      app
+        .db()
+        .newQuery(
+          'CREATE INDEX IF NOT EXISTS `idx_odontomari_pex_codigo` ON `pedidos_exame` (`codigo_link`)',
+        )
+        .execute()
     }
 
-    // ===== 2.3 users.assinatura =====
-    let users
+    // ===== users.assinatura =====
+    let users = null
     try {
-      users = app.findCollectionByNameOrId('users')
+      users = app.findCollectionByNameOrId('_pb_users_auth_')
     } catch (_) {
       users = null
     }
@@ -122,11 +122,10 @@ migrate(
       }
       if (!campoAssinatura) {
         users.fields.add(
-          new Field({
-            type: 'file',
+          new FileField({
             name: 'assinatura',
             maxSelect: 1,
-            maxSize: 5242880,
+            maxSize: 5242880, // 5 MB
             mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
           }),
         )
@@ -134,8 +133,8 @@ migrate(
       }
     }
 
-    // ===== 2.4 configuracoes.dentista_titulo =====
-    let config
+    // ===== configuracoes.dentista_titulo =====
+    let config = null
     try {
       config = app.findCollectionByNameOrId('configuracoes')
     } catch (_) {
@@ -149,13 +148,13 @@ migrate(
         campoTitulo = null
       }
       if (!campoTitulo) {
-        config.fields.add(new Field({ type: 'text', name: 'dentista_titulo', maxSize: 10 }))
+        config.fields.add(new TextField({ name: 'dentista_titulo', max: 10 }))
         app.save(config)
       }
     }
   },
   (app) => {
-    // Reverso: remove a coleção nova e os campos acrescentados.
+    // Reverso: remove a coleção nova, os índices e os campos acrescentados.
     try {
       const col = app.findCollectionByNameOrId('pedidos_exame')
       app.delete(col)
@@ -163,12 +162,17 @@ migrate(
       // não existe — nada a fazer
     }
     try {
-      $app.runCommand('DROP INDEX IF EXISTS `idx_odontomari_pex_paciente`')
-      $app.runCommand('DROP INDEX IF EXISTS `idx_odontomari_pex_codigo`')
+      app.db().newQuery('DROP INDEX IF EXISTS `idx_odontomari_pex_paciente`').execute()
+      app.db().newQuery('DROP INDEX IF EXISTS `idx_odontomari_pex_codigo`').execute()
     } catch (_) {}
     try {
-      const users = app.findCollectionByNameOrId('users')
-      const f = users.fields.getByName('assinatura')
+      const users = app.findCollectionByNameOrId('_pb_users_auth_')
+      let f = null
+      try {
+        f = users.fields.getByName('assinatura')
+      } catch (_) {
+        f = null
+      }
       if (f) {
         users.fields.removeByName('assinatura')
         app.save(users)
@@ -176,7 +180,12 @@ migrate(
     } catch (_) {}
     try {
       const config = app.findCollectionByNameOrId('configuracoes')
-      const f = config.fields.getByName('dentista_titulo')
+      let f = null
+      try {
+        f = config.fields.getByName('dentista_titulo')
+      } catch (_) {
+        f = null
+      }
       if (f) {
         config.fields.removeByName('dentista_titulo')
         app.save(config)

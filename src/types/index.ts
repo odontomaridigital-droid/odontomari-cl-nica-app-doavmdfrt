@@ -18,6 +18,8 @@ export interface User {
    * assina com o próprio punho; o arquivo é de cada usuário, não da clínica.
    */
   assinatura?: string
+  /** Nome da coleção PB do registro (sempre 'users') — usado para montar a URL do arquivo */
+  collectionName?: string
   avatar?: string
   created: string
   updated: string

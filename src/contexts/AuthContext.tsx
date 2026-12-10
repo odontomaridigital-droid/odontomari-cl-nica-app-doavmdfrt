@@ -46,6 +46,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role: (record.role as 'admin' | 'recepcao' | 'leitura') || 'recepcao',
       inativo: Boolean(record.inativo),
       pode_lancar_financeiro: Boolean(record.pode_lancar_financeiro),
+      /**
+       * Imagem do punho assinado (migração 0090) — o PDF da receita cola sobre
+       * a linha de assinatura quando existe. `collectionName` é preciso para
+       * montar a URL do arquivo do PB.
+       */
+      assinatura: record.assinatura || undefined,
+      collectionName: record.collectionName || 'users',
       avatar: record.avatar,
       created: record.created,
       updated: record.updated,

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T12:21:17.142Z",
+  "generatedAt": "2026-12-10T13:15:29.291Z",
   "collections": [
     {
       "name": "users",
@@ -54,6 +54,12 @@
         {
           "name": "pode_lancar_financeiro",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura",
+          "type": "file",
           "required": false,
           "system": false
         }
@@ -497,6 +503,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "dentista_titulo",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_configuracoes_chave ON configuracoes (chave)"]
@@ -3411,6 +3423,106 @@
         {
           "name": "ativo",
           "type": "bool",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "pedidos_exame",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'recepcao'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "paciente",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "pacientes"
+        },
+        {
+          "name": "dentista",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "exames",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "hipotese",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "urgencia",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pdf",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "codigo_link",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "link_expira_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enviado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "envios",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_tipo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anexo_resultado",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resultado_em",
+          "type": "date",
           "required": false,
           "system": false
         }
