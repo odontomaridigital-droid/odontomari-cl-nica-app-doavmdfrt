@@ -35,6 +35,8 @@ export interface PedidoExame {
   link_expira_em?: string
   anexo_resultado?: string
   resultado_em?: string
+  envios?: number
+  enviado_em?: string
   created?: string
   expand?: { dentista?: { name: string } }
 }
@@ -136,7 +138,9 @@ export const pedidosExameService = {
    * criação, então reenviar um pedido perto do vencimento entregava um link
    * que vencia no mesmo dia — ou já vencido.
    */
-  async gerarLink(id: string): Promise<{ codigo: string; caminho: string; expira_em: string }> {
+  async gerarLink(
+    id: string,
+  ): Promise<{ codigo: string; caminho: string; expira_em: string; envios?: number }> {
     return await pb.send(`/backend/v1/pedidos-exame/${id}/link`, { method: 'POST' })
   },
 

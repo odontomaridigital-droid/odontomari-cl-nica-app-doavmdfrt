@@ -13,6 +13,7 @@ import { Consulta, Prontuario } from '@/types'
 import { prontuariosService } from '@/services/clinica'
 import { formatDateBr } from '@/lib/formatters'
 import { ROTULO_STATUS_CONSULTA } from '@/lib/rotulosConsulta'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 
 interface DialogConsultaRealizadaProps {
   consulta: Consulta | null
@@ -127,9 +128,9 @@ export const DialogConsultaRealizada: React.FC<DialogConsultaRealizadaProps> = (
               <Badge variant="outline" className="text-[11px]">
                 {rotuloStatus(consulta.status)}
               </Badge>
-              {consulta.expand?.tipo_atendimento?.nome && (
+              {nomesTiposAtendimento(consulta) && (
                 <span className="text-xs text-slate-700 font-medium">
-                  {consulta.expand.tipo_atendimento.nome}
+                  {nomesTiposAtendimento(consulta)}
                 </span>
               )}
             </div>

@@ -30,6 +30,7 @@ import {
   Filter,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { nomesTiposAtendimento, tiposDaConsulta } from '@/lib/tiposConsulta'
 
 export const LembretesPage: React.FC = () => {
   const { user, isLeitura } = useAuth()
@@ -69,7 +70,7 @@ export const LembretesPage: React.FC = () => {
     const pacienteNome = c.expand?.paciente?.nome || 'Paciente'
     const hora = c.hora_inicio
     const dataFmt = formatDateBr(c.data)
-    const tipo = c.expand?.tipo_atendimento?.nome || 'consulta odontológica'
+    const tipo = nomesTiposAtendimento(c) || 'consulta odontológica'
 
     const template =
       config?.mensagem_lembrete_padrao ||
@@ -283,7 +284,7 @@ export const LembretesPage: React.FC = () => {
           <div className="space-y-3">
             {consultas.map((c) => {
               const pac = c.expand?.paciente
-              const tipo = c.expand?.tipo_atendimento
+              const tipo = tiposDaConsulta(c)[0]
               const msgReady = generateMessage(c)
 
               return (
