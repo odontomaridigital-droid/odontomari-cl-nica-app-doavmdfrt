@@ -1,0 +1,203 @@
+// Pedido de exame radiográfico — RODADA 3a: rota pública do PDF do pedido.
+//
+// O paciente NÃO tem login. Ele recebe um link /p/{codigo} (por WhatsApp, na
+// rodada 3b). Este hook faz três coisas:
+//
+//   1. GET /p/{codigo} — procura o pedido em pedidos_exame.codigo_link, confere
+//      link_expira_em e entrega o PDF do campo `pdf` (PROTEGIDO — nunca serve o
+//      endereço direto do storage; gera um token de arquivo curto na hora).
+//      Código inexistente e código expirado devolvem a MESMA página HTML, sem
+//      revelar qual dos dois foi o motivo, com o telefone da clínica.
+//   2. POST /backend/v1/pedidos-exame/{id}/link — gera (ou devolve) o código do
+//      link de um pedido existente, autenticado, para a UI usar.
+//   3. onRecordCreateRequest 'pedidos_exame' — preenche codigo_link (28
+//      caracteres aleatórios via $security do PocketBase, NUNCA Math.random e
+//      NUNCA no navegador) e link_expira_em (= momento da criação + 90 dias).
+//
+// LIMITE DE TENTATIVAS: 10 códigos errados em 1 minuto, POR IP, bloqueiam a
+// origem por 15 minutos. Código válido limpa as tentativas e nunca conta — um
+// paciente legítimo só é bloqueado se o PRÓPRIO endereço errar demais.
+//
+// COMPATIBILIDADE COM O JSVM (goja) — medido, não suposto (ver c3_c4_agenda.js):
+//   - handlers SÍNCRONOS: um `throw` dentro de handler async não chega ao cliente;
+//   - funções do topo do arquivo NÃO existem dentro do callback serializado:
+//     tudo aqui é inline no próprio callback;
+//   - o estado do limite de tentativas vive em globalThis, que sobrevive à
+//     serialização e persiste entre requisições do mesmo processo;
+//   - datas via Date padrão do goja + toISOString (a regra do new DateTime()
+//     vale para cronAdd; aqui só comparamos/gravamos datas).
+
+// eslint-disable-next-line
+routerAdd('GET', '/p/{codigo}', function (e) {
+  var ESTADO_CHAVE = 'odontomariPedidosExameTentativas'
+  if (!globalThis[ESTADO_CHAVE]) globalThis[ESTADO_CHAVE] = {}
+
+  var agora = new Date().getTime()
+  var ip = String(e.realIP() || 'desconhecido')
+  var estado = globalThis[ESTADO_CHAVE]
+  if (!estado[ip]) estado[ip] = { erros: [], bloqueadoAte: 0 }
+  var deIp = estado[ip]
+
+  // descarta erros com mais de 60 s (janela de 1 minuto)
+  var errosRecentes = []
+  for (var i = 0; i < deIp.erros.length; i++) {
+    if (agora - deIp.erros[i] < 60000) errosRecentes.push(deIp.erros[i])
+  }
+  deIp.erros = errosRecentes
+
+  // Página de erro ÚNICA: código inválido, expirado ou inexistente chegam aqui
+  // sem diferença perceptível. Mostra o telefone da clínica (configuracoes).
+  function paginaErro(avisarBloqueio) {
+    var telefone = ''
+    var nomeClinica = ''
+    try {
+      var cfgTel = $app.findFirstRecordByFilter('configuracoes', "chave = 'telefone_clinica'")
+      var bruto = String(cfgTel.get('valor') || '').trim()
+      if (bruto.charAt(0) === '"') bruto = bruto.slice(1, bruto.length - 1)
+      telefone = bruto
+    } catch (errTel) {
+      // sem a chave, segue sem telefone
+    }
+    try {
+      var cfgNome = $app.findFirstRecordByFilter('configuracoes', "chave = 'nome_clinica'")
+      var brutoNome = String(cfgNome.get('valor') || '').trim()
+      if (brutoNome.charAt(0) === '"') brutoNome = brutoNome.slice(1, brutoNome.length - 1)
+      if (brutoNome) nomeClinica = brutoNome
+    } catch (errNome) {
+      // sem a chave, segue com o padrão abaixo
+    }
+    if (!nomeClinica) nomeClinica = 'Odontomari'
+
+    var html =
+      '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>Link do exame</title></head>' +
+      '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#2b2f33;">' +
+      '<div style="max-width:24rem;padding:2rem;text-align:center;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">' +
+      '<div style="font-size:2rem;margin-bottom:0.5rem;">&#128197;</div>' +
+      '<h1 style="font-size:1.1rem;margin:0 0 0.75rem;">Este link não está mais válido</h1>' +
+      '<p style="font-size:0.9rem;line-height:1.5;color:#4b4f54;margin:0 0 1rem;">' +
+      'O link do seu exame pode ter vencido. Por favor, fale com a clínica para receber um novo.' +
+      '</p>' +
+      (telefone
+        ? '<p style="font-size:0.95rem;font-weight:600;margin:0 0 1rem;">' +
+          nomeClinica +
+          ' — ' +
+          telefone +
+          '</p>'
+        : '<p style="font-size:0.95rem;font-weight:600;margin:0 0 1rem;">' + nomeClinica + '</p>') +
+      (avisarBloqueio
+        ? '<p style="font-size:0.75rem;color:#94a0aa;margin:0;">Muitas tentativas seguidas — aguarde alguns minutos antes de tentar de novo.</p>'
+        : '') +
+      '</div></body></html>'
+    return e.html(404, html)
+  }
+
+  // origem bloqueada: responde pela página (com aviso), sem consultar nada
+  if (deIp.bloqueadoAte > agora) {
+    return paginaErro(true)
+  }
+
+  var codigo = String(e.request.pathValue('codigo') || '').trim()
+
+  var rec = null
+  try {
+    rec = $app.findFirstRecordByFilter('pedidos_exame', 'codigo_link = {:codigo}', {
+      codigo: codigo,
+    })
+  } catch (errBusca) {
+    rec = null // nenhum pedido com esse código
+  }
+
+  if (rec && String(rec.get('pdf') || '')) {
+    // Código VÁLIDO: nunca conta como tentativa (e limpa o histórico do IP —
+    // quem acertou o código não foi quem estava errando).
+    deIp.erros = []
+
+    // validade: compara no formato PB "AAAA-MM-DD HH:MM:SS.mmmZ", que ordena
+    // como texto. Sem validade gravada, o link vale (nada a vencer).
+    var expira = String(rec.get('link_expira_em') || '').trim()
+    if (expira) {
+      var agoraIso = new Date().toISOString().replace('T', ' ')
+      if (expira < agoraIso) {
+        return paginaErro(false) // venceu — mesma página, sem detalhes
+      }
+    }
+
+    // O campo pdf é PROTEGIDO (padrão migração 0058): entrega por token de
+    // arquivo curto gerado no servidor — nunca pelo endereço direto do storage.
+    var arquivo = String(rec.get('pdf'))
+    var token = rec.newFileToken()
+    var caminho = '/api/files/pedidos_exame/' + rec.id + '/' + arquivo + '?token=' + token
+    return e.redirect(302, caminho)
+  }
+
+  // Código inválido/inexistente: conta como tentativa errada deste IP.
+  deIp.erros.push(agora)
+  if (deIp.erros.length >= 10) {
+    deIp.bloqueadoAte = agora + 15 * 60 * 1000
+    deIp.erros = []
+  }
+  return paginaErro(false)
+})
+
+// eslint-disable-next-line
+routerAdd(
+  'POST',
+  '/backend/v1/pedidos-exame/{id}/link',
+  function (e) {
+    var id = String(e.request.pathValue('id') || '')
+    var rec
+    try {
+      rec = $app.findRecordById('pedidos_exame', id)
+    } catch (err) {
+      throw new NotFoundError('Pedido de exame não encontrado.')
+    }
+
+    // código: gera apenas se ainda não existir (renovar prazo é rodada 3b)
+    var codigo = String(rec.get('codigo_link') || '').trim()
+    if (!codigo) {
+      codigo = $security.randomString(28)
+      rec.set('codigo_link', codigo)
+    }
+
+    var expira = String(rec.get('link_expira_em') || '').trim()
+    if (!expira) {
+      var d = new Date()
+      d.setDate(d.getDate() + 90)
+      rec.set('link_expira_em', new DateTime(d.toISOString().replace('T', ' ')))
+      expira = d.toISOString().replace('T', ' ')
+    }
+
+    $app.save(rec)
+
+    return e.json(200, {
+      codigo: codigo,
+      caminho: '/p/' + codigo,
+      expira_em: expira,
+    })
+  },
+  $apis.requireAuth(),
+)
+
+// Criação do pedido: preenche codigo_link e link_expira_em (= +90 dias) no
+// servidor. O registro gravado volta para o cliente com os valores, então o
+// PDF do pedido pode incluir o link no rodapé.
+// eslint-disable-next-line
+onRecordCreateRequest(function (e) {
+  try {
+    if (!String(e.record.get('codigo_link') || '').trim()) {
+      e.record.set('codigo_link', $security.randomString(28))
+    }
+    if (!String(e.record.get('link_expira_em') || '').trim()) {
+      var d = new Date()
+      d.setDate(d.getDate() + 90)
+      e.record.set('link_expira_em', new DateTime(d.toISOString().replace('T', ' ')))
+    }
+  } catch (errLink) {
+    // nunca derruba a gravação do pedido por falha no link: o POST de link
+    // acima preenche depois, sob demanda
+    console.log('pedido_exame_link: falha ao preencher link na criação: ' + errLink)
+  }
+  e.next()
+}, 'pedidos_exame')

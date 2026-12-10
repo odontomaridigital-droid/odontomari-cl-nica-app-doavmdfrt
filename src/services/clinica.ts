@@ -1713,6 +1713,8 @@ export const DEFAULT_CONFIGS: ClinicaConfig = {
     'Olá {paciente}, confirmamos sua consulta no {clinica} no dia {data} às {hora}. Para confirmar ou remarcar, responda esta mensagem.',
   dentista_nome: '',
   dentista_cro: '',
+  /** Título impresso no PDF do pedido de exame e (rodada 3b) nas mensagens */
+  dentista_titulo: 'Dr.',
   /* Receita digital (Etapa 0) — tudo opcional, vazio até o dono preencher.
      `dentista_cro` acima continua sendo o texto IMPRESSO no PDF ("CRO-SP 108.613");
      estes campos separados são os que a plataforma de prescrição pede. */
@@ -1735,6 +1737,7 @@ const ROTULOS_CONFIG: Partial<Record<keyof ClinicaConfig, string>> = {
   mensagem_lembrete_padrao: 'mensagem padrão de lembrete',
   dentista_nome: 'nome do dentista',
   dentista_cro: 'CRO do dentista',
+  dentista_titulo: 'título do dentista (Dr./Dra.)',
   dentista_cpf: 'CPF do dentista (receita digital)',
   dentista_cro_numero: 'número do CRO do dentista',
   dentista_cro_uf: 'UF do CRO do dentista',

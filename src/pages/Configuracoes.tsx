@@ -67,6 +67,8 @@ export const ConfiguracoesPage: React.FC = () => {
   const [mensagemLembrete, setMensagemLembrete] = useState('')
   const [dentistaNome, setDentistaNome] = useState('')
   const [dentistaCro, setDentistaCro] = useState('')
+  /** Título impresso no PDF do pedido de exame (e futuras mensagens): Dr. ou Dra. */
+  const [dentistaTitulo, setDentistaTitulo] = useState<'Dr.' | 'Dra.'>('Dr.')
   const [savingConfig, setSavingConfig] = useState(false)
 
   // Meta de faturamento mensal (aba Financeiro): um valor único, vale para todos os meses
@@ -115,6 +117,7 @@ export const ConfiguracoesPage: React.FC = () => {
       setMensagemLembrete(cfg.mensagem_lembrete_padrao)
       setDentistaNome(cfg.dentista_nome || '')
       setDentistaCro(cfg.dentista_cro || '')
+      setDentistaTitulo(cfg.dentista_titulo === 'Dra.' ? 'Dra.' : 'Dr.')
       setMetaMensal(
         cfg.meta_faturamento_mensal ? formatValorInput(cfg.meta_faturamento_mensal) : '',
       )
@@ -149,6 +152,7 @@ export const ConfiguracoesPage: React.FC = () => {
         mensagem_lembrete_padrao: mensagemLembrete,
         dentista_nome: dentistaNome,
         dentista_cro: dentistaCro,
+        dentista_titulo: dentistaTitulo,
       })
 
       toast({ title: 'Configurações gerais salvas com sucesso!' })
@@ -509,6 +513,30 @@ export const ConfiguracoesPage: React.FC = () => {
                       className="mt-1 text-xs sm:text-sm"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="dentista-titulo" className="text-xs">
+                      Título do(a) Dentista no PDF
+                    </Label>
+                    <select
+                      id="dentista-titulo"
+                      value={dentistaTitulo}
+                      onChange={(e) =>
+                        setDentistaTitulo(e.target.value === 'Dra.' ? 'Dra.' : 'Dr.')
+                      }
+                      disabled={!isAdmin}
+                      className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs sm:text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho disabled:opacity-60"
+                    >
+                      <option value="Dr.">Dr.</option>
+                      <option value="Dra.">Dra.</option>
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Aparece no PDF do pedido de exame (ex.: “Dr. Maria”).
+                    </p>
+                  </div>
+                  <div />
                 </div>
 
                 <div>
