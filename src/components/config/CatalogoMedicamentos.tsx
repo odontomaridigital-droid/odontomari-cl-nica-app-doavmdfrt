@@ -4,7 +4,7 @@ import { Medicamento } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -258,16 +258,17 @@ export const CatalogoMedicamentos: React.FC<CatalogoMedicamentosProps> = ({ onCh
               />
             </div>
 
-            <div>
-              <Label className="text-xs">Posologia Pré-definida</Label>
-              <Textarea
-                rows={3}
-                placeholder="Ex.: Tomar 1 cápsula a cada 8 horas por 7 dias, após as refeições."
-                value={posologia}
-                onChange={(e) => setPosologia(e.target.value)}
-                className="mt-1 text-xs sm:text-sm"
-              />
-            </div>
+            <CampoComIA
+              label="Posologia Pré-definida"
+              contexto="posologia pré-definida de um medicamento odontológico, que vai impressa na receita: dose, intervalo e duração"
+              rows={3}
+              placeholder="Ex.: Tomar 1 cápsula a cada 8 horas por 7 dias, após as refeições."
+              value={posologia}
+              onChange={setPosologia}
+              onErro={(titulo, mensagem) =>
+                toast({ title: titulo, description: mensagem, variant: 'destructive' })
+              }
+            />
 
             <DialogFooter className="gap-2 pt-2">
               <Button

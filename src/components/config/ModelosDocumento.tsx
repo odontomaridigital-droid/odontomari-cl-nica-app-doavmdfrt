@@ -4,7 +4,6 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogContent,
@@ -24,7 +23,7 @@ import { FileText, Plus, Trash2, Edit2, Search, PackageOpen } from 'lucide-react
 import { useToast } from '@/hooks/use-toast'
 import { documentosModelosService } from '@/services/clinica'
 import { DocumentoModelo } from '@/types'
-import { BotaoDitar } from '@/components/voz/BotaoDitar'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 
 const ROTULOS_CATEGORIA: Record<string, string> = {
   pos_cirurgico: 'Pós-cirúrgico',
@@ -304,29 +303,18 @@ export const ModelosDocumento: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <Label className="text-xs">Conteúdo do documento *</Label>
-              <div className="relative mt-1">
-                <Textarea
-                  rows={14}
-                  value={corpo}
-                  onChange={(e) => setCorpo(e.target.value)}
-                  placeholder="Escreva o texto. Ex.: Atesto que o(a) paciente {paciente} compareceu..."
-                  className="text-xs sm:text-sm font-mono pr-10"
-                />
-                <div className="absolute right-1.5 top-1.5">
-                  <BotaoDitar
-                    titulo="Ditar o conteúdo"
-                    onErro={(msg) =>
-                      toast({ title: 'Ditado', description: msg, variant: 'destructive' })
-                    }
-                    onTexto={(texto) =>
-                      setCorpo((atual) => (atual.trim() ? `${atual.trimEnd()} ${texto}` : texto))
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+            <CampoComIA
+              label="Conteúdo do documento *"
+              contexto="corpo de um documento clínico emitido pela clínica odontológica, como atestado ou declaração. Preserve a estrutura do texto; não resuma e não invente dados clínicos"
+              rows={14}
+              value={corpo}
+              onChange={setCorpo}
+              placeholder="Escreva o texto. Ex.: Atesto que o(a) paciente {paciente} compareceu..."
+              classNameCampo="font-mono"
+              onErro={(titulo, mensagem) =>
+                toast({ title: titulo, description: mensagem, variant: 'destructive' })
+              }
+            />
           </div>
 
           <DialogFooter className="p-3 border-t border-slate-100">

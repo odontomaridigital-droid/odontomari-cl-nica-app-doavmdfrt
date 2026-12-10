@@ -40,6 +40,8 @@ interface CampoComIAProps {
   /** Texto de ajuda abaixo do campo */
   ajuda?: string
   className?: string
+  /** Classe extra para o próprio textarea (ex.: font-mono no conteúdo de documento) */
+  classNameCampo?: string
 }
 
 export const CampoComIA: React.FC<CampoComIAProps> = ({
@@ -53,6 +55,7 @@ export const CampoComIA: React.FC<CampoComIAProps> = ({
   onErro,
   ajuda,
   className,
+  classNameCampo,
 }) => {
   const [temVoz, setTemVoz] = useState(false)
   const [ouvindo, setOuvindo] = useState(false)
@@ -199,7 +202,10 @@ export const CampoComIA: React.FC<CampoComIAProps> = ({
           }}
           rows={rows}
           placeholder={placeholder}
-          className="w-full rounded-md border border-slate-300 bg-white p-2 text-xs sm:text-sm leading-relaxed outline-none focus:border-marca-vermelho"
+          className={cn(
+            'w-full rounded-md border border-slate-300 bg-white p-2 text-xs sm:text-sm leading-relaxed outline-none focus:border-marca-vermelho',
+            classNameCampo,
+          )}
         />
         {interim && (
           <span className="text-[11px] text-slate-400 px-2 pb-1 block -mt-1">{interim}</span>

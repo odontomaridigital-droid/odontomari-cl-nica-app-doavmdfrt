@@ -29,7 +29,15 @@ export const doc: ModuloAuditoria = {
       titulo: 'Tipos de Atendimento',
       paragrafos: [
         'A aba "Tipos de Atendimento" lista os atendimentos que a clínica oferece, com a contagem no título da aba. Cada tipo é criado ou editado num diálogo próprio com: nome (o rótulo que aparece na agenda e nos receituários), duração padrão em minutos (de 5 a 480, de 5 em 5) e retorno sugerido em dias — campo opcional que alimenta a lista "Retornos a agendar" do painel de Oportunidades (por exemplo, 180 dias para limpeza).',
-        'Cada tipo tem também uma descrição ou instruções do protocolo do atendimento, com botão de ditado por voz para preencher falando. Tipos podem ser inativados sem perder o histórico das consultas antigas.',
+        'Cada tipo tem também uma descrição ou instruções do protocolo do atendimento, com botão de fala que transcreve e ainda oferece "Organizar com IA" (a IA arruma o texto falado, com Desfazer caso o resultado não agrade). Tipos podem ser inativados sem perder o histórico das consultas antigas.',
+      ],
+    },
+    {
+      titulo: 'Ditado e organização por IA nos campos de texto',
+      paragrafos: [
+        'Os campos de texto livre e mais longo da tela de Configurações seguem um mesmo padrão de preenchimento por voz: além de digitar, a dentista fala no microfone e o texto é transcrito no campo, e em seguida pode pedir "Organizar com IA" — o sistema reescreve o ditado de forma clara e organizada, com botão "Desfazer" para voltar ao que tinha sido dito. Onde o navegador não tem reconhecimento de fala (como no Firefox), o botão de fala some, mas o campo continua digitável normalmente.',
+        'Esse padrão vale para a posologia pré-definida do medicamento, a posologia e as orientações gerais dos modelos de receituário, o conteúdo dos modelos de documento e a descrição dos tipos de atendimento. Nos textos que usam variáveis (como a mensagem padrão de lembrete, com nome do paciente, data, hora e tipo de atendimento), a organização não pode alterar, traduzir ou remover as variáveis: como proteção, se o texto organizado perder alguma variável que estava no ditado, o sistema descarta a organização e mantém o texto original falado.',
+        'Os campos de configuração da própria IA — como a aba "Correções da IA", que ensina a IA a corrigir termos do ditado — ficam de fora: são preenchidos só com digitação, justamente para a IA não reescrever o próprio aprendizado.',
       ],
     },
     {

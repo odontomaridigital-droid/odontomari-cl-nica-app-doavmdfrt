@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 import {
   Dialog,
   DialogContent,
@@ -24,7 +24,6 @@ import { FileSignature, Plus, Trash2, Edit2, Search, PackageOpen, Pill } from 'l
 import { useToast } from '@/hooks/use-toast'
 import { receitaModelosService, medicamentosService } from '@/services/clinica'
 import { ReceitaModelo, Medicamento, ItemReceita } from '@/types'
-import { BotaoDitar } from '@/components/voz/BotaoDitar'
 
 /** Rótulos das categorias de modelo de receita. */
 export const ROTULOS_CATEGORIA_RECEITA: Record<string, string> = {
@@ -439,56 +438,33 @@ export const ModelosReceita: React.FC = () => {
                       placeholder="Apresentação (ex.: 500mg, caixa 21 cápsulas)"
                       className="h-8 text-xs"
                     />
-                    <div className="relative">
-                      <Textarea
-                        rows={2}
-                        value={item.posologia}
-                        onChange={(e) => atualizarItem(idx, 'posologia', e.target.value)}
-                        placeholder="Posologia (ex.: Tomar 1 comprimido de 8/8 horas por 7 dias)"
-                        className="text-xs pr-10"
-                      />
-                      <div className="absolute right-1.5 top-1.5">
-                        <BotaoDitar
-                          titulo="Ditar a posologia"
-                          onErro={(msg) =>
-                            toast({ title: 'Ditado', description: msg, variant: 'destructive' })
-                          }
-                          onTexto={(texto) => {
-                            const atual = (item.posologia || '').trim()
-                            atualizarItem(idx, 'posologia', atual ? `${atual} ${texto}` : texto)
-                          }}
-                        />
-                      </div>
-                    </div>
+                    <CampoComIA
+                      contexto="posologia de um medicamento na receita odontológica: dose, intervalo e duração do tratamento"
+                      rows={2}
+                      value={item.posologia}
+                      onChange={(valor) => atualizarItem(idx, 'posologia', valor)}
+                      placeholder="Posologia (ex.: Tomar 1 comprimido de 8/8 horas por 7 dias)"
+                      onErro={(titulo, mensagem) =>
+                        toast({ title: titulo, description: mensagem, variant: 'destructive' })
+                      }
+                    />
                   </div>
                 ))}
               </div>
             </div>
 
             <div>
-              <Label className="text-xs">Orientações gerais</Label>
-              <div className="relative mt-1">
-                <Textarea
-                  rows={3}
-                  value={orientacoes}
-                  onChange={(e) => setOrientacoes(e.target.value)}
-                  placeholder="Ex.: Manter a gaze por 40 minutos. Não fumar por 48 horas."
-                  className="text-xs sm:text-sm pr-10"
-                />
-                <div className="absolute right-1.5 top-1.5">
-                  <BotaoDitar
-                    titulo="Ditar as orientações"
-                    onErro={(msg) =>
-                      toast({ title: 'Ditado', description: msg, variant: 'destructive' })
-                    }
-                    onTexto={(texto) =>
-                      setOrientacoes((atual) =>
-                        atual.trim() ? `${atual.trimEnd()} ${texto}` : texto,
-                      )
-                    }
-                  />
-                </div>
-              </div>
+              <CampoComIA
+                label="Orientações gerais"
+                contexto="orientações gerais de uma receita odontológica entregue ao paciente, como cuidados após o procedimento"
+                rows={3}
+                value={orientacoes}
+                onChange={setOrientacoes}
+                placeholder="Ex.: Manter a gaze por 40 minutos. Não fumar por 48 horas."
+                onErro={(titulo, mensagem) =>
+                  toast({ title: titulo, description: mensagem, variant: 'destructive' })
+                }
+              />
             </div>
           </div>
 

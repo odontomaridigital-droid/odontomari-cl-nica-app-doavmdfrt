@@ -103,6 +103,40 @@ routerAdd(
       return e.json(200, { ok: true, organizado: false, texto })
     }
 
+    // GUARDA DAS VARIÁVEIS ENTRE CHAVES ({paciente}, {data}, {hora}, {tipo}...).
+    //
+    // Alguns campos usam variáveis que o sistema substitui depois (lembrete de
+    // consulta). Se a organização sumir com uma delas, a mensagem sai quebrada
+    // sem ninguém perceber. Então: comparada com o ditado original, qualquer
+    // variável que EXISTIA e não vier de volta (ou vier escrita diferente) faz
+    // a organização ser DESCARTADA — devolve o ditado cru, nunca quebra.
+    const chavesDe = function (t) {
+      const achadas = {}
+      const re = /\{([^{}\n]+)\}/g
+      let m
+      while ((m = re.exec(t)) !== null) {
+        achadas[m[1].trim().toLowerCase()] = true
+      }
+      return achadas
+    }
+    const originais = chavesDe(texto)
+    const nomesOriginais = Object.keys(originais)
+    if (nomesOriginais.length > 0) {
+      const devolvidas = chavesDe(organizado)
+      const faltando = []
+      for (let iV = 0; iV < nomesOriginais.length; iV++) {
+        if (!devolvidas[nomesOriginais[iV]]) faltando.push(nomesOriginais[iV])
+      }
+      if (faltando.length > 0) {
+        console.log(
+          'texto_organizar: variaveis perdidas na organizacao (' +
+            faltando.join(', ') +
+            ') — devolvendo o ditado original sem organizar',
+        )
+        return e.json(200, { ok: true, organizado: false, texto: texto })
+      }
+    }
+
     return e.json(200, { ok: true, organizado: true, texto: organizado })
   },
   $apis.requireAuth(),

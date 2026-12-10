@@ -11,7 +11,6 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CatalogoMedicamentos } from '@/components/config/CatalogoMedicamentos'
@@ -43,7 +42,7 @@ import {
   Target,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { BotaoDitar } from '@/components/voz/BotaoDitar'
+import { CampoComIA } from '@/components/voz/CampoComIA'
 
 export const ConfiguracoesPage: React.FC = () => {
   const { isAdmin } = useAuth()
@@ -515,26 +514,16 @@ export const ConfiguracoesPage: React.FC = () => {
                       Variáveis: {'{paciente}'}, {'{data}'}, {'{hora}'}, {'{tipo}'}
                     </span>
                   </div>
-                  <div className="relative mt-1">
-                    <Textarea
+                  <div className="mt-1">
+                    <CampoComIA
+                      contexto="mensagem padrão de lembrete de consulta enviada por WhatsApp ao paciente de uma clínica odontológica. CRÍTICO: o texto usa as variáveis {paciente}, {data}, {hora} e {tipo} entre chaves, que são substituídas pelo sistema. NÃO altere, NÃO traduza e NÃO remova NENHUMA dessas variáveis entre chaves; mantenha cada uma exatamente como está (mesmas chaves, mesmas letras minúsculas). Não acrescente novas variáveis."
                       rows={3}
                       value={mensagemLembrete}
-                      onChange={(e) => setMensagemLembrete(e.target.value)}
-                      className="text-xs sm:text-sm pr-10"
+                      onChange={setMensagemLembrete}
+                      onErro={(titulo, mensagem) =>
+                        toast({ title: titulo, description: mensagem, variant: 'destructive' })
+                      }
                     />
-                    <div className="absolute right-1.5 top-1.5">
-                      <BotaoDitar
-                        titulo="Ditar a mensagem de lembrete"
-                        onErro={(m) =>
-                          toast({ title: 'Ditado', description: m, variant: 'destructive' })
-                        }
-                        onTexto={(texto) =>
-                          setMensagemLembrete((atual) =>
-                            atual.trim() ? `${atual.trimEnd()} ${texto}` : texto,
-                          )
-                        }
-                      />
-                    </div>
                   </div>
                 </div>
 
@@ -814,31 +803,17 @@ export const ConfiguracoesPage: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <Label className="text-xs">Descrição / Instruções</Label>
-              <div className="relative mt-1">
-                <Textarea
-                  rows={2}
-                  placeholder="Detalhes ou protocolo do atendimento..."
-                  value={tipoDescricao}
-                  onChange={(e) => setTipoDescricao(e.target.value)}
-                  className="text-xs sm:text-sm pr-10"
-                />
-                <div className="absolute right-1.5 top-1.5">
-                  <BotaoDitar
-                    titulo="Ditar a descrição"
-                    onErro={(m) =>
-                      toast({ title: 'Ditado', description: m, variant: 'destructive' })
-                    }
-                    onTexto={(texto) =>
-                      setTipoDescricao((atual) =>
-                        atual.trim() ? `${atual.trimEnd()} ${texto}` : texto,
-                      )
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+            <CampoComIA
+              label="Descrição / Instruções"
+              contexto="descrição e instruções de um tipo de atendimento odontológico usado na agenda da clínica"
+              rows={2}
+              placeholder="Detalhes ou protocolo do atendimento..."
+              value={tipoDescricao}
+              onChange={setTipoDescricao}
+              onErro={(titulo, mensagem) =>
+                toast({ title: titulo, description: mensagem, variant: 'destructive' })
+              }
+            />
 
             <DialogFooter className="gap-2 pt-2">
               <Button
