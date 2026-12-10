@@ -98,6 +98,9 @@ export const ProntuarioPage: React.FC = () => {
 
   // Odontograma interativo: registrar/planejar em um dente específico (só admin)
   const [denteAbertura, setDenteAbertura] = useState<RegistrarDenteAbertura | null>(null)
+  // Guarda o id em carregamento: se a pessoa trocar rápido de paciente, a resposta
+  // atrasada da 2ª onda da ficha anterior é descartada (nunca sobrescreve a nova).
+  const idAtualRef = React.useRef(id)
 
   // Dados do paciente — o MESMO formulário compartilhado da tela Pacientes e da
   // Agenda (botão "Dados do paciente" no diálogo da consulta). Abre pelo botão
@@ -134,23 +137,45 @@ export const ProntuarioPage: React.FC = () => {
 
   const loadData = async () => {
     if (!id) return
+    idAtualRef.current = id
+    // Carregamento em DUAS ONDAS (só desempenho — o resultado na tela é o mesmo):
+    // a 1ª onda traz o que a primeira tela mostra (cabeçalho do paciente +
+    // abas Prontuário/Histórico e Consultas), então a ficha abre sem esperar as
+    // 6 listas das demais abas. Elas continuam chegando em segundo plano, na
+    // mesma ordem, e preenchem as abas/badges como antes.
     setLoading(true)
     try {
-      const [pac, prontList, consList, orcList, anmList, recList, odoList, docList, examesList] =
-        await Promise.all([
-          pacientesService.getById(id),
-          prontuariosService.getByPaciente(id),
-          consultasService.getByPaciente(id),
-          orcamentosService.getByPaciente(id),
-          anamnesesService.getByPaciente(id),
-          receitasService.getByPaciente(id),
-          odontogramaService.getByPaciente(id),
-          documentosEmitidosService.getByPaciente(id),
-          pedidosExameService.listar(id),
-        ])
+      const [pac, prontList, consList] = await Promise.all([
+        pacientesService.getById(id),
+        prontuariosService.getByPaciente(id),
+        consultasService.getByPaciente(id),
+      ])
       setPaciente(pac)
       setProntuarios(prontList)
       setConsultas(consList)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao carregar prontuário',
+        description: err.message,
+        variant: 'destructive',
+      })
+      setLoading(false)
+      return
+    }
+    setLoading(false)
+
+    const idCarregado = id
+    try {
+      const [orcList, anmList, recList, odoList, docList, examesList] = await Promise.all([
+        orcamentosService.getByPaciente(idCarregado),
+        anamnesesService.getByPaciente(idCarregado),
+        receitasService.getByPaciente(idCarregado),
+        odontogramaService.getByPaciente(idCarregado),
+        documentosEmitidosService.getByPaciente(idCarregado),
+        pedidosExameService.listar(idCarregado),
+      ])
+      // A pessoa já abriu outro paciente? Descarta esta resposta atrasada.
+      if (idCarregado !== idAtualRef.current) return
       setOrcamentos(orcList)
       setAnamneses(anmList)
       setReceitas(recList)
@@ -170,8 +195,6 @@ export const ProntuarioPage: React.FC = () => {
         description: err.message,
         variant: 'destructive',
       })
-    } finally {
-      setLoading(false)
     }
   }
 
