@@ -8,6 +8,7 @@ import {
   TipoAtendimento,
 } from '@/types'
 import { formatDateBr } from '@/lib/formatters'
+import { idsTipoAtendimento } from '@/lib/tiposConsulta'
 import { preencherMensagem } from '@/lib/mensagens'
 
 // =================== OPORTUNIDADES ===================

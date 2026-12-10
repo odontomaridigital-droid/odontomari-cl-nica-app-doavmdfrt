@@ -5,6 +5,7 @@ import { Plus, Lock, LockOpen, Cake } from 'lucide-react'
 import { getDiaSemanaCurto } from '@/lib/semana'
 import { cn } from '@/lib/utils'
 import { ConsultaTooltip } from '@/components/agenda/ConsultaTooltip'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 import { extrairDiaMes } from '@/lib/aniversario'
 import {
   useArrastarConsulta,
@@ -344,7 +345,9 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
         {/* consultas */}
         {eventos.map(({ consulta: c, top, height, leftPct, widthPct }) => {
           const nome = c.expand?.paciente?.nome || 'Paciente não identificado'
-          const procedimento = c.expand?.tipo_atendimento?.nome || ''
+          // Um ou vários tipos, separados por vírgula (migração 0093). O bloco
+          // da grade é estreito: corta em 2 nomes + "+N", numa linha só.
+          const procedimento = nomesTiposAtendimento(c, 2)
           // conteúdo conforme a altura do bloco: nada de texto cortado
           const mostraProcedimento = height >= 50
           const mostraStatusTexto = height >= 68

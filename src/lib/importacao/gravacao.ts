@@ -284,6 +284,12 @@ export async function gravarRegistrosVinculados(
               /* sem tipo: a criação vai falhar e a linha é reportada como pulada */
             }
           }
+          // O campo é MULTIPLE desde a migração 0093 (um agendamento pode ter
+          // vários tipos). A importação continua gravando UM tipo, mas sempre
+          // como lista — é o formato nativo do campo agora.
+          if (typeof payload.tipo_atendimento === 'string') {
+            payload.tipo_atendimento = [String(payload.tipo_atendimento)]
+          }
           if (!payload.hora_inicio) {
             resumo.pulados++
             resumo.motivosPulo.push(`"${ref}": consulta sem hora de início`)

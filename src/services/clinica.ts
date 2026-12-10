@@ -352,7 +352,8 @@ export const consultasService = {
 
   async create(data: {
     paciente: string
-    tipo_atendimento: string
+    /** Um ou mais tipos de atendimento (maxSelect 10). Aceita string única. */
+    tipo_atendimento: string | string[]
     data: string
     hora_inicio: string
     duracao_minutos: number

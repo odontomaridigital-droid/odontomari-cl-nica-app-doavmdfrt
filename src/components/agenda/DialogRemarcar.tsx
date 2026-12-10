@@ -4,6 +4,7 @@ import { consultasService } from '@/services/clinica'
 import { generateTimeSlots, addMinutesToTime, formatDateBr } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { avisosDaData, sobreposicoesDaConsulta, textoDaSobreposicao } from '@/lib/agendaAvisos'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -37,11 +38,13 @@ import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react'
  * aviso, a recepção confirma e grava, e o servidor (hook c3_c4_agenda)
  * registra o motivo no log de auditoria.
  *
+ * VÁRIOS PROCEDIMENTOS (migração 0093): a remarcação não troca o tipo, mas
+ * mostra TODOS os procedimentos da consulta — a duração mantida é a total
+ * (soma, ou o tempo ajustado na criação) e é ela que define a faixa ocupada.
+ *
  * RÁPIDO: nada de rede aqui. A página (AgendaPage) já carrega as consultas e
  * os bloqueios da semana inteira — o diálogo recebe tudo pronto via props e
- * calcula os avisos em memória. Antes ele buscava consultas e bloqueios do
- * dia no backend a cada abertura e a cada troca de horário; essa espera era a
- * lentidão da remarcação.
+ * calcula os avisos em memória.
  */
 interface PropsDialogRemarcar {
   open: boolean
@@ -87,15 +90,19 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
     [config],
   )
 
+  // A remarcação mantém a duração TOTAL da consulta: com vários tipos ela já é
+  // a soma (ou o tempo ajustado à mão), então a faixa ocupada continua sendo
+  // medida pela duração total.
   const duracao = consulta?.duracao_minutos || 30
   const horaFim = novaHora ? addMinutesToTime(novaHora, duracao) : ''
   const mudou = consulta
     ? novaData !== (consulta.data || '').slice(0, 10) || novaHora !== consulta.hora_inicio
     : false
 
+  const procedimentos = nomesTiposAtendimento(consulta)
+
   // Avisos em memória — a MESMA lib usada pelo arrastar (agendaAvisos):
-  // sobreposição, dia bloqueado, faixa bloqueada e fim de semana. Nada impede
-  // a remarcação — só avisa (regra do dono, 06/12/2026).
+  // sobreposição, dia bloqueado, faixa bloqueada e fim de semana.
   const sobrepostas = useMemo(
     () =>
       novaData && novaHora
@@ -154,6 +161,17 @@ export const DialogRemarcar: React.FC<PropsDialogRemarcar> = ({
         </DialogHeader>
 
         <div className="space-y-4 py-1">
+          {/* Procedimento(s): com mais de um tipo, todos aparecem — é o que diz
+              se a duração mantida faz sentido no novo horário. */}
+          {consulta && procedimentos && (
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                Procedimento(s)
+              </p>
+              <p className="text-xs text-slate-800 break-words">{procedimentos}</p>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="remarcar-data">Nova data</Label>
             <Popover>

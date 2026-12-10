@@ -48,6 +48,7 @@ import {
   textoDaSobreposicao,
 } from '@/lib/agendaSobreposicao'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
+import { contaDuracao, minutosMaior, minutosSoma } from '@/lib/tiposConsulta'
 import { useAuth } from '@/contexts/AuthContext'
 
 export const NovoAgendamentoPage: React.FC = () => {
@@ -68,7 +69,16 @@ export const NovoAgendamentoPage: React.FC = () => {
   const [selectedPacienteId, setSelectedPacienteId] = useState<string>(initialPacienteId)
   /** Marca visualmente os campos obrigatórios que faltam depois de tentar salvar */
   const [tentouSalvar, setTentouSalvar] = useState(false)
-  const [selectedTipoId, setSelectedTipoId] = useState<string>('')
+  /**
+   * Tipos de atendimento escolhidos — pode ser MAIS DE UM (pedido do dono,
+   * 10/12/2026): a recepção marca Endodontia + Restauração no mesmo horário.
+   */
+  const [selectedTipoIds, setSelectedTipoIds] = useState<string[]>([])
+  /**
+   * A duração já foi digitada à mão? Se sim, marcar/desmarcar procedimento NÃO
+   * sobrescreve o tempo que a recepção digitou — a sugestão só aparece.
+   */
+  const [duracaoManual, setDuracaoManual] = useState<boolean>(false)
   const [observacoes, setObservacoes] = useState<string>('')
 
   const [pacientes, setPacientes] = useState<Paciente[]>([])
@@ -110,8 +120,10 @@ export const NovoAgendamentoPage: React.FC = () => {
         setTipos(tipoList)
         setConfig(cfg)
 
-        if (tipoList.length > 0 && !selectedTipoId) {
-          setSelectedTipoId(tipoList[0].id)
+        if (tipoList.length > 0 && selectedTipoIds.length === 0) {
+          // Começa com o primeiro tipo marcado (comportamento de sempre), mas
+          // a lista está aberta: a recepção pode marcar mais de um.
+          setSelectedTipoIds([tipoList[0].id])
           setDuracaoMinutos(tipoList[0].duracao_minutos)
           setHoraFim(addMinutesToTime(horaInicio, tipoList[0].duracao_minutos))
         }
@@ -160,13 +172,49 @@ export const NovoAgendamentoPage: React.FC = () => {
     }
   }, [horaInicio, duracaoMinutos])
 
-  // When tipo selection changes, automatically fill duration
-  const handleTipoChange = (tipoId: string) => {
-    setSelectedTipoId(tipoId)
-    const chosen = tipos.find((t) => t.id === tipoId)
-    if (chosen) {
-      setDuracaoMinutos(chosen.duracao_minutos)
-      setHoraFim(addMinutesToTime(horaInicio, chosen.duracao_minutos))
+  /** Tipos escolhidos, na ordem da tela. */
+  const tiposEscolhidos = React.useMemo(
+    () => tipos.filter((t) => selectedTipoIds.includes(t.id)),
+    [tipos, selectedTipoIds],
+  )
+
+  /** Soma e maior tempo dos tipos escolhidos (pedido do dono, 10/12/2026). */
+  const somaSugerida = React.useMemo(() => minutosSoma(tiposEscolhidos), [tiposEscolhidos])
+  const maiorSugerido = React.useMemo(() => minutosMaior(tiposEscolhidos), [tiposEscolhidos])
+  const contaSugerida = React.useMemo(() => contaDuracao(tiposEscolhidos), [tiposEscolhidos])
+
+  /**
+   * Marca/desmarca um procedimento. Com mais de um marcado, a duração sugerida
+   * passa a ser a SOMA e a conta aparece na tela ("Endodontia 90 + Restauração
+   * 60 = 150 min"). O campo de duração continua EDITÁVEL: se a recepção já
+   * digitou um tempo à mão, a sugestão não sobrescreve o que ela escreveu.
+   */
+  const alternarTipo = (tipoId: string) => {
+    const marcados = selectedTipoIds.includes(tipoId)
+      ? selectedTipoIds.filter((id) => id !== tipoId)
+      : [...selectedTipoIds, tipoId]
+    setSelectedTipoIds(marcados)
+    const escolhidos = tipos.filter((t) => marcados.includes(t.id))
+    if (escolhidos.length === 0) return
+    if (!duracaoManual) {
+      const sugerida = minutosSoma(escolhidos)
+      if (sugerida > 0) setDuracaoMinutos(sugerida)
+    }
+  }
+
+  /** Atalho "usar o maior tempo": a maior duração entre os tipos marcados. */
+  const usarMaiorTempo = () => {
+    if (maiorSugerido > 0) {
+      setDuracaoMinutos(maiorSugerido)
+      setDuracaoManual(false)
+    }
+  }
+
+  /** Atalho "usar a soma": volta para a soma dos tempos cadastrados. */
+  const usarSomaTempo = () => {
+    if (somaSugerida > 0) {
+      setDuracaoMinutos(somaSugerida)
+      setDuracaoManual(false)
     }
   }
 
@@ -211,11 +259,11 @@ export const NovoAgendamentoPage: React.FC = () => {
   const pendencias = React.useMemo(() => {
     const faltas: string[] = []
     if (!selectedPacienteId) faltas.push('paciente')
-    if (!selectedTipoId) faltas.push('tipo de atendimento')
+    if (selectedTipoIds.length === 0) faltas.push('tipo de atendimento')
     if (!date) faltas.push('data')
     if (!horaInicio) faltas.push('horário')
     return faltas
-  }, [selectedPacienteId, selectedTipoId, date, horaInicio])
+  }, [selectedPacienteId, selectedTipoIds, date, horaInicio])
 
   const podeSalvar = pendencias.length === 0 && !submitting
 
@@ -235,7 +283,8 @@ export const NovoAgendamentoPage: React.FC = () => {
     try {
       await consultasService.create({
         paciente: selectedPacienteId,
-        tipo_atendimento: selectedTipoId,
+        // Lista: o agendamento pode ter MAIS DE UM tipo (maxSelect 10).
+        tipo_atendimento: selectedTipoIds,
         data: date,
         hora_inicio: horaInicio,
         duracao_minutos: duracaoMinutos,
@@ -269,7 +318,7 @@ export const NovoAgendamentoPage: React.FC = () => {
       setError('Selecione o paciente para a consulta.')
       return
     }
-    if (!selectedTipoId) {
+    if (selectedTipoIds.length === 0) {
       setError('Selecione o tipo de atendimento.')
       return
     }
@@ -359,7 +408,7 @@ export const NovoAgendamentoPage: React.FC = () => {
   )
 
   const selectedPaciente = pacientes.find((p) => p.id === selectedPacienteId)
-  const selectedTipo = tipos.find((t) => t.id === selectedTipoId)
+  const selectedTipo = tipos.find((t) => t.id === selectedTipoIds[0])
 
   const availableSlots = generateTimeSlots(
     config?.horario_inicio || '08:00',
@@ -561,29 +610,40 @@ export const NovoAgendamentoPage: React.FC = () => {
               <span className="text-marca-vermelho">*</span>
             </CardTitle>
             <CardDescription className="text-xs">
-              A duração é preenchida automaticamente na agenda
+              Marque UM ou MAIS procedimentos. Com mais de um, a duração sugerida é a soma dos
+              tempos — e você pode ajustar na mão.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {tipos.map((t) => {
-                const isSelected = selectedTipoId === t.id
+                const isSelected = selectedTipoIds.includes(t.id)
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => handleTipoChange(t.id)}
+                    onClick={() => alternarTipo(t.id)}
+                    aria-pressed={isSelected}
                     className={`p-3 rounded-lg border text-left transition-all ${
                       isSelected
                         ? 'border-marca-vermelho bg-marca-vermelho-claro/60 shadow-sm'
                         : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs sm:text-sm font-semibold text-slate-900">
                         {t.nome}
                       </span>
-                      {isSelected && <Check className="w-4 h-4 text-marca-vermelho shrink-0" />}
+                      {/* Caixa de marcação: deixa óbvio que dá para marcar vários */}
+                      <span
+                        className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center ${
+                          isSelected
+                            ? 'bg-marca-vermelho border-marca-vermelho'
+                            : 'bg-white border-slate-300'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3 h-3 text-white" />}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
                       <span className="flex items-center gap-1 font-medium text-marca-vermelho-escuro">
@@ -595,9 +655,37 @@ export const NovoAgendamentoPage: React.FC = () => {
                 )
               })}
             </div>
+
+            {/* A conta da duração: "Endodontia 90 + Restauração 60 = 150 min" */}
+            {selectedTipoIds.length > 1 && contaSugerida && (
+              <div className="rounded-lg border border-marca-vermelho/30 bg-marca-vermelho-claro/40 px-3 py-2 space-y-1.5">
+                <p className="text-[11px] sm:text-xs text-slate-800">
+                  <strong className="font-semibold">Duração sugerida:</strong> {contaSugerida}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={usarSomaTempo}
+                  >
+                    Usar a soma ({somaSugerida} min)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={usarMaiorTempo}
+                  >
+                    Usar o maior tempo ({maiorSugerido} min)
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
-
         {/* Step 3: Data e Horário */}
         <Card className="border-slate-200 shadow-sm bg-white">
           <CardHeader className="pb-3">
@@ -670,7 +758,11 @@ export const NovoAgendamentoPage: React.FC = () => {
                     max={480}
                     step={5}
                     value={duracaoMinutos}
-                    onChange={(e) => setDuracaoMinutos(Number(e.target.value))}
+                    onChange={(e) => {
+                      // Duração digitada à mão vale sobre a sugestão
+                      setDuracaoManual(true)
+                      setDuracaoMinutos(Number(e.target.value))
+                    }}
                     className="text-xs sm:text-sm"
                   />
                   <div className="text-xs font-mono bg-slate-100 px-2.5 py-2 rounded text-slate-700 whitespace-nowrap">

@@ -166,7 +166,13 @@ export type ConsultaStatus = 'agendada' | 'confirmada' | 'realizada' | 'cancelad
 export interface Consulta {
   id: string
   paciente: string
-  tipo_atendimento: string
+  /**
+   * Um ou mais tipos de atendimento (maxSelect 10 na migração 0093).
+   * Registro antigo pode chegar como string única; use os helpers de
+   * `src/lib/tiposConsulta.ts` (idsTipoAtendimento / tiposDaConsulta) em vez
+   * de comparar com string direto.
+   */
+  tipo_atendimento: string | string[]
   data: string // ISO date string or YYYY-MM-DD
   hora_inicio: string // HH:MM
   duracao_minutos: number
@@ -181,7 +187,8 @@ export interface Consulta {
   // expanded fields
   expand?: {
     paciente?: Paciente
-    tipo_atendimento?: TipoAtendimento
+    /** Um tipo (registro antigo) ou lista de tipos (agendamento com vários) */
+    tipo_atendimento?: TipoAtendimento | TipoAtendimento[]
   }
 }
 

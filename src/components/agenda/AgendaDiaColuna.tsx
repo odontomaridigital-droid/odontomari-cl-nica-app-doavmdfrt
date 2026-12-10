@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Plus, Lock, Unlock, AlertTriangle } from 'lucide-react'
 import { getDiaSemanaCurto } from '@/lib/semana'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 
 export const StatusConsultaBadge: React.FC<{ status: Consulta['status'] }> = ({ status }) => {
   switch (status) {
@@ -184,8 +185,13 @@ export const AgendaDiaColuna: React.FC<AgendaDiaColunaProps> = ({
             <p className="text-xs font-medium text-slate-900 truncate mt-0.5">
               {c.expand?.paciente?.nome || 'Paciente não identificado'}
             </p>
-            <p className="text-[10px] text-marca-vermelho-escuro truncate">
-              {c.expand?.tipo_atendimento?.nome || 'Procedimento odontológico'}
+            {/* Vários tipos viram lista curta ("Endodontia, Restauração"): no
+                máximo 2 nomes + "+N", em até 2 linhas, sem estourar o card. */}
+            <p
+              className="text-[10px] text-marca-vermelho-escuro leading-snug line-clamp-2 break-words"
+              title={nomesTiposAtendimento(c) || 'Procedimento odontológico'}
+            >
+              {nomesTiposAtendimento(c, 2) || 'Procedimento odontológico'}
             </p>
             {(c.status === 'agendada' || c.status === 'confirmada') && (
               <p

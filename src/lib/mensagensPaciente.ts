@@ -13,6 +13,7 @@ import { aniversarioDePaciente } from '@/lib/aniversario'
 import { formatCurrency } from '@/lib/formatters'
 import { diaDaConsulta, diaDeHoje, type Oportunidade } from '@/lib/oportunidades'
 import { preencherMensagem, type DadosMensagem } from '@/lib/mensagens'
+import { idsTipoAtendimento } from '@/lib/tiposConsulta'
 
 const MS_POR_DIA = 86400000
 
@@ -65,14 +66,23 @@ export function agruparConsultasPorPaciente(consultas: Consulta[]): {
   return { passadasPorPaciente, futurasPorPaciente }
 }
 
-/** Nome do tipo de atendimento de uma consulta, lido do mapa id → nome. */
+/**
+ * Nomes dos tipos de atendimento de uma consulta, lidos do mapa id → nome.
+ *
+ * VÁRIOS TIPOS (migração 0093): uma consulta pode ter mais de um procedimento,
+ * e a mensagem ao paciente não pode mostrar só o primeiro. Os nomes saem
+ * separados por vírgula ("Endodontia, Restauração"). Consulta antiga chega com
+ * string única e produz exatamente o texto de antes.
+ */
 export function nomeTipoAtendimento(
   consulta: Consulta | undefined,
   tiposPorId: Map<string, string>,
 ): string {
   if (!consulta) return ''
-  const id = consulta.tipo_atendimento
-  return (id && tiposPorId.get(id)) || ''
+  const nomes = idsTipoAtendimento(consulta.tipo_atendimento)
+    .map((id) => tiposPorId.get(id) || '')
+    .filter(Boolean)
+  return nomes.join(', ')
 }
 
 /** Data do aniversário do paciente (dd/mm), vazio quando não há dia/mês. */
@@ -152,6 +162,9 @@ export function dadosMensagemDe(
     idade: porPaciente.idadeDe?.(paciente) ?? null,
     aniversarioData: aniversarioDataDe(paciente),
     ultimoTratamento: nomeTipoAtendimento(ultima, porPaciente.tiposPorId),
+    // {tipo} = procedimento(s) da PRÓXIMA consulta; sem consulta futura, cai
+    // para o da última (é o que a tela de lembretes espera encontrar).
+    tipo: nomeTipoAtendimento(proxima || ultima, porPaciente.tiposPorId),
     diasSemVoltar,
     planoProcedimentos: plano.procedimentos,
     planoValor: plano.valor,

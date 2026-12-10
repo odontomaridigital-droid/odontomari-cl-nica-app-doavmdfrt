@@ -47,6 +47,7 @@ import { DialogRemarcar } from '@/components/agenda/DialogRemarcar'
 import { DialogEditarConsulta } from '@/components/agenda/DialogEditarConsulta'
 import { DialogPaciente } from '@/components/pacientes/DialogPaciente'
 import { avisosDaData, sobreposicoesDaConsulta } from '@/lib/agendaAvisos'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { useAuth } from '@/contexts/AuthContext'
@@ -818,7 +819,7 @@ export const AgendaPage: React.FC = () => {
                   <p className="text-xs text-slate-500">
                     {formatDateBr(selectedConsulta.data)} · {selectedConsulta.hora_inicio} às{' '}
                     {selectedConsulta.hora_fim} ·{' '}
-                    {selectedConsulta.expand?.tipo_atendimento?.nome || 'Procedimento odontológico'}
+                    {nomesTiposAtendimento(selectedConsulta) || 'Procedimento odontológico'}
                   </p>
                 )}
                 {selectedConsulta && <StatusConsultaBadge status={selectedConsulta.status} />}

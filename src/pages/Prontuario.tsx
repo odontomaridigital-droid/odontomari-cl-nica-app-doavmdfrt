@@ -70,6 +70,7 @@ import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { OdontogramaMapa } from '@/components/odontograma/OdontogramaMapa'
 import { DocumentosTab } from '@/components/documentos/DocumentosTab'
 import { CondicaoDente, FaceDente } from '@/lib/odontograma'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 import { Receita, OdontogramaRegistro, DocumentoEmitido } from '@/types'
 import { receitasService, odontogramaService, documentosEmitidosService } from '@/services/clinica'
 
@@ -645,7 +646,7 @@ export const ProntuarioPage: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-slate-900">
-                        {c.expand?.tipo_atendimento?.nome || 'Atendimento Geral'}
+                        {nomesTiposAtendimento(c) || 'Atendimento Geral'}
                       </p>
                       <p className="text-xs text-slate-500">
                         Duração: {c.duracao_minutos} min{' '}

@@ -2,6 +2,7 @@ import React from 'react'
 import { Consulta } from '@/types'
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { Clock } from 'lucide-react'
+import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 
 /** Duração legível: "40 min", "1h", "1h30" */
 function duracaoTexto(min: number): string {
@@ -13,7 +14,8 @@ function duracaoTexto(min: number): string {
 /** Resumo rápido do que será feito na consulta — hover/foco no desktop. */
 export const ConsultaTooltip: React.FC<{ consulta: Consulta }> = ({ consulta: c }) => {
   const paciente = c.expand?.paciente
-  const tipo = c.expand?.tipo_atendimento
+  // Um ou vários procedimentos, separados por vírgula (migração 0093)
+  const procedimentos = nomesTiposAtendimento(c)
 
   return (
     <div
@@ -31,8 +33,8 @@ export const ConsultaTooltip: React.FC<{ consulta: Consulta }> = ({ consulta: c 
             <p className="text-[13px] font-semibold leading-tight truncate">
               {paciente?.nome || 'Paciente não identificado'}
             </p>
-            <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
-              {tipo?.nome || 'Procedimento odontológico'}
+            <p className="text-[11px] text-slate-300 leading-snug mt-0.5 break-words">
+              {procedimentos || 'Procedimento odontológico'}
             </p>
             <p className="text-[11px] text-slate-400 leading-snug mt-0.5 flex items-center gap-1">
               <Clock className="w-3 h-3" />
