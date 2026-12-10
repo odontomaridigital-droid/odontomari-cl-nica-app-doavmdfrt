@@ -1,11 +1,10 @@
-// Pedido de exame radiográfico — RODADA 3a: rota pública do PDF do pedido.
+// Pedido de exame radiográfico — rota pública do PDF do pedido.
 //
-// O paciente NÃO tem login. Ele recebe um link /p/{codigo} (por WhatsApp, na
-// rodada 3b). Este hook faz três coisas:
+// O paciente NÃO tem login. Ele recebe um link /p/{codigo} (por WhatsApp). Este
+// hook faz três coisas:
 //
 //   1. GET /p/{codigo} — procura o pedido em pedidos_exame.codigo_link, confere
-//      link_expira_em e entrega o PDF do campo `pdf` (PROTEGIDO — nunca serve o
-//      endereço direto do storage; gera um token de arquivo curto na hora).
+//      link_expira_em e ENTREGA OS BYTES do PDF do campo `pdf` (PROTEGIDO).
 //      Código inexistente e código expirado devolvem a MESMA página HTML, sem
 //      revelar qual dos dois foi o motivo, com o telefone da clínica.
 //   2. POST /backend/v1/pedidos-exame/{id}/link — gera (ou devolve) o código do
@@ -14,6 +13,22 @@
 //   3. onRecordCreateRequest 'pedidos_exame' — preenche codigo_link (28
 //      caracteres aleatórios via $security do PocketBase, NUNCA Math.random e
 //      NUNCA no navegador) e link_expira_em (= momento da criação + 90 dias).
+//
+// ⚠ CORREÇÃO DE 10/12/2026 — o link do pedido não abria para o paciente.
+//   SINTOMA medido: GET /p/{codigo} devolvia 400 com o log
+//   "not an auth collection record".
+//   CAUSA: a versão anterior chamava rec.newFileToken() e redirecionava para
+//   /api/files/...?token=... Mas newFileToken() só existe para coleção tipo AUTH
+//   (core/record_tokens.go: `if !m.Collection().IsAuth() { return ErrNotAuthRecord }`).
+//   pedidos_exame é BASE, então o token nunca era gerado — e, mesmo se fosse,
+//   o endpoint de arquivos recusa token que não seja de registro auth: arquivo
+//   protegido de coleção BASE não é servível por token.
+//   CORREÇÃO: a rota passou a escrever os bytes na própria resposta, pelo
+//   storage do PocketBase ($app.newFilesystem().serve), sem redirect e sem
+//   token. O campo `pdf` continua PROTEGIDO: /api/files/pedidos_exame/{id}/{arq}
+//   sem token continua 404. O caminho do arquivo é montado SÓ com
+//   rec.baseFilesPath() + rec.get('pdf') — nada da URL entra no caminho.
+//
 // LIMITE DE TENTATIVAS: 10 códigos errados em 1 minuto, POR IP, bloqueiam a
 // origem por 15 minutos. Código válido limpa as tentativas e nunca conta — um
 // paciente legítimo só é bloqueado se o PRÓPRIO endereço errar demais.
@@ -26,7 +41,6 @@
 //     serialização e persiste entre requisições do mesmo processo;
 //   - datas via Date padrão do goja + toISOString (a regra do new DateTime()
 //     vale para cronAdd; aqui só comparamos/gravamos datas).
-
 // eslint-disable-next-line
 routerAdd('GET', '/p/{codigo}', function (e) {
   var ESTADO_CHAVE = 'odontomariPedidosExameTentativas'
@@ -109,30 +123,67 @@ routerAdd('GET', '/p/{codigo}', function (e) {
     rec = null // nenhum pedido com esse código
   }
 
-  if (rec && String(rec.get('pdf') || '')) {
-    // Código VÁLIDO: nunca conta como tentativa (e limpa o histórico do IP —
-    // quem acertou o código não foi quem estava errando).
-    deIp.erros = []
+  if (rec) {
+    // Nome do arquivo SÓ do registro — nunca da URL (sem path traversal).
+    var arquivo = String(rec.get('pdf') || '').trim()
+    if (arquivo.indexOf('/') < 0 && arquivo.indexOf('\\') < 0 && arquivo.indexOf('..') < 0) {
+      // Código VÁLIDO: nunca conta como tentativa (e limpa o histórico do IP —
+      // quem acertou o código não foi quem estava errando).
+      deIp.erros = []
 
-    // validade: compara no formato PB "AAAA-MM-DD HH:MM:SS.mmmZ", que ordena
-    // como texto. Sem validade gravada, o link vale (nada a vencer).
-    var expira = String(rec.get('link_expira_em') || '').trim()
-    if (expira) {
-      var agoraIso = new Date().toISOString().replace('T', ' ')
-      if (expira < agoraIso) {
-        return paginaErro(false) // venceu — mesma página, sem detalhes
+      // validade: compara no formato PB "AAAA-MM-DD HH:MM:SS.mmmZ", que ordena
+      // como texto. Sem validade gravada, o link vale (nada a vencer).
+      var expira = String(rec.get('link_expira_em') || '').trim()
+      var venceu = false
+      if (expira) {
+        var agoraIso = new Date().toISOString().replace('T', ' ')
+        if (expira < agoraIso) venceu = true
       }
-    }
 
-    // O campo pdf é PROTEGIDO (padrão migração 0058): entrega por token de
-    // arquivo curto gerado no servidor — nunca pelo endereço direto do storage.
-    var arquivo = String(rec.get('pdf'))
-    var token = rec.newFileToken()
-    var caminho = '/api/files/pedidos_exame/' + rec.id + '/' + arquivo + '?token=' + token
-    return e.redirect(302, caminho)
+      if (!venceu && arquivo) {
+        // O campo pdf é PROTEGIDO (migração 0058). Arquivo protegido de coleção
+        // BASE não tem token de arquivo (newFileToken só existe em AUTH), então
+        // os bytes são escritos na PRÓPRIA resposta por esta rota: o storage do
+        // PocketBase responde com o Content-Type gravado (application/pdf) e
+        // Content-Disposition inline, com suporte a Range.
+        var fsys = null
+        try {
+          fsys = $app.newFilesystem()
+          var chave = rec.baseFilesPath() + '/' + arquivo
+          if (!fsys.exists(chave)) {
+            fsys.close()
+            fsys = null
+            return paginaErro(false)
+          }
+          fsys.serve(e.response, e.request, chave, arquivo)
+          return
+        } catch (errServir) {
+          $app
+            .logger()
+            .error(
+              'pedido_exame_link: falha ao servir o PDF do pedido ' + String(rec.id),
+              'error',
+              String(errServir),
+            )
+          if (!e.written()) return paginaErro(false)
+          return
+        } finally {
+          if (fsys) {
+            try {
+              fsys.close()
+            } catch (errFechar) {
+              // storage já fechado
+            }
+          }
+        }
+      }
+
+      if (venceu) return paginaErro(false) // venceu — mesma página, sem detalhes
+    }
   }
 
-  // Código inválido/inexistente: conta como tentativa errada deste IP.
+  // Código inválido/inexistente (ou pedido sem PDF): conta como tentativa
+  // errada deste IP.
   deIp.erros.push(agora)
   if (deIp.erros.length >= 10) {
     deIp.bloqueadoAte = agora + 15 * 60 * 1000
