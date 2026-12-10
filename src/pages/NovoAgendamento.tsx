@@ -772,6 +772,28 @@ export const NovoAgendamentoPage: React.FC = () => {
               </div>
             </div>
 
+            {contaSugerida && (
+              <p className="text-[11px] text-slate-500">
+                {selectedTipoIds.length > 1 ? (
+                  <>
+                    Sugestão pela soma: <strong className="text-slate-700">{contaSugerida}</strong>
+                    {duracaoManual && duracaoMinutos !== somaSugerida && (
+                      <>
+                        {' '}
+                        · ajustado para{' '}
+                        <strong className="text-slate-700">{duracaoMinutos} min</strong>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    Duração cadastrada do procedimento:{' '}
+                    <strong className="text-slate-700">{contaSugerida}</strong>
+                  </>
+                )}
+              </p>
+            )}
+
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-center justify-between">
               <span>
                 Horário reservado na agenda:{' '}

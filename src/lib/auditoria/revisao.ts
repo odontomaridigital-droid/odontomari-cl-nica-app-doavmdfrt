@@ -60,8 +60,8 @@ export const REVISOES: RevisaoModulo[] = [
   },
   {
     id: 'modulo2-agenda',
-    revisadoEm: '0.0.275',
-    nota: 'Remarcação rápida, arrastar com o mouse e a regra de 06/12 (bloqueio, sobreposição e fim de semana viram aviso).',
+    revisadoEm: '0.0.326',
+    nota: 'Agendamento com MAIS DE UM tipo de atendimento (migração 0093): seleção múltipla no novo agendamento e na edição, duração sugerida pela soma com a conta visível, atalho "usar o maior tempo", nomes em lista na agenda e retorno pelo maior intervalo em Oportunidades.',
   },
   {
     id: 'modulo3-pacientes',
@@ -76,7 +76,11 @@ export const REVISOES: RevisaoModulo[] = [
   { id: 'modulo5-odontograma', revisadoEm: null },
   { id: 'modulo6-planejamento', revisadoEm: null },
   { id: 'modulo7-financeiro', revisadoEm: null },
-  { id: 'modulo8-oportunidades', revisadoEm: null },
+  {
+    id: 'modulo8-oportunidades',
+    revisadoEm: '0.0.326',
+    nota: 'Retornos a agendar calculados por CONSULTA e não por um tipo só: com vários tipos no mesmo agendamento vale o MAIOR retorno entre eles (pedido do dono, 10/12/2026).',
+  },
   { id: 'modulo9-anamnese', revisadoEm: null },
   { id: 'modulo10-mensagens', revisadoEm: null },
   { id: 'modulo11-assinatura', revisadoEm: null },
