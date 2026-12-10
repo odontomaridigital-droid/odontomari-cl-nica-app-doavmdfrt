@@ -34,6 +34,9 @@ export type FinalidadeMensagem =
   | 'outro'
   | ChaveMensagemOportunidade
   | 'faltas_recorrentes'
+  /** Pedido de exame radiográfico — modelo normal e urgente (Configurações → Mensagens) */
+  | 'pedido_exame'
+  | 'pedido_exame_urgente'
 
 export const TIPOS_OPORTUNIDADE_MENSAGEM: ChaveMensagemOportunidade[] = [
   'planejamento_aberto',
@@ -158,6 +161,21 @@ export const VARIAVEIS_MENSAGEM: { tag: string; descricao: string; exemplo: stri
     descricao: 'Hora da próxima consulta agendada do paciente (vazio se não houver)',
     exemplo: '09:00',
   },
+  {
+    tag: '{titulo_dentista}',
+    descricao: 'Título da dentista (Dr./Dra.), vazio quando não cadastrado',
+    exemplo: 'Dra.',
+  },
+  {
+    tag: '{lista_exames}',
+    descricao: 'Exames do pedido, um por linha (pedido de exame)',
+    exemplo: '• Radiografia panorâmica',
+  },
+  {
+    tag: '{link_pedido}',
+    descricao: 'Link do pedido de exame para o paciente abrir (pedido de exame)',
+    exemplo: 'https://…/p/AbC123',
+  },
 ]
 
 const MESES = [
@@ -220,6 +238,12 @@ export interface DadosMensagem {
   proximoDia?: string
   /** Hora da próxima consulta agendada */
   proximoHorario?: string
+  /** Título da dentista ({titulo_dentista}) — vazio quando não cadastrado */
+  tituloDentista?: string
+  /** Lista de exames do pedido, um por linha ({lista_exames}) */
+  listaExames?: string
+  /** Link público do pedido de exame ({link_pedido}) */
+  linkPedido?: string
 }
 
 /**
@@ -248,6 +272,9 @@ export function preencherMensagem(texto: string, dados: DadosMensagem = {}): str
     .replace(/\{aniversario_data\}/g, dados.aniversarioData || '')
     .replace(/\{proximo_dia\}/g, dados.proximoDia || '')
     .replace(/\{proximo_horario\}/g, dados.proximoHorario || '')
+    .replace(/\{titulo_dentista\}/g, dados.tituloDentista || '')
+    .replace(/\{lista_exames\}/g, dados.listaExames || '')
+    .replace(/\{link_pedido\}/g, dados.linkPedido || '')
 }
 
 /** Nome antigo do preenchimento, mantido para quem já importava assim. */

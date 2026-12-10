@@ -9,11 +9,11 @@
 //      Código inexistente e código expirado devolvem a MESMA página HTML, sem
 //      revelar qual dos dois foi o motivo, com o telefone da clínica.
 //   2. POST /backend/v1/pedidos-exame/{id}/link — gera (ou devolve) o código do
-//      link de um pedido existente, autenticado, para a UI usar.
+//      link de um pedido existente, autenticado, para a UI usar. Renova a
+//      validade para agora + 90 dias (mesmo código) e conta o envio.
 //   3. onRecordCreateRequest 'pedidos_exame' — preenche codigo_link (28
 //      caracteres aleatórios via $security do PocketBase, NUNCA Math.random e
 //      NUNCA no navegador) e link_expira_em (= momento da criação + 90 dias).
-//
 // LIMITE DE TENTATIVAS: 10 códigos errados em 1 minuto, POR IP, bloqueiam a
 // origem por 15 minutos. Código válido limpa as tentativas e nunca conta — um
 // paciente legítimo só é bloqueado se o PRÓPRIO endereço errar demais.
@@ -154,20 +154,24 @@ routerAdd(
       throw new NotFoundError('Pedido de exame não encontrado.')
     }
 
-    // código: gera apenas se ainda não existir (renovar prazo é rodada 3b)
+    // código: SEMPRE mantém o código atual (ou gera na primeira vez).
+    // CORREÇÃO (10/12/2026): a validade é RENOVADA para agora + 90 dias a cada
+    // chamada, e o envio é contado. Antes o prazo só era preenchido na criação:
+    // reenviar um pedido perto do vencimento entregava um link que vencia no
+    // mesmo dia, e o contador de envios nunca subia.
     var codigo = String(rec.get('codigo_link') || '').trim()
     if (!codigo) {
       codigo = $security.randomString(28)
       rec.set('codigo_link', codigo)
     }
 
-    var expira = String(rec.get('link_expira_em') || '').trim()
-    if (!expira) {
-      var d = new Date()
-      d.setDate(d.getDate() + 90)
-      rec.set('link_expira_em', new DateTime(d.toISOString().replace('T', ' ')))
-      expira = d.toISOString().replace('T', ' ')
-    }
+    var d = new Date()
+    d.setDate(d.getDate() + 90)
+    var expira = d.toISOString().replace('T', ' ')
+    rec.set('link_expira_em', new DateTime(expira))
+    rec.set('enviado_em', new DateTime(new Date().toISOString().replace('T', ' ')))
+    rec.set('envios', (Number(rec.get('envios')) || 0) + 1)
+    rec.set('status', 'enviado')
 
     $app.save(rec)
 
@@ -175,6 +179,8 @@ routerAdd(
       codigo: codigo,
       caminho: '/p/' + codigo,
       expira_em: expira,
+      envios: Number(rec.get('envios')) || 0,
+      enviado_em: String(rec.get('enviado_em') || ''),
     })
   },
   $apis.requireAuth(),

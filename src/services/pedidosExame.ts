@@ -124,9 +124,44 @@ export const pedidosExameService = {
 
   /**
    * Pede ao backend o código do link público (POST /backend/v1/pedidos-exame/
-   * {id}/link, hook pedido_exame_link.js). Renovar o prazo é rodada futura.
+   * {id}/link, hook pedido_exame_link.js).
+   *
+   * O SERVIDOR sempre renova a validade para agora + 90 dias, mantendo o mesmo
+   * código (correção de 10/12/2026): antes o prazo só era preenchido na
+   * criação, então reenviar um pedido perto do vencimento entregava um link
+   * que vencia no mesmo dia — ou já vencido.
    */
   async gerarLink(id: string): Promise<{ codigo: string; caminho: string; expira_em: string }> {
     return await pb.send(`/backend/v1/pedidos-exame/${id}/link`, { method: 'POST' })
+  },
+
+  /**
+   * Marca o pedido como ENVIADO ao paciente (correção de 10/12/2026).
+   *
+   * Antes a tela chamava o link e não registrava nada: o pedido ficava
+   * "emitido" para sempre e o contador de envios nunca subia, então não havia
+   * como saber se o paciente já tinha recebido (nem quantas vezes).
+   *
+   * Grava enviado_em, soma 1 em `envios` e põe o status em 'enviado'.
+   * `envios_atuais` vem do registro que a tela tem em memória; quando não vem,
+   * busca o valor do servidor antes de somar (nunca zera o contador).
+   */
+  async marcarEnviado(id: string, enviosAtuais?: number): Promise<PedidoExame> {
+    let base = enviosAtuais
+    if (base === undefined || base === null || Number.isNaN(Number(base))) {
+      try {
+        const atual = await pb.collection('pedidos_exame').getOne<PedidoExame>(id)
+        base = Number(atual?.envios) || 0
+      } catch {
+        base = 0
+      }
+    }
+    const atualizado = await pb.collection('pedidos_exame').update<PedidoExame>(id, {
+      enviado_em: new Date().toISOString().replace('T', ' '),
+      envios: Number(base) + 1,
+      status: 'enviado',
+    })
+    registrarLog('editou', 'prontuario', 'Marcou o pedido de exame como enviado ao paciente', id)
+    return atualizado
   },
 }

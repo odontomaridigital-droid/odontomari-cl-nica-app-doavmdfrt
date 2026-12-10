@@ -11,7 +11,11 @@ export interface EstadoDente {
 interface OdontogramaMapaProps {
   estados: EstadoDente[]
   selecionado?: number | null
+  /** Vários dentes selecionados (ex.: pedido de exame com mais de um dente) */
+  selecionados?: number[]
   onSelecionar?: (dente: number) => void
+  /** Esconde a legenda de condições (uso como seletor de dentes) */
+  mostrarLegenda?: boolean
   somenteLeitura?: boolean
   className?: string
 }
@@ -148,7 +152,11 @@ function posicaoDente(indice: number, arcada: 'superior' | 'inferior') {
 export const OdontogramaMapa: React.FC<OdontogramaMapaProps> = ({
   estados,
   selecionado,
+  /** Vários dentes marcados (seletor de dentes do pedido de exame) */
+  selecionados,
   onSelecionar,
+  /** Legenda visível por padrão; escondida quando o mapa é seletor */
+  mostrarLegenda = true,
   somenteLeitura,
   className,
 }) => {
@@ -161,7 +169,8 @@ export const OdontogramaMapa: React.FC<OdontogramaMapaProps> = ({
     const estado = mapa.get(dente)
     const info = CONDICAO_POR_ID[estado?.condicao || 'higido'] || CONDICAO_POR_ID.higido
     const alterado = (estado?.condicao || 'higido') !== 'higido'
-    const ativo = selecionado === dente
+    const ativo =
+      selecionado === dente || Boolean(selecionados && selecionados.indexOf(dente) !== -1)
     const textoClaro = info.texto === '#ffffff'
 
     const yRotulo = arcada === 'superior' ? y - h / 2 - 9 : y + h / 2 + 15
@@ -283,23 +292,26 @@ export const OdontogramaMapa: React.FC<OdontogramaMapaProps> = ({
         />
       </svg>
 
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1">
-        <span className="flex items-center gap-1 text-[10px] text-slate-500">
-          <span className="w-2.5 h-2.5 rounded-[3px] border border-slate-300 bg-white shrink-0" />
-          Hígido
-        </span>
-        {Object.values(CONDICAO_POR_ID)
-          .filter((c) => c.id !== 'higido')
-          .map((c) => (
-            <span key={c.id} className="flex items-center gap-1 text-[10px] text-slate-500">
-              <span
-                className="w-2.5 h-2.5 rounded-[3px] border border-slate-300 shrink-0"
-                style={{ backgroundColor: c.cor }}
-              />
-              {c.label}
-            </span>
-          ))}
-      </div>
+      {/* Legenda de condições — escondida quando o mapa serve de seletor de dentes */}
+      {mostrarLegenda && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1">
+          <span className="flex items-center gap-1 text-[10px] text-slate-500">
+            <span className="w-2.5 h-2.5 rounded-[3px] border border-slate-300 bg-white shrink-0" />
+            Hígido
+          </span>
+          {Object.values(CONDICAO_POR_ID)
+            .filter((c) => c.id !== 'higido')
+            .map((c) => (
+              <span key={c.id} className="flex items-center gap-1 text-[10px] text-slate-500">
+                <span
+                  className="w-2.5 h-2.5 rounded-[3px] border border-slate-300 shrink-0"
+                  style={{ backgroundColor: c.cor }}
+                />
+                {c.label}
+              </span>
+            ))}
+        </div>
+      )}
     </div>
   )
 }

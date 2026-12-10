@@ -62,7 +62,8 @@ import {
 } from '@/components/odontograma/RegistrarDenteDialog'
 import { AnexosTab } from '@/components/prontuario/AnexosTab'
 import { ProntuarioFinanceiroTab } from '@/components/prontuario/FinanceiroTab'
-import { construirHistoricoDentes } from '@/lib/odontogramaHistorico'
+import { ExamesTab } from '@/components/exames/ExamesTab'
+import { pedidosExameService } from '@/services/pedidosExame'
 import { DitadorProntuario } from '@/components/prontuario/DitadorProntuario'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { OdontogramaMapa } from '@/components/odontograma/OdontogramaMapa'
@@ -89,6 +90,8 @@ export const ProntuarioPage: React.FC = () => {
     Record<string, OdontogramaRegistro[]>
   >({})
   const [documentos, setDocumentos] = useState<DocumentoEmitido[]>([])
+  /** Quantos pedidos de exame o paciente tem — o rótulo da aba mostra o número */
+  const [totalExames, setTotalExames] = useState<number>(0)
   const [loading, setLoading] = useState<boolean>(true)
 
   // Odontograma interativo: registrar/planejar em um dente específico (só admin)
@@ -131,7 +134,7 @@ export const ProntuarioPage: React.FC = () => {
     if (!id) return
     setLoading(true)
     try {
-      const [pac, prontList, consList, orcList, anmList, recList, odoList, docList] =
+      const [pac, prontList, consList, orcList, anmList, recList, odoList, docList, examesList] =
         await Promise.all([
           pacientesService.getById(id),
           prontuariosService.getByPaciente(id),
@@ -141,6 +144,7 @@ export const ProntuarioPage: React.FC = () => {
           receitasService.getByPaciente(id),
           odontogramaService.getByPaciente(id),
           documentosEmitidosService.getByPaciente(id),
+          pedidosExameService.listar(id),
         ])
       setPaciente(pac)
       setProntuarios(prontList)
@@ -157,6 +161,7 @@ export const ProntuarioPage: React.FC = () => {
       }
       setOdontogramaPorPlanejamento(porPlanejamento)
       setDocumentos(docList)
+      setTotalExames(Array.isArray(examesList) ? examesList.length : 0)
     } catch (err: any) {
       toast({
         title: 'Erro ao carregar prontuário',
@@ -470,6 +475,9 @@ export const ProntuarioPage: React.FC = () => {
           </TabsTrigger>
           <TabsTrigger value="receitas" className="text-xs sm:text-sm">
             Receitas ({receitas.length})
+          </TabsTrigger>
+          <TabsTrigger value="exames" className="text-xs sm:text-sm">
+            Exames ({totalExames})
           </TabsTrigger>
           <TabsTrigger value="documentos" className="text-xs sm:text-sm">
             Documentos ({documentos.length})
@@ -812,6 +820,21 @@ export const ProntuarioPage: React.FC = () => {
             paciente={paciente}
             autorId={user?.id}
             onSaved={() => loadData()}
+            onError={(title, description) => toast({ title, description, variant: 'destructive' })}
+          />
+        </TabsContent>
+
+        {/* Tab: Exames — pedidos de exame radiográfico. Dentista emite; recepção baixa, envia e anexa o resultado. */}
+        <TabsContent value="exames" className="pt-2">
+          <ExamesTab
+            pacienteId={paciente.id}
+            pacienteNome={paciente.nome}
+            pacienteTelefone={paciente.telefone}
+            paciente={paciente}
+            autorId={user?.id}
+            isAdmin={isAdmin}
+            onSaved={() => loadData()}
+            onTotalChange={setTotalExames}
             onError={(title, description) => toast({ title, description, variant: 'destructive' })}
           />
         </TabsContent>

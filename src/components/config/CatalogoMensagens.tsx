@@ -25,6 +25,9 @@ const FINALIDADES: { valor: MensagemAutomatica['finalidade']; label: string }[] 
   { valor: 'retorno', label: 'Retorno' },
   { valor: 'pos_operatorio', label: 'Pós-operatório' },
   { valor: 'outro', label: 'Outro' },
+  /** Pedido de exame radiográfico: o texto que vai no WhatsApp do pedido */
+  { valor: 'pedido_exame', label: 'Pedido de exame' },
+  { valor: 'pedido_exame_urgente', label: 'Pedido de exame (urgente)' },
 ]
 
 const VAZIA = {
