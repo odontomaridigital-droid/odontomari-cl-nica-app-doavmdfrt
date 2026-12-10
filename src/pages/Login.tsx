@@ -16,7 +16,7 @@ import { Calendar, AlertCircle, Sparkles } from 'lucide-react'
 import { CampoSenha } from '@/components/CampoSenha'
 import pb from '@/lib/pocketbase/client'
 import { OdontomariLogoCompleta, OdontomariSlogan } from '@/components/OdontomariLogo'
-import { VERSAO_APP } from '@/lib/versao'
+import { RODAPE_VERSAO } from '@/lib/versao'
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth()
@@ -190,7 +190,7 @@ export const LoginPage: React.FC = () => {
                 Esqueceu seus dados de acesso? Fale com a administração da Odontomari.
               </p>
               <p className="text-[10px] text-slate-400 text-center mt-2 select-none">
-                Versão {VERSAO_APP}
+                Versão {RODAPE_VERSAO}
               </p>
             </CardFooter>
           )}

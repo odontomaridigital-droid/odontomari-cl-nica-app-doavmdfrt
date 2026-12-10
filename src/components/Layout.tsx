@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { OdontomariLogoSimbolo, OdontomariSlogan } from '@/components/OdontomariLogo'
-import { VERSAO_APP } from '@/lib/versao'
+import { RODAPE_VERSAO } from '@/lib/versao'
 
 export default function Layout() {
   const { user, isAdmin, isRecepcao, isLeitura, logout, isLoading } = useAuth()
@@ -233,7 +233,7 @@ export default function Layout() {
             <span>Sair do sistema</span>
           </button>
           <p className="text-[10px] text-slate-500 text-center mt-2 select-none">
-            Versão {VERSAO_APP}
+            Versão {RODAPE_VERSAO}
           </p>
         </div>
       </aside>
@@ -322,7 +322,7 @@ export default function Layout() {
             <span>Sair</span>
           </button>
           <p className="text-[10px] text-slate-500 text-center mt-1 shrink-0 select-none">
-            Versão {VERSAO_APP}
+            Versão {RODAPE_VERSAO}
           </p>
         </div>
       )}

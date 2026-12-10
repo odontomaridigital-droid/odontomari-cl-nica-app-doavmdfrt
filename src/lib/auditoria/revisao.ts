@@ -14,11 +14,18 @@
 // fato revisado naquela versão. Módulo que nunca passou por revisão fica com
 // `null` e aparece como "sem registro" — nunca inventamos data para deixar o
 // painel bonito. É justamente essa marcação que diz ao auditor onde olhar.
-import pkg from '../../../package.json'
+import { VERSAO_BUILD_SEM_V } from '../versao'
 import { MODULOS_AUDITORIA } from './modulos'
 
-/** Versão real do app — a mesma que aparece no rodapé (lida do package.json). */
-export const VERSAO_ATUAL: string = pkg.version
+/**
+ * Versão real do app — a mesma que aparece no rodapé.
+ *
+ * Vem de src/lib/versao.ts e NÃO do package.json direto: o build de
+ * desenvolvimento do Skip lê o package.json do build anterior (o Skip carimba a
+ * versão depois de compilar), então `pkg.version` aqui deixava a auditoria uma
+ * versão atrás do rodapé. Uma fonte só, para os dois nunca se contradizerem.
+ */
+export const VERSAO_ATUAL: string = VERSAO_BUILD_SEM_V
 
 /**
  * Acima de quantas versões publicadas um módulo passa de "em dia" para
