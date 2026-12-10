@@ -68,7 +68,11 @@ export const REVISOES: RevisaoModulo[] = [
     revisadoEm: '0.0.282',
     nota: 'Lista em cards restaurada (0.0.281) e "Último atendimento" corrigido (0.0.282).',
   },
-  { id: 'modulo4-prontuario', revisadoEm: null },
+  {
+    id: 'modulo4-prontuario',
+    revisadoEm: '0.0.314',
+    nota: 'Seção 9 nova: receita digital Etapa 0 — pedido dos quatro dados obrigatórios com o diálogo pedindo só o que falta, PDF guardado no registro (protegido) e aba de prontidão em Configurações.',
+  },
   { id: 'modulo5-odontograma', revisadoEm: null },
   { id: 'modulo6-planejamento', revisadoEm: null },
   { id: 'modulo7-financeiro', revisadoEm: null },

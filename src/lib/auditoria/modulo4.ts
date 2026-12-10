@@ -144,5 +144,14 @@ export const doc: ModuloAuditoria = {
         },
       ],
     },
+    {
+      titulo: '9. Receita digital — dados obrigatórios e PDF guardado (Etapa 0)',
+      paragrafos: [
+        'Antes de prescrever, o app confere quatro dados do paciente: nome completo (nome e sobrenome), CPF, data de nascimento e telefone. Faltando algum, abre o pedido com APENAS os campos que faltam, grava no cadastro e segue direto para a receita. Quem tem os quatro dados não vê o pedido; e-mail não é exigido aqui.',
+        'A receita emitida passa a ter o PDF guardado no próprio registro do prontuário. O documento é protegido: só abre com sessão autenticada. A via pedida depois sai do mesmo arquivo, idêntico ao entregue ao paciente. Receita anterior a esta versão, ainda sem PDF guardado, gera e guarda na primeira vez que alguém pedir a via.',
+        'A aba Receita digital de Configurações mostra a prontidão em quatro itens (plataforma de prescrição, certificado, cadastro da dentista e dados do paciente), com ✓ ou ✗ e o que fazer em cada um. O certificado e a plataforma dependem da Etapa 1 (integração de assinatura), que ainda não entrou: enquanto ela não entra, nada muda no atendimento e a receita continua saindo pelo receituário simples.',
+        'O campo CRO impresso na receita (o texto que aparece assinado no PDF) NÃO é alterado pela aba nova: os campos separados (número, UF e cidade) servem à assinatura digital e convivem com ele.',
+      ],
+    },
   ],
 }
