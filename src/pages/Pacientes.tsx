@@ -30,6 +30,17 @@ import {
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
+/**
+ * Prefetch do chunk do Prontuário (performance de carregamento — pedido da
+ * usuária, 10/12/2026). Ao passar o mouse/tocar no card do paciente, baixa o
+ * MESMO módulo que o React.lazy do App.tsx importa; o navegador guarda o
+ * JavaScript em cache, então navegar em seguida não espera o download. O
+ * carregamento de dados do Prontuário não muda — só o chunk chega antes.
+ */
+const prefetchProntuario = () => {
+  import('./Prontuario')
+}
+
 /** Aviso do S2 — exclusão não existe mais; arquivamento é a alternativa. */
 export const AVISO_EXCLUSAO_SUSPENSA =
   'A exclusão de pacientes não existe mais: o cadastro pode ser arquivado (somente pelo administrador) e os dados ficam guardados para consulta futura.'
@@ -361,6 +372,8 @@ export const PacientesPage: React.FC = () => {
                   <Card
                     key={p.id}
                     className="hover:shadow-md transition-shadow cursor-pointer"
+                    onMouseEnter={prefetchProntuario}
+                    onTouchStart={prefetchProntuario}
                     onClick={() => navigate(`/pacientes/${p.id}/prontuario`)}
                   >
                     <CardContent className="p-4 space-y-3">
