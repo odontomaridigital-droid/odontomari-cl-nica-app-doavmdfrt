@@ -102,7 +102,7 @@ export const REVISOES: RevisaoModulo[] = [
   },
   {
     id: 'modulo-17-mobile-pwa',
-    revisadoEm: '0.0.334',
+    revisadoEm: '0.0.335',
     nota: 'Rodapé passa a mostrar a versão da build em execução e o identificador do bundle (antes ficava uma versão atrás por ordem do pipeline do Skip). Conferência de cache documentada; medido em duas builds seguidas.',
   },
   { id: 'plano-correcoes-revisado', revisadoEm: null },
