@@ -13,6 +13,7 @@ import {
   Stethoscope,
   ShieldCheck,
   UserRound,
+  AlertCircle,
 } from 'lucide-react'
 import { configuracoesService, DEFAULT_CONFIGS } from '@/services/clinica'
 import { ClinicaConfig } from '@/types'
