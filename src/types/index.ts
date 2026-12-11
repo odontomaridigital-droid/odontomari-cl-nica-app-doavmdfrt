@@ -18,6 +18,26 @@ export interface User {
    * assina com o próprio punho; o arquivo é de cada usuário, não da clínica.
    */
   assinatura?: string
+  /*
+   * DADOS DA DENTISTA (migração 0096) — saíram de `configuracoes` para cá
+   * porque configuração é UMA por clínica: com duas dentistas, a segunda
+   * sobrescrevia o CPF e o CRO da primeira. Todos opcionais (a recepção não
+   * tem CRO e nunca terá).
+   *
+   * `dentista_cpf` e `dentista_data_nascimento` chegam ao navegador SÓ para o
+   * dono do registro: o campo é `hidden` no servidor e o hook
+   * memed_campos_dentista.js libera apenas para quem é o próprio usuário.
+   */
+  dentista_cpf?: string
+  dentista_data_nascimento?: string
+  /** Texto livre: a Memed não publica lista fechada de valores. */
+  dentista_sexo?: string
+  dentista_cro_numero?: string
+  dentista_cro_uf?: string
+  dentista_cro_cidade?: string
+  dentista_especialidade?: string
+  /** Identidade desta dentista na plataforma de prescrição (Memed). */
+  memed_external_id?: string
   /** Nome da coleção PB do registro (sempre 'users') — usado para montar a URL do arquivo */
   collectionName?: string
   avatar?: string

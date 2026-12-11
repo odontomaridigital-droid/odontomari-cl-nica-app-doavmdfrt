@@ -14,8 +14,11 @@ import {
   ShieldCheck,
   UserRound,
   AlertCircle,
+  Info,
 } from 'lucide-react'
 import { configuracoesService, DEFAULT_CONFIGS } from '@/services/clinica'
+import { dentistaUsuarioService } from '@/services/dentistaUsuario'
+import { useAuth } from '@/contexts/AuthContext'
 import { ClinicaConfig } from '@/types'
 import {
   formatarCpf,
@@ -23,6 +26,7 @@ import {
   UF_VALIDAS,
   type ItemProntidao,
 } from '@/lib/receitaDigital'
+import { validarDadosPrescritor, statusPrescritor, externalIdDaDentista } from '@/lib/memed'
 import {
   Select,
   SelectContent,
@@ -33,20 +37,28 @@ import {
 import { useToast } from '@/hooks/use-toast'
 
 /**
- * Aba "Receita digital" de Configurações — ETAPA 0.
+ * Aba "Receita digital" de Configurações.
  *
- * Duas funções:
- *  1. PRONTIDÃO: quatro itens com ✓ / ✗ e o que fazer em cada um. É a resposta a
- *     "dá para emitir receita digital hoje?", sem a dentista descobrir na hora
- *     de assinar que falta CPF no cadastro dela.
- *  2. CADASTRO da dentista: CPF, CRO número/UF/cidade, especialidade e a
- *     identidade na plataforma. `dentista_cro` (o texto que sai impresso no PDF,
- *     "CRO-SP 108.613") NÃO é tocado aqui — mudar aquele campo mudaria o que já
- *     está impresso nas receitas da clínica.
+ * DUAS COISAS MUDARAM EM 10/12/2026 (migração 0096):
  *
- * O certificado e a identidade na plataforma dependem da Etapa 1: os campos
- * ficam visíveis, mas o texto diz claramente que ainda não há integração. Nada
- * aqui finge que a assinatura digital funciona.
+ *  1. OS DADOS DA DENTISTA NÃO SÃO MAIS DA CLÍNICA. Antes desta mudança, esta
+ *     aba gravava CPF, CRO e especialidade em `configuracoes` — que tem UMA
+ *     linha por chave. Numa clínica com duas dentistas, a segunda sobrescrevia
+ *     o registro da primeira, e a receita sairia assinada com o CRO de outra
+ *     pessoa. Agora grava no PERFIL do usuário logado (`users`).
+ *
+ *  2. O QUEM. A aba mostra os dados de QUEM ESTÁ LOGADO. Coordenador/admin que
+ *     quiser arrumar o cadastro de uma colega faz isso em Configurações →
+ *     Usuários; aqui é sempre "os meus dados".
+ *
+ * CPF e data de nascimento são `hidden` no servidor: chegam ao navegador
+ * apenas para o dono do registro. Por isso, se o servidor não devolver o
+ * valor, a tela diz "não visível" em vez de fingir que está vazio e gravar por
+ * cima.
+ *
+ * O texto do CRO impresso no PDF (`config.dentista_cro`, "CRO-SP 108.613")
+ * continua sendo da clínica e NÃO é alterado por aqui: mudar aquele campo
+ * mudaria o que já está impresso nas receitas emitidas.
  */
 
 const ICONE: Record<ItemProntidao['id'], React.ComponentType<{ className?: string }>> = {
@@ -78,36 +90,92 @@ function Selo({ estado }: { estado: ItemProntidao['estado'] }) {
   )
 }
 
+/** Data no formato do input (AAAA-MM-DD) a partir do que veio do banco. */
+function dataParaInput(valor?: string | null): string {
+  if (!valor) return ''
+  return valor.split(' ')[0].split('T')[0]
+}
+
 export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
   const { toast } = useToast()
+  const { user, refreshUser } = useAuth()
   const [config, setConfig] = useState<ClinicaConfig>(DEFAULT_CONFIGS)
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
 
-  // Cadastro da dentista
+  // Cadastro da dentista — agora é do USUÁRIO, não da clínica.
   const [dentistaNome, setDentistaNome] = useState('')
   const [cpf, setCpf] = useState('')
+  const [nascimento, setNascimento] = useState('')
+  const [sexo, setSexo] = useState('')
   const [croNumero, setCroNumero] = useState('')
   const [croUf, setCroUf] = useState('')
   const [croCidade, setCroCidade] = useState('')
   const [especialidade, setEspecialidade] = useState('')
-  const [usuarioExterno, setUsuarioExterno] = useState('')
+  const [externalId, setExternalId] = useState('')
+  const [emailPerfil, setEmailPerfil] = useState('')
+
+  /**
+   * O servidor mandou CPF/nascimento? Só o dono do registro recebe. Se o campo
+   * vier ausente, o campo do formulário fica desabilitado — em vez de abrir
+   * vazio e, ao salvar, apagar o dado que está lá.
+   */
+  const [cpfVisivel, setCpfVisivel] = useState(false)
+  const [nascimentoVisivel, setNascimentoVisivel] = useState(false)
+
+  /**
+   * Estado real do cadastro na Memed (coleção `memed_prescritor`). `null` =
+   * ainda não há registro, que é o estado normal antes da Etapa 2. Nada aqui
+   * é inventado: se não há registro, a tela diz que não há.
+   */
+  const [registroMemed, setRegistroMemed] = useState<{
+    status_cadastro?: string | null
+    memed_prescritor_id?: string | null
+  } | null>(null)
+
+  const podeEditar = isAdmin || (!!user && user.role !== 'leitura')
 
   useEffect(() => {
     let ativo = true
     setCarregando(true)
-    configuracoesService
-      .getConfigs()
-      .then((c) => {
+    const idUsuario = user?.id
+
+    Promise.all([
+      configuracoesService.getConfigs().catch(() => DEFAULT_CONFIGS),
+      idUsuario ? dentistaUsuarioService.obter(idUsuario).catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([c, perfil]) => {
         if (!ativo) return
-        setConfig(c)
-        setDentistaNome(c.dentista_nome || '')
-        setCpf(c.dentista_cpf ? formatarCpf(c.dentista_cpf) : '')
-        setCroNumero(c.dentista_cro_numero || '')
-        setCroUf((c.dentista_cro_uf || '').toUpperCase())
-        setCroCidade(c.dentista_cro_cidade || '')
-        setEspecialidade(c.dentista_especialidade || '')
-        setUsuarioExterno(c.memed_usuario_externo || '')
+        setConfig(c || DEFAULT_CONFIGS)
+        if (!perfil) return
+        setDentistaNome(perfil.name || '')
+        setEmailPerfil(perfil.email || '')
+        setCroNumero(perfil.dentista_cro_numero || '')
+        setCroUf((perfil.dentista_cro_uf || '').toUpperCase())
+        setCroCidade(perfil.dentista_cro_cidade || '')
+        setEspecialidade(perfil.dentista_especialidade || '')
+        setExternalId(perfil.memed_external_id || '')
+        setSexo(perfil.dentista_sexo || '')
+
+        // `undefined` = o servidor escondeu (não é dono). `''` = vazio mesmo.
+        const cpfRecebido = perfil.dentista_cpf
+        const nascRecebido = perfil.dentista_data_nascimento
+        const veCPF = cpfRecebido !== undefined
+        const veNasc = nascRecebido !== undefined
+        setCpfVisivel(veCPF)
+        setNascimentoVisivel(veNasc)
+        setCpf(veCPF && cpfRecebido ? formatarCpf(cpfRecebido) : '')
+        setNascimento(veNasc ? dataParaInput(nascRecebido) : '')
+
+        // Vínculo com a Memed (pode não existir: é o normal antes da Etapa 2).
+        if (idUsuario) {
+          dentistaUsuarioService
+            .obterVinculoMemed(idUsuario)
+            .then((v) => {
+              if (ativo) setRegistroMemed(v)
+            })
+            .catch(() => {})
+        }
       })
       .catch(() => {
         /* sem configuração carregada a aba mostra o estado vazio, e não trava */
@@ -115,10 +183,11 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
       .finally(() => {
         if (ativo) setCarregando(false)
       })
+
     return () => {
       ativo = false
     }
-  }, [])
+  }, [user?.id])
 
   const dentista = useMemo(
     () => ({
@@ -136,33 +205,72 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
   const prontidao = useMemo(
     () =>
       prontidaoReceitaDigital(dentista, {
-        usuarioExterno,
+        usuarioExterno: externalId,
+        // A assinatura digital (certificado) é da Etapa 2: enquanto não houver
+        // o par de chaves configurado, nada aqui pode dizer que está pronto.
         certificadoConfigurado: false,
         certificadoNome: null,
       }),
-    [dentista, usuarioExterno],
+    [dentista, externalId],
   )
+
+  /** O que a Memed exige do profissional — lista viva, com o que falta. */
+  const faltasPrescritor = useMemo(
+    () =>
+      validarDadosPrescritor({
+        nome: dentistaNome,
+        cpf,
+        cro_numero: croNumero,
+        cro_uf: croUf,
+        especialidade,
+        email: emailPerfil,
+        data_nascimento: nascimento,
+        sexo,
+      }),
+    [dentistaNome, cpf, croNumero, croUf, especialidade, emailPerfil, nascimento, sexo],
+  )
+
+  const estadoMemed = useMemo(() => statusPrescritor(registroMemed), [registroMemed])
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault()
-    if (!isAdmin) return
+    if (!podeEditar || !user?.id) return
     setSalvando(true)
     try {
-      await configuracoesService.saveAllConfigs({
-        dentista_nome: dentistaNome.trim(),
-        dentista_cpf: cpf.trim(),
+      const dados: Parameters<typeof dentistaUsuarioService.salvar>[1] = {
+        name: dentistaNome.trim(),
         dentista_cro_numero: croNumero.trim(),
         dentista_cro_uf: croUf.trim().toUpperCase(),
         dentista_cro_cidade: croCidade.trim(),
         dentista_especialidade: especialidade.trim(),
-        memed_usuario_externo: usuarioExterno.trim(),
-      })
+        dentista_sexo: sexo.trim(),
+      }
+      // SÓ envia CPF e nascimento quando o campo está visível. Se o servidor
+      // escondeu (não é dono), mandar string vazia APAGARIA o dado real.
+      if (cpfVisivel) dados.dentista_cpf = cpf
+      if (nascimentoVisivel) dados.dentista_data_nascimento = nascimento
+
+      // Identidade na Memed: gerada uma vez e nunca recalculada — se mudar, a
+      // Memed passa a tratar esta dentista como outra pessoa e o histórico se
+      // parte. Só geramos quando ainda não existe.
+      const existente = (externalId || '').trim()
+      dados.memed_external_id = existente || externalIdDaDentista({ id: user.id })
+
+      await dentistaUsuarioService.salvar(user.id, dados)
+
       toast({
-        title: 'Dados da receita digital salvos',
-        description: 'O texto do CRO impresso na receita não foi alterado.',
+        title: 'Dados da dentista salvos',
+        description: 'Gravados no seu perfil — não afetam o CRO impresso na receita.',
       })
-      const atual = await configuracoesService.getConfigs()
-      setConfig(atual)
+
+      // Relê para o cabeçalho do app refletir o nome novo.
+      if (refreshUser) await refreshUser()
+      const perfil = await dentistaUsuarioService.obter(user.id)
+      setExternalId(perfil?.memed_external_id || '')
+      if (perfil?.dentista_cpf !== undefined) {
+        setCpfVisivel(true)
+        setCpf(perfil.dentista_cpf ? formatarCpf(perfil.dentista_cpf) : '')
+      }
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
@@ -241,47 +349,127 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
 
           <p className="text-[11px] text-slate-500 pt-1">
             O PDF da receita já fica guardado no prontuário. A assinatura digital (certificado e
-            plataforma) entra na Etapa 1, quando as chaves forem configuradas.
+            plataforma) entra na Etapa 2, quando as chaves forem configuradas.
           </p>
         </CardContent>
       </Card>
 
-      {/* ===== Cadastro da dentista ===== */}
+      {/* ===== Cadastro na Memed ===== */}
+      <Card className="border-slate-200 bg-white shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Stethoscope className="w-4 h-4 text-marca-vermelho" />
+            Cadastro na plataforma de prescrição
+          </CardTitle>
+          <CardDescription className="text-xs break-words">
+            {estadoMemed.titulo} — {estadoMemed.descricao}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {faltasPrescritor.length === 0 ? (
+            <p className="text-[11px] text-emerald-700 flex items-center gap-1">
+              <Check className="h-3 w-3" /> Todos os dados que a plataforma exige estão preenchidos.
+            </p>
+          ) : (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold text-slate-700">
+                Falta para o cadastro ser aceito:
+              </p>
+              <ul className="text-[11px] text-amber-800 space-y-0.5 pl-4 list-disc">
+                {faltasPrescritor.map((f) => (
+                  <li key={String(f.campo)} className="break-words">
+                    <strong>{f.rotulo}</strong> — {f.motivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ===== Cadastro da dentista (do usuário logado) ===== */}
       <form onSubmit={salvar}>
         <Card className="border-slate-200 bg-white shadow-sm">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Stethoscope className="w-4 h-4 text-marca-vermelho" />
-              Dados da dentista
+              Meus dados de dentista
             </CardTitle>
-            <CardDescription className="text-xs">
-              O que a receita digital exige do profissional. O CRO que sai impresso no PDF continua
-              em “Horários &amp; Geral” e não é alterado por aqui.
+            <CardDescription className="text-xs break-words">
+              O que a receita digital exige do profissional. Estes dados são do SEU perfil — cada
+              dentista tem os seus. O CRO que sai impresso no PDF continua em “Horários &amp; Geral”
+              e não é alterado por aqui.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 break-words">
+              Conta: <strong>{emailPerfil || user?.email || '—'}</strong>
+              {user?.role === 'recepcao' && (
+                <span className="block mt-1 text-slate-500">
+                  Perfil de recepção: o cadastro de dentista costuma ser preenchido pelo
+                  administrador, em Configurações → Usuários.
+                </span>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label className="text-xs">Nome do(a) Dentista</Label>
+                <Label className="text-xs">Nome completo</Label>
                 <Input
                   value={dentistaNome}
                   onChange={(e) => setDentistaNome(e.target.value)}
-                  placeholder="Ex.: Dra. Mariana Silva"
+                  placeholder="Ex.: Mariana Silva"
                   className="mt-1 text-xs sm:text-sm"
-                  disabled={!isAdmin}
+                  disabled={!podeEditar}
                 />
+                <p className="text-[11px] text-slate-500 mt-1">Nome e sobrenome.</p>
               </div>
               <div>
-                <Label className="text-xs">CPF da dentista</Label>
+                <Label className="text-xs">CPF</Label>
                 <Input
-                  value={cpf}
+                  value={cpfVisivel ? cpf : ''}
                   onChange={(e) => setCpf(formatarCpf(e.target.value))}
-                  placeholder="000.000.000-00"
+                  placeholder={cpfVisivel ? '000.000.000-00' : 'visível apenas para você'}
                   inputMode="numeric"
                   maxLength={14}
                   className="mt-1 text-xs sm:text-sm"
-                  disabled={!isAdmin}
+                  disabled={!podeEditar || !cpfVisivel}
                 />
+                <p className="text-[11px] text-slate-500 mt-1 flex items-start gap-1">
+                  <ShieldCheck className="h-3 w-3 shrink-0 mt-0.5" />
+                  <span>Protegido: não aparece para outros usuários.</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <Label className="text-xs">Data de nascimento</Label>
+                <Input
+                  type="date"
+                  value={nascimentoVisivel ? nascimento : ''}
+                  onChange={(e) => setNascimento(e.target.value)}
+                  className="mt-1 text-xs sm:text-sm"
+                  disabled={!podeEditar || !nascimentoVisivel}
+                />
+                <p className="text-[11px] text-slate-500 mt-1 flex items-start gap-1">
+                  <ShieldCheck className="h-3 w-3 shrink-0 mt-0.5" />
+                  <span>Protegida: não aparece para outros usuários.</span>
+                </p>
+              </div>
+              <div>
+                <Label className="text-xs">Sexo</Label>
+                <Select value={sexo} onValueChange={setSexo} disabled={!podeEditar}>
+                  <SelectTrigger className="mt-1 text-xs sm:text-sm">
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="feminino">Feminino</SelectItem>
+                    <SelectItem value="masculino">Masculino</SelectItem>
+                    <SelectItem value="outro">Outro</SelectItem>
+                    <SelectItem value="nao_informar">Prefiro não informar</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -294,12 +482,12 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
                   placeholder="108613"
                   inputMode="numeric"
                   className="mt-1 text-xs sm:text-sm"
-                  disabled={!isAdmin}
+                  disabled={!podeEditar}
                 />
               </div>
               <div>
                 <Label className="text-xs">CRO — UF</Label>
-                <Select value={croUf} onValueChange={setCroUf} disabled={!isAdmin}>
+                <Select value={croUf} onValueChange={setCroUf} disabled={!podeEditar}>
                   <SelectTrigger className="mt-1 text-xs sm:text-sm">
                     <SelectValue placeholder="UF" />
                   </SelectTrigger>
@@ -319,7 +507,7 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
                   onChange={(e) => setCroCidade(e.target.value)}
                   placeholder="Americana"
                   className="mt-1 text-xs sm:text-sm"
-                  disabled={!isAdmin}
+                  disabled={!podeEditar}
                 />
               </div>
             </div>
@@ -332,20 +520,20 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
                   onChange={(e) => setEspecialidade(e.target.value)}
                   placeholder="Ex.: Clínica Geral"
                   className="mt-1 text-xs sm:text-sm"
-                  disabled={!isAdmin}
+                  disabled={!podeEditar}
                 />
               </div>
               <div>
                 <Label className="text-xs">Identidade na plataforma de prescrição</Label>
                 <Input
-                  value={usuarioExterno}
-                  onChange={(e) => setUsuarioExterno(e.target.value)}
-                  placeholder="Preenchido na Etapa 1"
-                  className="mt-1 text-xs sm:text-sm"
-                  disabled={!isAdmin}
+                  value={externalId}
+                  readOnly
+                  placeholder="Gerada ao salvar"
+                  className="mt-1 text-xs sm:text-sm bg-slate-50"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Chave da dentista na plataforma. Só é usada quando a integração entrar.
+                  Gerada uma vez e mantida: mudá-la faria a plataforma tratar você como outra pessoa
+                  e perder o histórico.
                 </p>
               </div>
             </div>
@@ -355,7 +543,14 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
               <strong className="break-words">{config.dentista_cro || 'não preenchido'}</strong>
             </div>
 
-            {isAdmin && (
+            {!podeEditar && (
+              <p className="text-[11px] text-amber-800 flex items-start gap-1">
+                <Info className="h-3 w-3 shrink-0 mt-0.5" />
+                <span>Esta conta não altera cadastro. Peça a um administrador.</span>
+              </p>
+            )}
+
+            {podeEditar && (
               <div className="flex justify-end pt-1">
                 <Button
                   type="submit"
@@ -367,7 +562,7 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Salvando…
                     </>
                   ) : (
-                    'Salvar dados da dentista'
+                    'Salvar meus dados'
                   )}
                 </Button>
               </div>
