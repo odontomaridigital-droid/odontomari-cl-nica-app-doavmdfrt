@@ -54,9 +54,10 @@ import { aniversarioDePaciente, textoAniversario } from '@/lib/aniversario'
 import { AnamneseTab } from '@/components/anamnese/AnamneseTab'
 import { ReceitasTab } from '@/components/receitas/ReceitasTab'
 import { OdontogramaInterativo } from '@/components/odontograma/OdontogramaInterativo'
-import { AnexosTab } from '@/components/prontuario/AnexosTab'
-import { ProntuarioFinanceiroTab } from '@/components/prontuario/FinanceiroTab'
-import { ExamesTab } from '@/components/exames/ExamesTab'
+import { AnexosTab, AnexosTabHandle } from '@/components/prontuario/AnexosTab'
+import { ProntuarioFinanceiroTab, FinanceiroTabHandle } from '@/components/prontuario/FinanceiroTab'
+import { AnamneseTabHandle } from '@/components/anamnese/AnamneseTab'
+import { ExamesTab, ExamesTabHandle } from '@/components/exames/ExamesTab'
 import { pedidosExameService } from '@/services/pedidosExame'
 import { construirHistoricoDentes } from '@/lib/odontogramaHistorico'
 import { DitadorProntuario } from '@/components/prontuario/DitadorProntuario'
@@ -77,6 +78,7 @@ import { PlanejamentoNovoDialog } from '@/components/orcamentos/PlanejamentoNovo
 import { BarraAcaoAba } from '@/components/prontuario/BarraAcaoAba'
 import { DocumentosTabHandle } from '@/components/documentos/DocumentosTab'
 import { ReceitasTabHandle } from '@/components/receitas/ReceitasTab'
+import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
 
 /**
  * Passos do tour do Prontuário (texto final do dono, 11/12/2026).
@@ -101,6 +103,9 @@ export const ProntuarioPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { isAdmin, isLeitura, user } = useAuth()
+  // Flag "Pode lançar no financeiro": admin sempre pode; recepção depende dela.
+  // Sem a flag, o botão "Novo Recebimento" nem aparece na barra (só consulta).
+  const podeLancarFinanceiro = usePodeLancarFinanceiro()
   const { toast } = useToast()
 
   const [paciente, setPaciente] = useState<Paciente | null>(null)
@@ -153,6 +158,10 @@ export const ProntuarioPage: React.FC = () => {
   // aba mora na barra fixa, ao lado do label; as abas expõem abrirNovo por ref.
   const receitasRef = React.useRef<ReceitasTabHandle | null>(null)
   const documentosRef = React.useRef<DocumentosTabHandle | null>(null)
+  const anamneseRef = React.useRef<AnamneseTabHandle | null>(null)
+  const examesRef = React.useRef<ExamesTabHandle | null>(null)
+  const anexosRef = React.useRef<AnexosTabHandle | null>(null)
+  const financeiroRef = React.useRef<FinanceiroTabHandle | null>(null)
 
   /** Histórico por dente (FDI) a partir do que já existe: evoluções com dente
       + itens de planejamento. Calculado em memória, sem consulta extra. */
@@ -520,6 +529,12 @@ export const ProntuarioPage: React.FC = () => {
           onNovaEvolucao={isAdmin ? () => setDialogOpen(true) : undefined}
           onNovaReceita={isAdmin ? () => receitasRef.current?.abrirNovo() : undefined}
           onNovoDocumento={isAdmin ? () => documentosRef.current?.abrirNovo() : undefined}
+          onNovaAnamnese={isAdmin ? () => anamneseRef.current?.abrirNovo() : undefined}
+          onNovoExame={isAdmin ? () => examesRef.current?.abrirNovo() : undefined}
+          onNovoRecebimento={
+            podeLancarFinanceiro ? () => financeiroRef.current?.abrirNovo() : undefined
+          }
+          onAnexarArquivo={isAdmin ? () => anexosRef.current?.abrirNovo() : undefined}
         />
         <TabsList className="bg-white border border-slate-200 p-1 flex w-full flex-wrap h-auto justify-start gap-y-1">
           <TabsTrigger
@@ -790,6 +805,7 @@ export const ProntuarioPage: React.FC = () => {
         {/* Tab 4: Anamnese */}
         <TabsContent value="anamnese" className="pt-2">
           <AnamneseTab
+            ref={anamneseRef}
             anamneses={anamneses}
             isAdmin={isAdmin}
             pacienteId={paciente.id}
@@ -826,6 +842,7 @@ export const ProntuarioPage: React.FC = () => {
         {/* Tab: Exames — pedidos de exame radiográfico. Dentista emite; recepção baixa, envia e anexa o resultado. */}
         <TabsContent value="exames" className="pt-2">
           <ExamesTab
+            ref={examesRef}
             pacienteId={paciente.id}
             pacienteNome={paciente.nome}
             pacienteTelefone={paciente.telefone}
@@ -855,12 +872,13 @@ export const ProntuarioPage: React.FC = () => {
 
         {/* Tab: Anexos — RX/fotos/PDFs. Upload e exclusão só admin; recepção vê. */}
         <TabsContent value="anexos" className="pt-2">
-          <AnexosTab pacienteId={paciente.id} />
+          <AnexosTab ref={anexosRef} pacienteId={paciente.id} />
         </TabsContent>
 
         {/* Tab: Financeiro — recebimentos do paciente. Recepção só lê; admin lança e dá baixa. */}
         <TabsContent value="financeiro" className="pt-2">
           <ProntuarioFinanceiroTab
+            ref={financeiroRef}
             pacienteId={paciente.id}
             pacienteNome={paciente.nome}
             isAdmin={isAdmin}

@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Plus, FileText } from 'lucide-react'
+import { Plus, FileText, Upload, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /**
  * BarraAcaoAba — a barra da ficha do paciente que NÃO sai da tela.
+ *
+ * PADRÃO (12/12/2026): um único botão vermelho por aba, aqui; o conteúdo da
+ * aba não repete o botão — só contagem/texto.
  *
  * O PROBLEMA (medido em 11/12/2026, item 6 do pedido)
  * ---------------------------------------------------
@@ -32,6 +35,10 @@ import { Button } from '@/components/ui/button'
  * O nome da aba atual e A AÇÃO PRINCIPAL dela. Não é menu de tudo: é a ação
  * que a pessoa precisa ter à mão. Nas abas sem ação de escrita, ela só mostra
  * onde a pessoa está — barra cheia de botão é ruído.
+ *
+ * PADRÃO APROVADO (usuária, 12/12/2026): NO MÁXIMO UM botão de ação por aba,
+ * aqui no cabeçalho ao lado do label, VERMELHO com TEXTO BRANCO (igual ao
+ * "Novo Planejamento"). Nada de botão dentro do conteúdo da aba.
  */
 export interface PropsBarraAcaoAba {
   aba: string
@@ -45,6 +52,10 @@ export interface PropsBarraAcaoAba {
   onNovaReceita?: () => void
   onNovoDocumento?: () => void
   onNovaAnamnese?: () => void
+  /** Só quem pode lançar no financeiro (flag por usuário); undefined esconde */
+  onNovoRecebimento?: () => void
+  /** Só admin: anexo é arquivo clínico protegido */
+  onAnexarArquivo?: () => void
 }
 
 /** Nome curto e legível da aba — o mesmo que está no botão da aba. */
@@ -72,6 +83,8 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
   onNovaReceita,
   onNovoDocumento,
   onNovaAnamnese,
+  onNovoRecebimento,
+  onAnexarArquivo,
 }) => {
   const reservaRef = useRef<HTMLDivElement | null>(null)
   const [caixa, setCaixa] = useState<{ top: number; left: number; width: number } | null>(null)
@@ -134,9 +147,8 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
       <Button
         type="button"
         size="sm"
-        variant="outline"
         data-barra="nova-evolucao"
-        className="h-8 text-xs"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
         onClick={onNovaEvolucao}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
@@ -161,9 +173,8 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
       <Button
         type="button"
         size="sm"
-        variant="outline"
         data-barra="novo-exame"
-        className="h-8 text-xs"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
         onClick={onNovoExame}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
@@ -175,9 +186,8 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
       <Button
         type="button"
         size="sm"
-        variant="outline"
         data-barra="nova-receita"
-        className="h-8 text-xs"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
         onClick={onNovaReceita}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
@@ -189,9 +199,8 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
       <Button
         type="button"
         size="sm"
-        variant="outline"
         data-barra="novo-documento"
-        className="h-8 text-xs"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
         onClick={onNovoDocumento}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
@@ -203,13 +212,38 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
       <Button
         type="button"
         size="sm"
-        variant="outline"
         data-barra="nova-anamnese"
-        className="h-8 text-xs"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
         onClick={onNovaAnamnese}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
         Nova anamnese
+      </Button>
+    )
+  } else if (aba === 'financeiro' && onNovoRecebimento) {
+    acao = (
+      <Button
+        type="button"
+        size="sm"
+        data-barra="novo-recebimento"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
+        onClick={onNovoRecebimento}
+      >
+        <Plus className="mr-1 h-3.5 w-3.5" />
+        Novo Recebimento
+      </Button>
+    )
+  } else if (aba === 'anexos' && onAnexarArquivo) {
+    acao = (
+      <Button
+        type="button"
+        size="sm"
+        data-barra="anexar-arquivo"
+        className="h-8 bg-marca-vermelho text-xs text-white hover:bg-marca-vermelho-escuro"
+        onClick={onAnexarArquivo}
+      >
+        <Upload className="mr-1 h-3.5 w-3.5" />
+        Anexar arquivo
       </Button>
     )
   }

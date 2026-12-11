@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/dialog'
 import {
   Pill,
-  Plus,
   Trash2,
   Printer,
   MessageCircle,

@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { FileText, Plus, Printer, Send, Eye, Download, PenLine } from 'lucide-react'
+import { FileText, Printer, Send, Eye, Download, PenLine } from 'lucide-react'
 import { DocumentoEmitido, DocumentoModelo } from '@/types'
 import { formatDateBr, createWhatsAppUrl } from '@/lib/formatters'
 import { gerarPdfDocumento, renderizarModelo } from '@/lib/documentoPdf'
@@ -246,16 +246,7 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                 ? 'Emita orientações pós-cirúrgicas, atestados e declarações a partir dos modelos da clínica.'
                 : 'Nenhum documento emitido pelo dentista até o momento.'}
             </p>
-            {isAdmin && (
-              <Button
-                size="sm"
-                className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs mt-3"
-                onClick={abrirNovo}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Emitir Documento
-              </Button>
-            )}
+            {isAdmin && ' Use o botão "Novo documento" no topo da ficha para emitir o primeiro.'}
           </Card>
         ) : (
           <div className="space-y-2.5">
@@ -327,19 +318,6 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                 </CardContent>
               </Card>
             ))}
-
-            {/* Ação de adicionar no fim da lista, como nas outras abas */}
-            {isAdmin && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full border-dashed border-slate-300 text-slate-600 hover:text-marca-vermelho hover:border-marca-vermelho text-xs h-9"
-                onClick={abrirNovo}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Novo documento
-              </Button>
-            )}
           </div>
         )}
 

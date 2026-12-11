@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { forwardRef, useImperativeHandle } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { AnexoPaciente } from '@/types'
 import { anexosService } from '@/services/clinica'
 import { useAuth } from '@/contexts/AuthContext'
@@ -20,12 +21,23 @@ import { hojeIso } from '@/lib/datas'
 import { cn } from '@/lib/utils'
 import { Upload, FileText, Trash2, X, Loader2 } from 'lucide-react'
 
+export interface AnexosTabHandle {
+  abrirNovo: () => void
+}
+
+interface AnexosTabProps {
+  pacienteId: string
+}
+
 /**
  * AnexosTab — RX/fotos (JPG/PNG) e PDFs do prontuário.
  * Upload só para admin; recepção vê a grade e abre em tela cheia, sem botões de edição.
  * Mesmo padrão de upload da foto do paciente (PocketBase files + pb.files.getURL).
+ *
+ * A ação "Anexar arquivo" mora na barra fixa, ao lado do label da aba — um único
+ * botão por seção (pedido da usuária); a aba expõe abrirNovo por ref.
  */
-export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
+export const AnexosTab = forwardRef<AnexosTabHandle, AnexosTabProps>(({ pacienteId }, ref) => {
   const { isAdmin } = useAuth()
   const { toast } = useToast()
   const [itens, setItens] = useState<AnexoPaciente[]>([])
@@ -65,6 +77,13 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
     setArquivo(null)
     if (inputArquivo.current) inputArquivo.current.value = ''
   }
+
+  const abrirNovo = () => {
+    if (!isAdmin) return
+    setDialogoAberto(true)
+  }
+
+  useImperativeHandle(ref, () => ({ abrirNovo }), [abrirNovo])
 
   const escolherArquivo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
@@ -137,15 +156,6 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
 
   return (
     <div className="space-y-3">
-      {isAdmin && (
-        <div className="flex justify-end">
-          <Button size="sm" onClick={() => setDialogoAberto(true)}>
-            <Upload className="h-4 w-4 mr-1.5" />
-            Anexar
-          </Button>
-        </div>
-      )}
-
       {carregando ? (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -155,7 +165,8 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
       ) : itens.length === 0 ? (
         <p className="text-sm text-muted-foreground py-6 text-center">
           Nenhum anexo neste prontuário.
-          {isAdmin && ' Use o botão "Anexar" para adicionar RX, fotos ou PDFs.'}
+          {isAdmin &&
+            ' Use o botão "Anexar arquivo" no topo da ficha para adicionar RX, fotos ou PDFs.'}
         </p>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
@@ -368,4 +379,4 @@ export const AnexosTab: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
       </Dialog>
     </div>
   )
-}
+})
