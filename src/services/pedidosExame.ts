@@ -44,7 +44,9 @@ export interface PedidoExame {
 export const pedidosExameService = {
   async listar(pacienteId: string): Promise<PedidoExame[]> {
     return await pb.collection('pedidos_exame').getFullList<PedidoExame>({
-      filter: `paciente = "${pacienteId}"`,
+      // Exclusão lógica (mig 0098): pedido excluído some da lista, sem apagar
+      // o registro do banco (rastro de quem/quando).
+      filter: `paciente = "${pacienteId}" && excluida_em = ""`,
       expand: 'dentista',
       // Ordena por id, NÃO por created (correção de 10/12/2026): a coleção
       // nasceu sem os campos de sistema created/updated (migração 0090) e o
@@ -171,6 +173,49 @@ export const pedidosExameService = {
       status: 'enviado',
     })
     registrarLog('editou', 'prontuario', 'Marcou o pedido de exame como enviado ao paciente', id)
+    return atualizado
+  },
+
+  /**
+   * Editar pedido (mig 0098): muda exames/hipótese/urgência e grava o rastro
+   * de quem/quando editou. O PDF é regenerado pela tela depois de editar.
+   */
+  async editar(
+    id: string,
+    dados: { exames: ExamePedido[]; hipotese?: string; urgencia?: UrgenciaPedido },
+  ): Promise<PedidoExame> {
+    const corpo: Record<string, unknown> = {
+      exames: dados.exames,
+      editada_em: new Date().toISOString(),
+      editada_por: pb.authStore.record?.id || '',
+    }
+    if (dados.hipotese !== undefined) corpo.hipotese = dados.hipotese.trim() || ''
+    if (dados.urgencia) corpo.urgencia = dados.urgencia
+    const atualizado = await pb.collection('pedidos_exame').update<PedidoExame>(id, corpo)
+    registrarLog(
+      'editou',
+      'prontuario',
+      `Editou pedido de exame radiográfico (${dados.exames.length} exame(s))`,
+      id,
+    )
+    return atualizado
+  },
+
+  /**
+   * Excluir pedido — EXCLUSÃO LÓGICA (mig 0098): o registro (e o PDF) ficam no
+   * banco com rastro de quem excluiu e quando; some só da lista da ficha.
+   */
+  async excluir(id: string): Promise<PedidoExame> {
+    const atualizado = await pb.collection('pedidos_exame').update<PedidoExame>(id, {
+      excluida_em: new Date().toISOString(),
+      excluida_por: pb.authStore.record?.id || '',
+    })
+    registrarLog(
+      'excluiu',
+      'prontuario',
+      'Excluiu pedido de exame (registro mantido com rastro)',
+      id,
+    )
     return atualizado
   },
 }
