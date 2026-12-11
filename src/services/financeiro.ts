@@ -210,13 +210,16 @@ export const receitasService = {
 export const parcelasService = {
   async getByReceita(receitaId: string): Promise<ParcelaFinanceira[]> {
     return await pb.collection('financeiro_parcelas').getFullList<ParcelaFinanceira>({
-      filter: `receita = "${receitaId}"`,
+      // Exclusão lógica (mig 0098): parcela excluída some das listagens
+      filter: `receita = "${receitaId}" && excluida_em = ""`,
       sort: 'numero',
     })
   },
 
   async getAll(): Promise<ParcelaFinanceira[]> {
     return await pb.collection('financeiro_parcelas').getFullList<ParcelaFinanceira>({
+      // Exclusão lógica (mig 0098): parcela excluída some das listagens
+      filter: 'excluida_em = ""',
       expand: 'receita,receita.paciente,receita.area,receita.orcamento,pago_por',
       sort: 'vencimento,-created',
     })
@@ -259,6 +262,47 @@ export const parcelasService = {
       'editou',
       'financeiro',
       `Parcela ${updated.numero} reaberta (estorno da baixa)`,
+      id,
+    )
+    return updated
+  },
+
+  /**
+   * Editar parcela (mig 0098): valor e/ou vencimento, com rastro de quem/quando
+   * editou. Não mexe em status nem na baixa — isso segue pelos botões próprios.
+   */
+  async editar(
+    id: string,
+    dados: { valor: number; vencimento: string },
+  ): Promise<ParcelaFinanceira> {
+    const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
+      valor: dados.valor,
+      vencimento: isoDate(dados.vencimento),
+      editada_em: new Date().toISOString(),
+      editada_por: usuarioAtualId(),
+    })
+    registrarLog(
+      'editou',
+      'financeiro',
+      `Parcela ${updated.numero}/${updated.total_parcelas} editada (R$ ${updated.valor?.toFixed(2)}, venc. ${somenteData(updated.vencimento)})`,
+      id,
+    )
+    return updated
+  },
+
+  /**
+   * Excluir parcela — EXCLUSÃO LÓGICA (mig 0098): a parcela fica no banco com
+   * rastro de quem excluiu e quando; some apenas das listagens (filtros acima).
+   */
+  async excluir(id: string): Promise<ParcelaFinanceira> {
+    const updated = await pb.collection('financeiro_parcelas').update<ParcelaFinanceira>(id, {
+      excluida_em: new Date().toISOString(),
+      excluida_por: usuarioAtualId(),
+    })
+    registrarLog(
+      'excluiu',
+      'financeiro',
+      `Parcela ${updated.numero}/${updated.total_parcelas} excluída (registro mantido com rastro)`,
       id,
     )
     return updated
