@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { ItensPlanejamentoEditor } from '@/components/orcamentos/ItensPlanejamentoEditor'
+import { OdontogramaPlanejamento } from '@/components/orcamentos/OdontogramaPlanejamento'
 import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedimentoLivre'
 import { CampoComIA } from '@/components/voz/CampoComIA'
 import { SeletorPaciente } from '@/components/pacientes/SeletorPaciente'
@@ -64,11 +65,14 @@ export const PlanejamentoNovoDialog: React.FC<Props> = ({
 
   // Catálogo de procedimentos — carregado quando o diálogo abre.
   useEffect(() => {
-    if (!open) return
-    procedimentosService
-      .getAll(true)
-      .then(setProcedimentos)
-      .catch(() => {})
+    if (open) {
+      procedimentosService
+        .getAll(true)
+        .then(setProcedimentos)
+        .catch(() => {
+          // sem catálogo: o teclado livre e o campo de texto seguem funcionando
+        })
+    }
   }, [open])
 
   // Ao abrir: paciente de quem abriu, data de hoje e itens zerados.
@@ -170,6 +174,29 @@ export const PlanejamentoNovoDialog: React.FC<Props> = ({
                 itens={itens}
                 onChange={setItens}
                 procedimentos={procedimentos}
+                topo={
+                  <OdontogramaPlanejamento
+                    className="mb-3 overflow-x-auto pb-1"
+                    procedimentos={procedimentos}
+                    itens={itens}
+                    onEscolher={(dente, proc) =>
+                      setItens((atual) => {
+                        const semVazio = atual.filter(
+                          (it, i) => !(i === 0 && it.procedimento.trim() === '' && !it.valor),
+                        )
+                        return [
+                          ...semVazio,
+                          {
+                            procedimento: proc.nome,
+                            valor: proc.valor || 0,
+                            dente,
+                            procedimento_id: proc.id,
+                          },
+                        ]
+                      })
+                    }
+                  />
+                }
               />
             </div>
 

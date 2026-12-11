@@ -27,6 +27,12 @@ import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento
  *   primeiro caractere digitado: um item editado não pode continuar dizendo
  *   que é o procedimento do catálogo X. A linha avisa "texto livre" e quem
  *   salva é avisado antes (useAvisoProcedimentoLivre).
+ *
+ * PLANEJAR NO DENTE (12/12/2026) — slot `topo`
+ * --------------------------------------------
+ * O diálogo de novo planejamento passa um ReactNode que entra ACIMA da lista
+ * de itens: o odontograma do "planejar no dente". Editor continua igual nas
+ * outras telas (edição/detalhe) — quem não passa `topo` não vê nada novo.
  */
 interface Props {
   itens: ItemOrcamento[]
@@ -36,6 +42,8 @@ interface Props {
   mostrarTotal?: boolean
   /** Esconde os botões de incluir/remover (planejamento fechado) */
   somenteLeitura?: boolean
+  /** Conteúdo acima da lista de itens (odontograma do "planejar no dente") */
+  topo?: React.ReactNode
 }
 
 export const ItensPlanejamentoEditor: React.FC<Props> = ({
@@ -44,6 +52,7 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
   procedimentos,
   mostrarTotal = true,
   somenteLeitura = false,
+  topo,
 }) => {
   // Texto cru do campo de valor enquanto a pessoa digita: formatar a cada
   // tecla embaralha o cursor, então o campo só é reformatado ao sair dele.
@@ -99,6 +108,8 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
 
   return (
     <div className="space-y-2">
+      {topo}
+
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Label className="text-xs font-semibold uppercase tracking-wider text-slate-700">
           Procedimentos &amp; Itens do Planejamento
