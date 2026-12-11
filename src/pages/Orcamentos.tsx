@@ -528,13 +528,15 @@ export const OrcamentosPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-16 md:pb-8">
-      {/* Header — fixo no desktop (11/12/2026).
+      {/* Header.
           Relato: ao rolar a lista o botão "Novo Planejamento" desaparecia.
-          `md:sticky` só vale de 768 px para cima, onde a rolagem acontece
-          dentro do <main> (Layout.tsx). No celular quem rola é a página e o
-          topo já é ocupado pelo cabeçalho do app — lá a ação do topo sai de
-          vista e quem resolve é o botão do fim da lista (padrão do dono). */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200 md:sticky md:top-0 md:z-20">
+          Deixar este cabeçalho fixo (`sticky`) foi testado em 11/12/2026 e
+          NÃO funciona: o <main> do Layout tem `md:overflow-y-auto` e não é
+          ele que rola (quem rola é a janela), então o sticky fica preso a um
+          contêiner que nunca desliza — medido em 1.440 px: depois de rolar
+          129 px o cabeçalho estava em -97 px.
+          A solução é o botão do FIM DA LISTA, largura total (padrão do dono). */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
             <DollarSign className="w-6 h-6 text-marca-vermelho" />
