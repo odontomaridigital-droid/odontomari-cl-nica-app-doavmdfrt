@@ -611,6 +611,31 @@ export const prontuariosService = {
     registrarLog('excluiu', 'consulta', `Excluiu prontuário (id ${id})`, id)
     return ok
   },
+
+  /**
+   * Cancelar uma evolução clínica (admin) — EXCLUSÃO LÓGICA (mig 0098):
+   * a evolução nunca sai do histórico; fica marcada/riscada com o rastro
+   * de quem cancelou e quando.
+   */
+  async cancelar(id: string): Promise<Prontuario> {
+    const atualizada = await pb.collection('prontuarios').update<Prontuario>(
+      id,
+      {
+        cancelada_em: new Date().toISOString(),
+        cancelada_por: pb.authStore.record?.id || '',
+      },
+      {
+        expand: 'consulta',
+      },
+    )
+    registrarLog(
+      'excluiu',
+      'consulta',
+      `Cancelou evolução clínica de ${formatarDataCurta(atualizada.data)} (registro mantido no histórico)`,
+      atualizada.id,
+    )
+    return atualizada
+  },
 }
 
 // =================== ORÇAMENTOS ===================
@@ -870,6 +895,9 @@ export const anamnesesService = {
       id,
       {
         ...data,
+        // Rastro de edição (mig 0098) — quem/quando da última edição
+        editada_em: new Date().toISOString(),
+        editada_por: pb.authStore.record?.id || '',
         ...(data.data && !data.data.includes('T') ? { data: `${data.data} 00:00:00.000Z` } : {}),
       },
       {
@@ -885,10 +913,17 @@ export const anamnesesService = {
     return updated
   },
 
-  async delete(id: string): Promise<boolean> {
-    const ok = await pb.collection('anamneses').delete(id)
-    registrarLog('excluiu', 'anamnese', `Excluiu anamnese (id ${id})`, id)
-    return ok
+  /**
+   * Excluir anamnese — EXCLUSÃO LÓGICA (mig 0098): o registro sai da lista
+   * mas fica no banco com rastro de quem excluiu e quando.
+   */
+  async excluir(id: string): Promise<boolean> {
+    await pb.collection('anamneses').update<Anamnese>(id, {
+      excluida_em: new Date().toISOString(),
+      excluida_por: pb.authStore.record?.id || '',
+    })
+    registrarLog('excluiu', 'anamnese', `Excluiu anamnese (registro mantido com rastro)`, id)
+    return true
   },
 }
 
@@ -1251,6 +1286,38 @@ export const documentosEmitidosService = {
     return criado
   },
 
+  /**
+   * Editar documento emitido (mig 0098): grava o rastro de quem/quando
+   * editou, junto com o novo corpo/título.
+   */
+  async editar(id: string, data: { titulo?: string; corpo: string }): Promise<DocumentoEmitido> {
+    const atualizado = await pb.collection('documentos_emitidos').update<DocumentoEmitido>(id, {
+      ...data,
+      editada_em: new Date().toISOString(),
+      editada_por: pb.authStore.record?.id || '',
+    })
+    registrarLog('editou', 'paciente', `Editou documento emitido "${atualizado.titulo}"`, id)
+    return atualizado
+  },
+
+  /**
+   * Excluir documento emitido — EXCLUSÃO LÓGICA (mig 0098): some da lista
+   * mas fica no banco com rastro de quem excluiu e quando.
+   */
+  async excluir(id: string): Promise<boolean> {
+    await pb.collection('documentos_emitidos').update<DocumentoEmitido>(id, {
+      excluida_em: new Date().toISOString(),
+      excluida_por: pb.authStore.record?.id || '',
+    })
+    registrarLog(
+      'excluiu',
+      'paciente',
+      `Excluiu documento emitido (registro mantido com rastro)`,
+      id,
+    )
+    return true
+  },
+
   async marcarEnviado(id: string, canal: string): Promise<DocumentoEmitido> {
     const atualizado = await pb.collection('documentos_emitidos').update<DocumentoEmitido>(id, {
       enviado_em: new Date().toISOString(),
@@ -1341,7 +1408,9 @@ export const receitasService = {
 
   async getByPaciente(pacienteId: string): Promise<Receita[]> {
     return await pb.collection('receitas').getFullList<Receita>({
-      filter: `paciente = "${pacienteId}"`,
+      // Exclusão lógica (mig 0096): receita excluída some da lista, sem
+      // apagar do banco.
+      filter: `paciente = "${pacienteId}" && excluida_em = ""`,
       expand: 'autor',
       sort: '-data,-created',
     })
@@ -1403,10 +1472,18 @@ export const receitasService = {
     return updated
   },
 
-  async delete(id: string): Promise<boolean> {
-    const ok = await pb.collection('receitas').delete(id)
-    registrarLog('excluiu', 'receita', `Excluiu receita (id ${id})`, id)
-    return ok
+  /**
+   * Excluir receita — EXCLUSÃO LÓGICA usando os campos que JÁ existem
+   * (excluida_em/excluida_por, migração 0096): some da lista, nunca apaga
+   * do banco. NÃO usar o delete físico do PocketBase.
+   */
+  async excluir(id: string): Promise<boolean> {
+    await pb.collection('receitas').update<Receita>(id, {
+      excluida_em: new Date().toISOString(),
+      excluida_por: pb.authStore.record?.id || '',
+    })
+    registrarLog('excluiu', 'receita', `Excluiu receita (registro mantido com rastro)`, id)
+    return true
   },
 }
 
@@ -1928,7 +2005,9 @@ export const configuracoesService = {
 export const anexosService = {
   async listar(pacienteId: string): Promise<AnexoPaciente[]> {
     return await pb.collection('anexos').getFullList<AnexoPaciente>({
-      filter: `paciente = "${pacienteId}"`,
+      // Exclusão lógica (mig 0098): anexo excluído some da lista, sem
+      // apagar o arquivo do banco.
+      filter: `paciente = "${pacienteId}" && excluida_em = ""`,
       sort: '-data,-created',
     })
   },
@@ -1957,15 +2036,22 @@ export const anexosService = {
     return criado
   },
 
+  /**
+   * Excluir anexo — EXCLUSÃO LÓGICA (mig 0098): o registro (e o arquivo)
+   * ficam no banco com rastro de quem excluiu e quando; some só da lista.
+   */
   async excluir(id: string, info?: string): Promise<boolean> {
-    const ok = await pb.collection('anexos').delete(id)
+    await pb.collection('anexos').update<AnexoPaciente>(id, {
+      excluida_em: new Date().toISOString(),
+      excluida_por: pb.authStore.record?.id || '',
+    })
     registrarLog(
       'excluiu',
       'prontuario',
-      `Excluiu anexo do prontuário${info ? ` - ${info}` : ''}`,
+      `Excluiu anexo do prontuário (registro mantido com rastro)${info ? ` - ${info}` : ''}`,
       id,
     )
-    return ok
+    return true
   },
 
   /**
