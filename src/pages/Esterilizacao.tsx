@@ -49,6 +49,7 @@ import { pacientesService } from '@/services/clinica'
 import { Paciente } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { TourEsterilizacao } from '@/components/esterilizacao/TourEsterilizacao'
+import { VideoAjudaEsterilizacao } from '@/components/esterilizacao/VideoAjudaEsterilizacao'
 
 /**
  * Esterilização — módulo de conformidade da RDC Anvisa 1002/2025.
@@ -276,14 +277,18 @@ export const EsterilizacaoPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-marca-vermelho" />
-          Esterilização e Rastreabilidade
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Registro de cargas da autoclave conforme a RDC Anvisa 1002/2025. Guarda de 5 anos.
-        </p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-marca-vermelho" />
+            Esterilização e Rastreabilidade
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Registro de cargas da autoclave conforme a RDC Anvisa 1002/2025. Guarda de 5 anos.
+          </p>
+        </div>
+        {/* Vídeo de ajuda: aparece para TODOS os perfis, inclusive leitura. */}
+        <VideoAjudaEsterilizacao />
       </div>
 
       {/* alerta do indicador biológico */}
