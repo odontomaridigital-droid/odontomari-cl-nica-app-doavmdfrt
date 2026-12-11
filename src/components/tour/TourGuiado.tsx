@@ -166,14 +166,23 @@ export const TourGuiado: React.FC<{
   }, [tela])
 
   // ---------- primeira visita ----------
+  // O agendamento NÃO mora no efeito: no React StrictMode (build de
+  // desenvolvimento) cada efeito monta, desmonta e monta de novo. Marcar
+  // "já abri" ANTES de abrir, e cancelar o timer na limpeza, deixava telas
+  // como o Prontuário sem tour: ali o componente só monta DEPOIS do
+  // carregamento, e o ciclo duplo do StrictMode pegava justo essa montagem.
+  // Por isso a trava (autoIniciado) é marcada só quando o tour ABRE de fato,
+  // e o efeito que não abriu continua valendo para a passada seguinte.
   useEffect(() => {
     if (!pronto || autoIniciado.current) return
-    autoIniciado.current = true
     if (jaViu(tela)) return
-    const t = window.setTimeout(iniciar, 350)
+    const t = window.setTimeout(() => {
+      if (autoIniciado.current) return
+      autoIniciado.current = true
+      iniciar()
+    }, 350)
     return () => window.clearTimeout(t)
   }, [pronto, iniciar, tela])
-
   // ---------- entrar no passo: ações e localização do elemento ----------
   useEffect(() => {
     if (!aberto) return
