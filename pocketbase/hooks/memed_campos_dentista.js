@@ -13,33 +13,37 @@
 // create, update, realtime), então não existe caminho lateral: quem não é o
 // dono nunca recebe o valor, em rota nenhuma.
 //
-// QUEM CONTINUA VENDO TUDO: superusuário (o painel do Skip Cloud). Isso é
-// intencional — é o mesmo nível de acesso que abre o banco direto, e o admin do
-// produto precisa dele para suporte.
+// QUEM TAMBÉM VÊ: superusuário (painel do Skip Cloud). É intencional — é o
+// mesmo nível de acesso que abre o banco direto, e o suporte do produto precisa
+// dele.
 //
-// ⚠ ESTE ARQUIVO É SÍNCRONO DE PROPÓSITO. O VM dos hooks (goja) não tem event
-// loop: um handler `async` engole o erro e o código depois do `await e.next()`
-// nunca roda (medido em 06/12/2026 neste mesmo projeto). Aqui: sem async, sem
-// await, e `e.next()` por último.
+// ⚠ DOIS ERROS QUE ESTE ARQUIVO JÁ EVITA (não repetir):
+//
+//  1. `e.requestInfo` NESTE EVENTO É PROPRIEDADE, NÃO FUNÇÃO. O tipo é
+//     `RecordEnrichEvent { app, requestInfo?: RequestInfo }` (types.d.ts do
+//     PocketBase v0.23). Chamar `e.requestInfo()` estoura TypeError, o catch
+//     engole e o CPF some até para a dona — a tela mostraria "não visível" e
+//     ninguém desconfiaria do hook. Também pode ser `undefined` (serialização
+//     sem requisição, ex.: realtime interno), e aí a resposta certa é esconder.
+//
+//  2. O VM dos hooks (goja) NÃO tem event loop: handler `async` engole o erro e
+//     código depois do `await e.next()` nunca roda (medido em 06/12/2026 neste
+//     projeto). Aqui: sem async, sem await, `e.next()` por último.
 onRecordEnrich((e) => {
   try {
-    const info = e.requestInfo()
+    const info = e.requestInfo // ← propriedade, NÃO e.requestInfo()
     const auth = info && info.auth ? info.auth : null
-    const dono = !!(auth && e.record && auth.id === e.record.id)
-    // Superusuário já recebe tudo (não é afetado por `hidden`); a condição
-    // explícita serve para a leitura ficar óbvia para quem manter o arquivo.
-    if (!dono) {
-      // Sem dono não há nada a fazer: `hidden` já os esconde. O unhide é que
-      // precisa ser explícito.
-      e.next()
-      return
+    const ehDono = !!(auth && e.record && auth.id === e.record.id)
+    if (ehDono) {
+      e.record.unhide('dentista_cpf')
+      e.record.unhide('dentista_data_nascimento')
     }
-    e.record.unhide('dentista_cpf')
-    e.record.unhide('dentista_data_nascimento')
+    // Não sendo dono, nada a fazer: `hidden` já os esconde. O state padrão é
+    // o seguro, então qualquer falha acima também esconde.
   } catch (_) {
-    // Falha ao ler o contexto da requisição NÃO pode abrir o campo: em caso
-    // de dúvida, esconde (o estado padrão é escondido). Também não pode
-    // derrubar a resposta — o hook roda em toda serialização de `users`.
+    // Nunca derruba a resposta: este hook roda em toda leitura de `users`, e
+    // um erro aqui deixaria a clínica sem lista de usuários. Em dúvida,
+    // esconde — que é o padrão quando `unhide` não é chamado.
   }
   e.next()
 }, 'users')
