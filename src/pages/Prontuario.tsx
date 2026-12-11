@@ -941,7 +941,12 @@ export const ProntuarioPage: React.FC = () => {
         paciente={paciente}
         onOpenChange={setDadosPacienteOpen}
         onSalvo={(salvo) => {
-          setPaciente(salvo)
+          // Atualização LEVE: o retorno do update vem enxuto — recarrega o
+          // registro completo pelo id (a ficha pode usar qualquer campo).
+          pacientesService
+            .getAtualizado(salvo.id)
+            .then((completo) => setPaciente(completo))
+            .catch(() => setPaciente(salvo))
           toast({ title: 'Dados do paciente atualizados!', description: salvo.nome })
         }}
         onErro={(title, description) => toast({ title, description, variant: 'destructive' })}

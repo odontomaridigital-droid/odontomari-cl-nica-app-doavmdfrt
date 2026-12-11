@@ -81,6 +81,12 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
   const [saving, setSaving] = useState<boolean>(false)
   // Último atendimento do paciente em edição (só aparece ao editar).
   const [ultimo, setUltimo] = useState<Consulta | null>(null)
+  // Lista de pacientes chega enxuta (só os campos do card) para carregar
+  // rápido na conexão da usuária — quando o diálogo abre para EDITAR, busca
+  // o registro COMPLETO pelo id antes de preencher (senão salvar gravaria
+  // vazio em cima dos ~40 campos que a lista não trouxe).
+  const [completo, setCompleto] = useState<Paciente | null>(null)
+  const [carregandoCompleto, setCarregandoCompleto] = useState(false)
 
   const handleFotoEscolhida = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -155,9 +161,34 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
    * abre (open + paciente mudam) — assim, reabrindo para outro paciente ou
    * para o mesmo depois de salvar, os campos sempre partem do registro atual.
    */
+  // Registro completo: ao abrir para edição, busca o registro inteiro pelo id
+  // (a lista só entregou o resumo do card). Falha = usa o resumo, como antes.
+  useEffect(() => {
+    if (!open || !paciente) {
+      setCompleto(null)
+      return
+    }
+    let vivo = true
+    setCarregandoCompleto(true)
+    pacientesService
+      .getById(paciente.id)
+      .then((p) => {
+        if (vivo) setCompleto(p)
+      })
+      .catch(() => {
+        if (vivo) setCompleto(paciente)
+      })
+      .finally(() => {
+        if (vivo) setCarregandoCompleto(false)
+      })
+    return () => {
+      vivo = false
+    }
+  }, [open, paciente])
+
   useEffect(() => {
     if (!open) return
-    const p = paciente
+    const p = completo
     if (p) {
       setFormData({
         nome: p.nome || '',
@@ -220,7 +251,7 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
       // Último atendimento (linha informativa do formulário da tela Pacientes).
       setUltimo(null)
       consultasService
-        .getByPaciente(p.id)
+        .getByPaciente(p.id, { fields: 'id,data,hora_inicio,status' })
         .then((todas) => {
           const realizadas = todas.filter((c) => c.status === 'realizada')
           realizadas.sort(
@@ -260,6 +291,9 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Editando: não salvar enquanto o registro completo não chegou (salvaria
+    // vazio em cima dos campos que a lista enxuta não trouxe).
+    if (carregandoCompleto) return
     if (!formData.nome.trim() || !formData.telefone.trim()) {
       onErro('Campos obrigatórios', 'Nome e telefone são obrigatórios.')
       return
@@ -756,9 +790,9 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
             <Button
               type="submit"
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white"
-              disabled={saving}
+              disabled={saving || carregandoCompleto}
             >
-              {saving ? 'Salvando...' : 'Salvar Paciente'}
+              {saving || carregandoCompleto ? 'Salvando...' : 'Salvar Paciente'}
             </Button>
           </DialogFooter>
         </form>

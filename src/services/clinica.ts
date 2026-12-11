@@ -67,8 +67,23 @@ const nomePacientePorId = async (id: string): Promise<string> => {
 // (agenda, oportunidades, prontuário, financeiro…). Ficam visíveis apenas na
 // aba "Arquivados" da tela de Pacientes, exclusiva do administrador.
 export const pacientesService = {
+  /**
+   * Campos que as LISTAS usam (Pacientes, Agenda, Financeiro, Marketing…).
+   * Q4/Spinner (11/12/2026): o registro completo de paciente chegou a ~1,5 KB
+   * por linha (45+ campos, muitos com JSON `extras` da importação) e a lista
+   * inteira ficou em ~720 KB — num 4G fraco isso mantinha a tela de Pacientes
+   * no spinner por muito tempo (os logs do 11/12 mostraram 100 ms de servidor
+   * e a resposta chegando 7 s depois). A tela só desenha: nome, telefone,
+   * nascimento, e-mail, cpf, foto, origem, data de cadastro e o id para abrir
+   * a ficha — o resto (endereço, convênio, responsável, anotações) é buscado
+   * PELO ID quando alguém abre a ficha (getById/DialogPaciente).
+   */
+  CAMPOS_LISTA:
+    'id,collectionId,collectionName,nome,telefone,cpf,email,data_nascimento,foto,origem,origem_complemento,created',
+
   async getAll(): Promise<Paciente[]> {
     return await pb.collection('pacientes').getFullList<Paciente>({
+      fields: this.CAMPOS_LISTA,
       filter: 'motivo_arquivamento = ""',
       sort: 'nome',
     })
@@ -77,7 +92,7 @@ export const pacientesService = {
   /** Somente os campos que as listas de Oportunidades usam: payload menor, tela mais rápida. */
   async getAllParaOportunidades(): Promise<Paciente[]> {
     return await pb.collection('pacientes').getFullList<Paciente>({
-      fields: 'id,nome,telefone,data_nascimento,foto,origem,origem_complemento',
+      fields: this.CAMPOS_LISTA,
       filter: 'motivo_arquivamento = ""',
       sort: 'nome',
     })
@@ -98,7 +113,7 @@ export const pacientesService = {
    */
   async getIndiceBusca(): Promise<Paciente[]> {
     const lista = await pb.collection('pacientes').getFullList<Paciente>({
-      fields: 'id,nome,telefone,cpf,created',
+      fields: this.CAMPOS_LISTA,
       filter: 'motivo_arquivamento = ""',
       sort: 'nome',
     })
@@ -129,6 +144,7 @@ export const pacientesService = {
     const q = query.trim()
     if (!q) return this.getAll()
     return await pb.collection('pacientes').getFullList<Paciente>({
+      fields: this.CAMPOS_LISTA,
       filter: `motivo_arquivamento = "" && (nome ~ "${q}" || telefone ~ "${q}" || cpf ~ "${q}")`,
       sort: 'nome',
     })
@@ -137,6 +153,7 @@ export const pacientesService = {
   /** Pacientes arquivados (aba exclusiva do administrador). */
   async getArquivados(): Promise<Paciente[]> {
     return await pb.collection('pacientes').getFullList<Paciente>({
+      fields: this.CAMPOS_LISTA,
       filter: 'motivo_arquivamento != ""',
       sort: 'nome',
     })
@@ -177,7 +194,19 @@ export const pacientesService = {
   },
 
   async getById(id: string): Promise<Paciente> {
+    // Sem `fields`: a ficha/edição (DialogPaciente) precisa de TODOS os campos —
+    // é daqui que vêm endereço, convênio, responsável, anotações etc. As LISTAS
+    // é que usam CAMPOS_LISTA (payload enxuto) — nunca o contrário.
     return await pb.collection('pacientes').getOne<Paciente>(id)
+  },
+
+  /**
+   * O mesmo registro completo, mas sem o corpo pesado do upload (JSON `extras`
+   * da importação, endereço textual duplicado): suficiente para o estado
+   * `paciente` do Prontuário quando o DialogPaciente salva por cima.
+   */
+  async getAtualizado(id: string): Promise<Paciente> {
+    return await pb.collection('pacientes').getOne<Paciente>(id, { fields: this.CAMPOS_LISTA })
   },
 
   async create(
@@ -357,6 +386,12 @@ export const consultasService = {
    * Consultas antigas importadas do sistema anterior vieram com status
    * "agendada" mesmo tendo acontecido; só falta e cancelamento ficam de fora.
    */
+  /**
+   * Q4/Spinner (11/12/2026): a coluna "Último atendimento" da tela Pacientes
+   * usa isto — mantido pelo mesmo helper que a Agenda/Oportunidades usam, mas
+   * agora com fields mínimos (o transporte era 4+ páginas de consultas com
+   * observacoes/tipos, o suficiente para saturar a conexão da usuária).
+   */
   async getUltimasRealizadas(): Promise<Consulta[]> {
     return await ultimosAtendimentosPorPaciente().then((mapa) => Object.values(mapa))
   },
@@ -384,11 +419,17 @@ export const consultasService = {
     })
   },
 
-  async getByPaciente(pacienteId: string): Promise<Consulta[]> {
+  /**
+   * `opcoes.fields` opcional (Q4/Spinner): quem só precisa de data/hora/status
+   * (linha "último atendimento" do diálogo de paciente) traz o mínimo — o
+   * histórico completo com expand/observacoes é caro na conexão da usuária.
+   */
+  async getByPaciente(pacienteId: string, opcoes?: { fields?: string }): Promise<Consulta[]> {
     return await pb.collection('consultas').getFullList<Consulta>({
       filter: `paciente = "${pacienteId}"`,
       expand: 'tipo_atendimento',
       sort: '-data,-hora_inicio',
+      ...(opcoes?.fields ? { fields: opcoes.fields } : {}),
     })
   },
 

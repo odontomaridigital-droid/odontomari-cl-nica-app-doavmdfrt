@@ -41,11 +41,16 @@ export function ultimoAtendimentoPorPaciente(consultas: Consulta[]): Record<stri
  */
 export async function ultimosAtendimentosPorPaciente(): Promise<Record<string, Consulta>> {
   const hoje = hojeIso()
+  // Q4/Spinner (11/12/2026): a lista de Pacientes só mostra DATA e HORA do
+  // último atendimento — mas a busca trazia observacoes, duração e tipos de
+  // TODAS as consultas passadas do histórico (4+ páginas de 1.000 registros:
+  // 17:23:10 → 17:23:24 nos logs), e esse transporte saturava a conexão da
+  // usuária com a tela ainda no spinner. Os campos ficam só os que a coluna
+  // desenha — o resto de cada consulta é buscado pelo id quando necessário.
   const consultas = await pb.collection('consultas').getFullList<Consulta>({
     filter: `(status = 'realizada' || status = 'agendada' || status = 'confirmada') && data < "${hoje}"`,
     sort: '-data,-hora_inicio',
-    fields:
-      'id,paciente,data,hora_inicio,hora_fim,duracao_minutos,status,observacoes,tipo_atendimento',
+    fields: 'id,paciente,data,hora_inicio,status',
   })
   return ultimoAtendimentoPorPaciente(consultas)
 }

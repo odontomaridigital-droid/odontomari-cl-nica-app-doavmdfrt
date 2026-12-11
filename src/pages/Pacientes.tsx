@@ -93,7 +93,6 @@ export const PacientesPage: React.FC = () => {
   // Último atendimento de cada paciente — 1 busca única de consultas realizadas,
   // derivada em memória (mesmo padrão de src/lib/oportunidades.ts), sem N+1.
   const [ultimos, setUltimos] = useState<Record<string, Consulta>>({})
-  const [carregandoUltimos, setCarregandoUltimos] = useState<boolean>(true)
 
   // S2 — abre o diálogo de arquivamento; busca consultas futuras para avisar.
   const handleAbrirArquivar = async (p: Paciente, e: React.MouseEvent) => {
@@ -189,16 +188,15 @@ export const PacientesPage: React.FC = () => {
   }, [])
 
   // Consultas realizadas — busca ÚNICA (sem N+1); a "última" de cada paciente é
-  // derivada em memória. Recarrega junto com a lista (ex.: após nova consulta).
+  // derivada em memória. Q4/Spinner: SEGUNDO PLANO — a lista de pacientes
+  // aparece sem esperar esta busca (que é a mais pesada da tela; nos logs do
+  // 11/12 foram 4+ páginas de consultas por 14 s na conexão da usuária).
   const carregarUltimos = async () => {
-    setCarregandoUltimos(true)
     try {
       const realizadas = await consultasService.getUltimasRealizadas()
       setUltimos(ultimoAtendimentoPorPaciente(realizadas))
     } catch {
       // A coluna de último atendimento simplesmente não aparece.
-    } finally {
-      setCarregandoUltimos(false)
     }
   }
 

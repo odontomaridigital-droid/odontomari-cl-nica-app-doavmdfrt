@@ -37,6 +37,9 @@ export async function carregarPacientesExistentes(): Promise<Paciente[]> {
   return await pb.collection('pacientes').getFullList<Paciente>({ sort: 'nome' })
 }
 
+/** Campos mínimos para a deduplicação da importação (nome, telefone, extras). */
+const CAMPOS_IMPORTACAO = 'id,nome,telefone,extras,prontuario_antigo,origem,data_nascimento'
+
 /**
  * Grava pacientes em lote, em páginas de writes (para não travar a UI),
  * com deduplicação por nome+telefone: já existente → atualiza, novo → cria.
