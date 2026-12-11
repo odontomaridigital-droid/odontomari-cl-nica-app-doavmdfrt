@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, Plus, UserPlus, Loader2 } from 'lucide-react'
-import { casaBusca } from '@/lib/busca'
 import { Paciente } from '@/types'
+import { buscarPacientes, contarPacientesAtivos, ultimasConsultas } from '@/lib/pacientesBusca'
 import { pacientesService } from '@/services/clinica'
 import { formatPhone, formatDateBr } from '@/lib/formatters'
+import { useDebounce } from '@/hooks/use-debounce'
 import { Button } from '@/components/ui/button'
 import { DialogPaciente } from '@/components/pacientes/DialogPaciente'
 
@@ -11,20 +12,20 @@ import { DialogPaciente } from '@/components/pacientes/DialogPaciente'
  * SeletorPaciente — escolher o paciente numa busca de verdade.
  *
  * Por que existe: o diálogo de Novo Planejamento usava um <select> nativo com
- * 546 opções. Para achar um paciente era preciso rolar uma lista gigante, e
- * com o teclado no celular o navegador abria o seletor do sistema. Aqui é
- * digitar e ver.
+ * todas as opções do banco. Para achar um paciente era preciso rolar uma lista
+ * gigante, e no celular o navegador abria o seletor do sistema.
  *
- * Sobre "busca no servidor": o banco (PocketBase) compara texto com `~`, que
- * NÃO ignora acento — 'jose' não acha 'José'. Ignorar acento no servidor
- * exigiria uma coluna normalizada, isto é, uma migração; esta rodada foi
- * combinada sem migração. Então o índice de busca vem do servidor UMA vez,
- * com só quatro campos (id, nome, telefone, cpf): ~545 pacientes em dezenas
- * de KB, contra os 720 KB da lista inteira — e o casamento sem acento
- * acontece aqui, na hora, sem ida e volta a cada tecla.
- *
- * Também cadastra paciente novo sem fechar o diálogo: o formulário é o mesmo
- * da tela de Pacientes (DialogPaciente).
+ * Como funciona (11/12/2026):
+ *  • A busca vai AO SERVIDOR, com filtro — não desce a lista inteira. Cada
+ *    linha da lista é uma página de até 30 pacientes, em ordem alfabética.
+ *  • O acento é resolvido em src/lib/pacientesBusca.ts: o banco não ignora
+ *    acento (`~` é LIKE), então, quando o termo exato não acha nada, uma
+ *    segunda consulta usa um prefixo sem acento e o casamento termina aqui.
+ *    Assim "Franciane" acha "Franciâne" sem precisar de migração.
+ *  • Cada linha mostra nome, telefone e a última consulta.
+ *  • O contador embaixo diz "X de Y": quantos casaram com o termo e quantos
+ *    pacientes ativos existem.
+ *  • Cadastra paciente novo sem fechar o diálogo (DialogPaciente).
  */
 interface Props {
   /** Id selecionado (controlado de fora) */
@@ -43,6 +44,8 @@ interface Props {
   className?: string
 }
 
+const LIMITE_LISTA = 30
+
 export const SeletorPaciente: React.FC<Props> = ({
   value,
   onChange,
@@ -53,28 +56,87 @@ export const SeletorPaciente: React.FC<Props> = ({
   abrirAoFocar = false,
   className = '',
 }) => {
-  const [indice, setIndice] = useState<Paciente[]>([])
+  const [itens, setItens] = useState<Paciente[]>([])
+  const [totalTermo, setTotalTermo] = useState<number>(0)
+  const [totalAtivos, setTotalAtivos] = useState<number>(0)
+  const [ultimas, setUltimas] = useState<Record<string, string>>({})
   const [carregando, setCarregando] = useState<boolean>(true)
   const [texto, setTexto] = useState<string>('')
   const [aberto, setAberto] = useState<boolean>(abrirAoFocar)
   const [cadastroAberto, setCadastroAberto] = useState<boolean>(false)
+  /** O registro do paciente escolhido, quando ele não está na página atual */
+  const [escolhido, setEscolhido] = useState<Paciente | null>(null)
   const caixaRef = useRef<HTMLDivElement>(null)
+  /** Descarta a resposta de uma busca que já foi substituída por outra */
+  const buscaAtual = useRef<number>(0)
 
-  const carregar = async () => {
-    try {
-      const lista = await pacientesService.getIndiceBusca()
-      setIndice(lista)
-    } catch {
-      setIndice([])
-    } finally {
-      setCarregando(false)
-    }
-  }
+  const textoComAtraso = useDebounce(texto, 350)
 
+  // Total de pacientes ativos — o "Y" do contador. Uma vez por montagem.
   useEffect(() => {
-    carregar()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let vivo = true
+    contarPacientesAtivos()
+      .then((n) => {
+        if (vivo) setTotalAtivos(n)
+      })
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
   }, [])
+
+  // A busca de verdade: roda quando o texto (com atraso) muda.
+  useEffect(() => {
+    const id = ++buscaAtual.current
+    setCarregando(true)
+    buscarPacientes(textoComAtraso, LIMITE_LISTA)
+      .then(async (r) => {
+        if (buscaAtual.current !== id) return // chegou tarde: outra busca vale
+        setItens(r.itens)
+        setTotalTermo(r.total)
+        if (r.itens.length > 0) {
+          try {
+            const mapa = await ultimasConsultas(r.itens.map((p) => p.id))
+            if (buscaAtual.current === id) setUltimas(mapa)
+          } catch {
+            // a última consulta é informação secundária: sem ela a lista segue
+          }
+        }
+      })
+      .catch(() => {
+        if (buscaAtual.current === id) {
+          setItens([])
+          setTotalTermo(0)
+        }
+      })
+      .finally(() => {
+        if (buscaAtual.current === id) setCarregando(false)
+      })
+  }, [textoComAtraso])
+
+  // Paciente escolhido que não está na lista atual (ex.: veio do prontuário):
+  // busca o registro uma vez para mostrar nome e telefone.
+  useEffect(() => {
+    if (!value) {
+      setEscolhido(null)
+      return
+    }
+    const naLista = itens.find((p) => p.id === value)
+    if (naLista) {
+      setEscolhido(naLista)
+      return
+    }
+    let vivo = true
+    pacientesService
+      .getById(value)
+      .then((p) => {
+        if (vivo) setEscolhido(p)
+      })
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [value, itens])
 
   // fecha ao clicar fora
   useEffect(() => {
@@ -85,33 +147,19 @@ export const SeletorPaciente: React.FC<Props> = ({
     return () => document.removeEventListener('mousedown', fora)
   }, [])
 
-  const selecionado = useMemo(() => {
-    const achado = indice.find((p) => p.id === value)
-    if (achado) return achado
-    return value ? ({ id: value, nome: 'Paciente selecionado' } as Paciente) : null
-  }, [indice, value])
+  const selecionado = value ? escolhido : null
 
-  const filtrados = useMemo(() => {
-    const q = texto.trim()
-    if (!q) return indice.slice(0, 12)
-    const digitos = q.replace(/\D/g, '')
-    return indice
-      .filter((p) => {
-        if (casaBusca(p.nome || '', q)) return true
-        if (casaBusca(p.telefone || '', q)) return true
-        if (digitos.length >= 3) {
-          const tel = (p.telefone || '').replace(/\D/g, '')
-          if (tel.includes(digitos)) return true
-          if ((p.cpf || '').replace(/\D/g, '').includes(digitos)) return true
-        }
-        return casaBusca(p.cpf || '', q)
-      })
-      .slice(0, 30)
-  }, [indice, texto])
+  const contador = useMemo(() => {
+    const x = texto.trim() ? totalTermo : itens.length
+    const y = totalAtivos || totalTermo
+    if (!y) return ''
+    return `${x} de ${y}`
+  }, [texto, totalTermo, totalAtivos, itens.length])
 
   const escolher = (p: Paciente) => {
     onChange(p.id)
     onSelecionarPaciente?.(p)
+    setEscolhido(p)
     setTexto('')
     setAberto(false)
   }
@@ -119,6 +167,7 @@ export const SeletorPaciente: React.FC<Props> = ({
   const limpar = () => {
     onChange('')
     onSelecionarPaciente?.(null)
+    setEscolhido(null)
     setTexto('')
     setCadastroAberto(false)
   }
@@ -178,10 +227,10 @@ export const SeletorPaciente: React.FC<Props> = ({
 
       {aberto && !selecionado && (
         <div className="absolute z-40 left-0 right-0 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg overflow-y-auto max-h-64">
-          {filtrados.length === 0 ? (
+          {itens.length === 0 ? (
             <div className="p-3 text-center">
               <p className="text-[11px] text-slate-500">
-                {carregando ? 'Carregando pacientes...' : 'Nenhum paciente encontrado.'}
+                {carregando ? 'Buscando pacientes...' : 'Nenhum paciente encontrado.'}
               </p>
               {permitirCadastro && !carregando && (
                 <Button
@@ -201,7 +250,7 @@ export const SeletorPaciente: React.FC<Props> = ({
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {filtrados.map((p) => (
+              {itens.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
@@ -213,9 +262,7 @@ export const SeletorPaciente: React.FC<Props> = ({
                     </span>
                     <span className="block text-[11px] text-slate-500 truncate">
                       {p.telefone ? formatPhone(p.telefone) : 'sem telefone'}
-                      {p.ultima_consulta
-                        ? ` • última consulta: ${formatDateBr(p.ultima_consulta)}`
-                        : ''}
+                      {ultimas[p.id] ? ` • última consulta: ${formatDateBr(ultimas[p.id])}` : ''}
                     </span>
                   </button>
                 </li>
@@ -223,7 +270,7 @@ export const SeletorPaciente: React.FC<Props> = ({
             </ul>
           )}
 
-          {permitirCadastro && filtrados.length > 0 && (
+          {permitirCadastro && itens.length > 0 && (
             <button
               type="button"
               onClick={() => {
@@ -239,6 +286,13 @@ export const SeletorPaciente: React.FC<Props> = ({
         </div>
       )}
 
+      {/* Contador "X de Y" — quantos casaram com o termo e quantos ativos existem */}
+      {!selecionado && contador && (
+        <p className="text-[10px] text-slate-400 mt-1" data-teste="contador-pacientes">
+          {contador}
+        </p>
+      )}
+
       {/* Cadastro dentro do diálogo: ao salvar, o novo paciente já fica escolhido */}
       <DialogPaciente
         open={cadastroAberto}
@@ -246,13 +300,10 @@ export const SeletorPaciente: React.FC<Props> = ({
         onOpenChange={setCadastroAberto}
         onSalvo={(novo) => {
           setCadastroAberto(false)
-          setIndice((prev) => [
-            ...prev,
-            {
-              ...novo,
-              ultima_consulta: novo.created ? String(novo.created).slice(0, 10) : '',
-            } as Paciente,
-          ])
+          setItens((prev) => [novo, ...prev.filter((p) => p.id !== novo.id)])
+          setTotalTermo((n) => n + 1)
+          setTotalAtivos((n) => (n ? n + 1 : n))
+          setEscolhido(novo)
           onChange(novo.id)
           onSelecionarPaciente?.(novo)
           setTexto('')
