@@ -46,6 +46,8 @@ import {
 } from '@/services/clinica'
 import type { ClinicaConfig, MensagemAutomatica, Paciente } from '@/types'
 import { PedidoExameDialog } from '@/components/exames/PedidoExameDialog'
+import { MenuAcoesRegistro } from '@/components/prontuario/MenuAcoesRegistro'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
 
 interface ExamesTabProps {
   pacienteId: string
@@ -118,6 +120,13 @@ export const ExamesTab = forwardRef<ExamesTabHandle, ExamesTabProps>(
 
     // Diálogo de envio que abre logo depois de salvar um pedido
     const [enviarAgora, setEnviarAgora] = useState<PedidoExame | null>(null)
+
+    // Editar/excluir pedido (menu ⋮ — só admin; exclusão lógica, mig 0098)
+    const [pedidoEditando, setPedidoEditando] = useState<PedidoExame | null>(null)
+    const [paraExcluir, setParaExcluir] = useState<PedidoExame | null>(null)
+    const [excluindo, setExcluindo] = useState(false)
+    // Ref para o onCriado saber se foi edição (o estado já pode ter sido limpo)
+    const editandoRef = useRef<PedidoExame | null>(null)
 
     const carregar = useCallback(async () => {
       setCarregando(true)
@@ -311,6 +320,30 @@ export const ExamesTab = forwardRef<ExamesTabHandle, ExamesTabProps>(
     const abrirNovo = useCallback(() => setDialogoNovo(true), [])
     useImperativeHandle(ref, () => ({ abrirNovo }), [abrirNovo])
 
+    /** Excluir pedido — exclusão lógica pelo service (rastro mig 0098); some da lista. */
+    const confirmarExclusao = async () => {
+      if (!paraExcluir) return
+      setExcluindo(true)
+      try {
+        await pedidosExameService.excluir(paraExcluir.id)
+        toast({ title: 'Pedido de exame excluído' })
+        setParaExcluir(null)
+        await carregar()
+        onSaved?.()
+      } catch (err: any) {
+        onError('Não foi possível excluir o pedido', err?.message || 'Tente novamente.')
+      } finally {
+        setExcluindo(false)
+      }
+    }
+
+    /** Editar pedido: reabre o diálogo de emissão preenchido (o PDF atual é mantido). */
+    const abrirEdicao = (pedido: PedidoExame) => {
+      editandoRef.current = pedido
+      setPedidoEditando(pedido)
+      setDialogoNovo(true)
+    }
+
     const corStatus: Record<string, string> = useMemo(
       () => ({
         emitido: 'bg-slate-100 text-slate-700 border-slate-300',
@@ -386,6 +419,16 @@ export const ExamesTab = forwardRef<ExamesTabHandle, ExamesTabProps>(
                               ? ` • último em ${formatDateBr(pedido.enviado_em)}`
                               : ''}
                           </span>
+                        )}
+                        {isAdmin && (
+                          <div className="ml-auto">
+                            <MenuAcoesRegistro
+                              editar
+                              excluir
+                              onEditar={() => abrirEdicao(pedido)}
+                              onExcluir={() => setParaExcluir(pedido)}
+                            />
+                          </div>
                         )}
                       </div>
                     </CardHeader>
@@ -483,17 +526,38 @@ export const ExamesTab = forwardRef<ExamesTabHandle, ExamesTabProps>(
           paciente={paciente}
           autorId={autorId}
           config={config}
-          onOpenChange={setDialogoNovo}
+          pedidoEditando={pedidoEditando}
+          onOpenChange={(o) => {
+            setDialogoNovo(o)
+            if (!o) {
+              editandoRef.current = null
+              setPedidoEditando(null)
+            }
+          }}
           onError={onError}
           onCriado={async (pedido) => {
             await carregar()
             onSaved?.()
-            // Diálogo de envio: o PDF já está gerado e guardado neste ponto
-            setEnviarAgora(pedido)
+            // Diálogo de envio só na CRIAÇÃO: na edição o PDF atual é mantido
+            if (!editandoRef.current) setEnviarAgora(pedido)
+            editandoRef.current = null
           }}
         />
 
-        {/* ===== Diálogo de envio, logo após salvar ===== */}
+        {/* ===== Confirmação de exclusão do pedido (exclusão lógica) ===== */}
+        <DialogConfirmarExclusao
+          open={Boolean(paraExcluir)}
+          nomeRegistro={
+            paraExcluir ? `pedido de exame de ${formatDateBr(paraExcluir.created)}` : undefined
+          }
+          rotuloAcao="Excluir"
+          descricaoRastro="O pedido fica guardado com rastro de quem excluiu e quando, e some da lista do prontuário."
+          carregando={excluindo}
+          onConfirmar={confirmarExclusao}
+          onCancelar={() => setParaExcluir(null)}
+        />
+
+        {/* ===== Diálogo de envio, logo após criar (só na criação) ===== */}
         <Dialog open={Boolean(enviarAgora)} onOpenChange={(o) => !o && setEnviarAgora(null)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>

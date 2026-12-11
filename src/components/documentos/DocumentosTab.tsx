@@ -20,7 +20,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { FileText, Printer, Send, Eye, Download, PenLine } from 'lucide-react'
+import { FileText, Printer, Send, Eye, Download, PenLine, Loader2 } from 'lucide-react'
+import { MenuAcoesRegistro } from '@/components/prontuario/MenuAcoesRegistro'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
 import { DocumentoEmitido, DocumentoModelo } from '@/types'
 import { formatDateBr, createWhatsAppUrl } from '@/lib/formatters'
 import { gerarPdfDocumento, renderizarModelo } from '@/lib/documentoPdf'
@@ -80,6 +82,10 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
     const [data, setData] = useState<string>(new Date().toISOString().split('T')[0])
     const [salvando, setSalvando] = useState<boolean>(false)
     const [visualizando, setVisualizando] = useState<DocumentoEmitido | null>(null)
+    // Editar/excluir documento (menu ⋮ — só admin; exclusão lógica, mig 0098)
+    const [editando, setEditando] = useState<DocumentoEmitido | null>(null)
+    const [paraExcluir, setParaExcluir] = useState<DocumentoEmitido | null>(null)
+    const [excluindo, setExcluindo] = useState<boolean>(false)
     // Assinatura do paciente no termo/documento (Item 1)
     const [assinando, setAssinando] = useState<DocumentoEmitido | null>(null)
     const [assinaturaSalvando, setAssinaturaSalvando] = useState<boolean>(false)
@@ -149,6 +155,19 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
       setCorpo('')
       setProcedimento('')
       setData(new Date().toISOString().split('T')[0])
+      setEditando(null)
+      setDialogAberto(true)
+    }
+
+    /** Editar: reabre o editor preenchido com o documento atual (sem modelo). */
+    const abrirEdicao = (d: DocumentoEmitido) => {
+      setEditando(d)
+      setModeloId('')
+      setTitulo(d.titulo)
+      setCorpo(d.corpo)
+      setProcedimento('')
+      setData(d.data ? d.data.split('T')[0] : new Date().toISOString().split('T')[0])
+      setCategoria(d.categoria || 'outro')
       setDialogAberto(true)
     }
 
@@ -163,21 +182,51 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
       }
       setSalvando(true)
       try {
-        await documentosEmitidosService.create({
-          paciente: pacienteId,
-          modelo: modeloId || undefined,
-          titulo: titulo.trim(),
-          categoria,
-          corpo: corpo.trim(),
-          autor: autorId,
-          data,
-        })
+        if (editando) {
+          // Edição (menu ⋮): grava com rastro editada_em/editada_por (mig 0098).
+          // Categoria/data/procedimento ficam como estavam — só título e corpo mudam.
+          await documentosEmitidosService.editar(editando.id, {
+            titulo: titulo.trim(),
+            corpo: corpo.trim(),
+          })
+          toast({ title: 'Documento atualizado' })
+        } else {
+          await documentosEmitidosService.create({
+            paciente: pacienteId,
+            modelo: modeloId || undefined,
+            titulo: titulo.trim(),
+            categoria,
+            corpo: corpo.trim(),
+            autor: autorId,
+            data,
+          })
+        }
         setDialogAberto(false)
+        setEditando(null)
         onSaved()
       } catch (err: any) {
-        onError('Erro ao emitir documento', err?.message || 'Tente novamente.')
+        onError(
+          editando ? 'Erro ao salvar alterações' : 'Erro ao emitir documento',
+          err?.message || 'Tente novamente.',
+        )
       } finally {
         setSalvando(false)
+      }
+    }
+
+    /** Excluir documento — exclusão lógica pelo service (rastro mig 0098). */
+    const confirmarExclusao = async () => {
+      if (!paraExcluir) return
+      setExcluindo(true)
+      try {
+        await documentosEmitidosService.excluir(paraExcluir.id)
+        toast({ title: 'Documento excluído' })
+        setParaExcluir(null)
+        onSaved()
+      } catch (err: any) {
+        onError('Erro ao excluir documento', err?.message || 'Tente novamente.')
+      } finally {
+        setExcluindo(false)
       }
     }
 
@@ -267,6 +316,14 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                   >
                     {CATEGORIAS[d.categoria] || d.categoria}
                   </Badge>
+                  {isAdmin && (
+                    <MenuAcoesRegistro
+                      editar
+                      excluir
+                      onEditar={() => abrirEdicao(d)}
+                      onExcluir={() => setParaExcluir(d)}
+                    />
+                  )}
                 </CardHeader>
                 <CardContent className="p-3">
                   <p className="text-[11px] text-slate-500 line-clamp-2 mb-2.5 whitespace-pre-line">
@@ -322,15 +379,23 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
         )}
 
         {/* Dialog de emissão */}
-        <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
+        <Dialog
+          open={dialogAberto}
+          onOpenChange={(o) => {
+            setDialogAberto(o)
+            if (!o) setEditando(null)
+          }}
+        >
           <DialogContent className="sm:max-w-2xl max-h-[88vh] flex flex-col p-0 gap-0">
             <DialogHeader className="p-4 pb-3 border-b border-slate-100">
               <DialogTitle className="flex items-center gap-2 text-base">
                 <FileText className="w-5 h-5 text-marca-vermelho" />
-                Emitir documento
+                {editando ? 'Editar documento' : 'Emitir documento'}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Paciente: {pacienteNome}. Escolha um modelo e ajuste o texto antes de salvar.
+                {editando
+                  ? `Paciente: ${pacienteNome}. Ajuste o título e o conteúdo; a alteração fica com rastro de quem editou.`
+                  : `Paciente: ${pacienteNome}. Escolha um modelo e ajuste o texto antes de salvar.`}
               </DialogDescription>
             </DialogHeader>
 
@@ -338,8 +403,12 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs">Modelo</Label>
-                  <Select value={modeloId} onValueChange={aplicarModelo}>
-                    <SelectTrigger className="mt-1 text-xs h-9">
+                  <Select
+                    value={modeloId}
+                    onValueChange={aplicarModelo}
+                    disabled={Boolean(editando)}
+                  >
+                    <SelectTrigger className="mt-1 text-xs h-9" disabled={Boolean(editando)}>
                       <SelectValue
                         placeholder={carregando ? 'Carregando...' : 'Escolha um modelo'}
                       />
@@ -369,6 +438,7 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                     type="date"
                     value={data}
                     onChange={(e) => setData(e.target.value)}
+                    disabled={Boolean(editando)}
                     className="mt-1 text-xs sm:text-sm h-9"
                   />
                 </div>
@@ -389,8 +459,12 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                 </div>
                 <div>
                   <Label className="text-xs">Categoria</Label>
-                  <Select value={categoria} onValueChange={setCategoria}>
-                    <SelectTrigger className="mt-1 text-xs h-9">
+                  <Select
+                    value={categoria}
+                    onValueChange={setCategoria}
+                    disabled={Boolean(editando)}
+                  >
+                    <SelectTrigger className="mt-1 text-xs h-9" disabled={Boolean(editando)}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -413,6 +487,7 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                   id="doc-proc"
                   value={procedimento}
                   onChange={(e) => setProcedimento(e.target.value)}
+                  disabled={Boolean(editando)}
                   placeholder="Ex.: exodontia do dente 38"
                   className="mt-1 text-xs sm:text-sm h-9"
                 />
@@ -449,11 +524,31 @@ export const DocumentosTab = React.forwardRef<DocumentosTabHandle, DocumentosTab
                 disabled={salvando}
                 className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
               >
-                {salvando ? 'Salvando...' : 'Emitir e salvar'}
+                {salvando ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    Salvando...
+                  </>
+                ) : editando ? (
+                  'Salvar alterações'
+                ) : (
+                  'Emitir e salvar'
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* ===== Confirmação de exclusão (exclusão lógica) ===== */}
+        <DialogConfirmarExclusao
+          open={Boolean(paraExcluir)}
+          nomeRegistro={paraExcluir?.titulo}
+          rotuloAcao="Excluir"
+          descricaoRastro="O documento fica guardado com rastro de quem excluiu e quando, e some da lista do prontuário."
+          carregando={excluindo}
+          onConfirmar={confirmarExclusao}
+          onCancelar={() => setParaExcluir(null)}
+        />
 
         {/* Visualização */}
         <Dialog open={Boolean(visualizando)} onOpenChange={(o) => !o && setVisualizando(null)}>

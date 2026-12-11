@@ -21,6 +21,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Undo2, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { MenuAcoesRegistro } from '@/components/prontuario/MenuAcoesRegistro'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
+import { somenteData } from '@/lib/datas'
 
 interface Props {
   pacienteId: string
@@ -72,6 +85,13 @@ export const ProntuarioFinanceiroTab = forwardRef<FinanceiroTabHandle, Props>(
     const [dialogNova, setDialogNova] = useState(false)
     const [baixa, setBaixa] = useState<LinhaRecebimento | null>(null)
     const [estornando, setEstornando] = useState<string | null>(null)
+    // Editar/excluir parcela (menu ⋮ — só quem pode lançar; rastro mig 0098)
+    const [parcelaEditando, setParcelaEditando] = useState<ParcelaFinanceira | null>(null)
+    const [valorEdicao, setValorEdicao] = useState('')
+    const [vencimentoEdicao, setVencimentoEdicao] = useState('')
+    const [salvandoEdicao, setSalvandoEdicao] = useState(false)
+    const [paraExcluir, setParaExcluir] = useState<ParcelaFinanceira | null>(null)
+    const [excluindo, setExcluindo] = useState(false)
 
     const carregar = async () => {
       setCarregando(true)
@@ -149,6 +169,74 @@ export const ProntuarioFinanceiroTab = forwardRef<FinanceiroTabHandle, Props>(
         })
       } finally {
         setEstornando(null)
+      }
+    }
+
+    /** Editar parcela: diálogo simples com valor e vencimento (rastro mig 0098). */
+    const abrirEdicao = (p: ParcelaFinanceira) => {
+      setParcelaEditando(p)
+      setValorEdicao((p.valor ?? 0).toFixed(2).replace('.', ','))
+      setVencimentoEdicao(somenteData(p.vencimento || ''))
+    }
+
+    const salvarEdicao = async () => {
+      if (!parcelaEditando) return
+      const valor = Number(valorEdicao.replace(/\./g, '').replace(',', '.'))
+      if (!Number.isFinite(valor) || valor <= 0) {
+        toast({
+          title: 'Valor inválido',
+          description: 'Informe um valor maior que zero.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (!vencimentoEdicao) {
+        toast({
+          title: 'Vencimento obrigatório',
+          description: 'Informe a nova data de vencimento.',
+          variant: 'destructive',
+        })
+        return
+      }
+      setSalvandoEdicao(true)
+      try {
+        await parcelasService.editar(parcelaEditando.id, {
+          valor,
+          vencimento: vencimentoEdicao,
+        })
+        toast({ title: 'Parcela atualizada.' })
+        setParcelaEditando(null)
+        carregar()
+        onLancou?.()
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao salvar a parcela',
+          description: err?.message || 'Tente novamente.',
+          variant: 'destructive',
+        })
+      } finally {
+        setSalvandoEdicao(false)
+      }
+    }
+
+    /** Excluir parcela — exclusão lógica pelo service (rastro mig 0098). */
+    const confirmarExclusao = async () => {
+      if (!paraExcluir) return
+      setExcluindo(true)
+      try {
+        await parcelasService.excluir(paraExcluir.id)
+        toast({ title: 'Parcela excluída (registro mantido com rastro).' })
+        setParaExcluir(null)
+        carregar()
+        onLancou?.()
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao excluir a parcela',
+          description: err?.message || 'Tente novamente.',
+          variant: 'destructive',
+        })
+      } finally {
+        setExcluindo(false)
       }
     }
 
@@ -302,6 +390,14 @@ export const ProntuarioFinanceiroTab = forwardRef<FinanceiroTabHandle, Props>(
                           <Undo2 className="w-4 h-4" />
                         </Button>
                       )}
+                      {podeMexer && (
+                        <MenuAcoesRegistro
+                          editar
+                          excluir
+                          onEditar={() => abrirEdicao(l.parcela)}
+                          onExcluir={() => setParaExcluir(l.parcela)}
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -350,6 +446,92 @@ export const ProntuarioFinanceiroTab = forwardRef<FinanceiroTabHandle, Props>(
             }}
           />
         )}
+
+        {/* Editar parcela: só valor e vencimento (a coleção não tem observação) */}
+        <Dialog
+          open={Boolean(parcelaEditando)}
+          onOpenChange={(o) => {
+            if (!o) setParcelaEditando(null)
+          }}
+        >
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="text-base">Editar parcela</DialogTitle>
+              <DialogDescription className="text-xs">
+                {parcelaEditando
+                  ? `Parcela ${parcelaEditando.numero}/${parcelaEditando.total_parcelas} — a alteração fica com rastro de quem editou.`
+                  : ''}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-1">
+              <div>
+                <Label htmlFor="parcela-valor" className="text-xs">
+                  Valor (R$)
+                </Label>
+                <Input
+                  id="parcela-valor"
+                  inputMode="decimal"
+                  value={valorEdicao}
+                  onChange={(e) => setValorEdicao(e.target.value)}
+                  className="mt-1 text-xs sm:text-sm h-9"
+                />
+              </div>
+              <div>
+                <Label htmlFor="parcela-vencimento" className="text-xs">
+                  Vencimento
+                </Label>
+                <Input
+                  id="parcela-vencimento"
+                  type="date"
+                  value={vencimentoEdicao}
+                  onChange={(e) => setVencimentoEdicao(e.target.value)}
+                  className="mt-1 text-xs sm:text-sm h-9"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={salvandoEdicao}
+                onClick={() => setParcelaEditando(null)}
+                className="text-xs"
+              >
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                disabled={salvandoEdicao}
+                onClick={salvarEdicao}
+                className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
+              >
+                {salvandoEdicao ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  'Salvar alterações'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Excluir parcela — confirmação com rastro (exclusão lógica) */}
+        <DialogConfirmarExclusao
+          open={Boolean(paraExcluir)}
+          nomeRegistro={
+            paraExcluir
+              ? `parcela ${paraExcluir.numero}/${paraExcluir.total_parcelas} de ${formatCurrency(paraExcluir.valor || 0)}`
+              : undefined
+          }
+          rotuloAcao="Excluir"
+          descricaoRastro="A parcela fica guardada com rastro de quem excluiu e quando, e some da lista de recebimentos."
+          carregando={excluindo}
+          onConfirmar={confirmarExclusao}
+          onCancelar={() => setParaExcluir(null)}
+        />
 
         {/* Baixa de parcela (quem tem a flag) */}
         <DialogBaixa

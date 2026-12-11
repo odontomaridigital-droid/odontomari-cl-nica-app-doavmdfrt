@@ -16,6 +16,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
 import { formatDateBr } from '@/lib/formatters'
 import { hojeIso } from '@/lib/datas'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,9 @@ export const AnexosTab = forwardRef<AnexosTabHandle, AnexosTabProps>(({ paciente
   const [dialogoAberto, setDialogoAberto] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [visualizado, setVisualizado] = useState<AnexoPaciente | null>(null)
+  /** Anexo aguardando confirmação de exclusão (exclusão lógica, mig 0098). */
+  const [paraExcluir, setParaExcluir] = useState<AnexoPaciente | null>(null)
+  const [excluindo, setExcluindo] = useState(false)
   /** URL protegida de cada anexo, com token — preenchida assim que carrega. */
   const [urls, setUrls] = useState<Record<string, string>>({})
   const inputArquivo = useRef<HTMLInputElement>(null)
@@ -125,14 +129,23 @@ export const AnexosTab = forwardRef<AnexosTabHandle, AnexosTabProps>(({ paciente
   }
 
   const excluir = async (item: AnexoPaciente) => {
-    if (!confirm(`Excluir o anexo "${item.titulo}"? Esta ação não pode ser desfeita.`)) return
+    setParaExcluir(item)
+  }
+
+  /** Exclusão confirmada: lógica pelo service, com rastro de quem/quando (mig 0098). */
+  const confirmarExclusao = async () => {
+    if (!paraExcluir) return
+    setExcluindo(true)
     try {
-      await anexosService.excluir(item.id, item.titulo)
+      await anexosService.excluir(paraExcluir.id, paraExcluir.titulo)
       setVisualizado(null)
+      setParaExcluir(null)
       await carregar()
-      toast({ title: 'Anexo excluído' })
+      toast({ title: 'Anexo excluído (registro mantido com rastro)' })
     } catch {
       toast({ title: 'Não foi possível excluir o anexo', variant: 'destructive' })
+    } finally {
+      setExcluindo(false)
     }
   }
 
@@ -377,6 +390,17 @@ export const AnexosTab = forwardRef<AnexosTabHandle, AnexosTabProps>(({ paciente
           )}
         </DialogContent>
       </Dialog>
+
+      {/* ============ Confirmação de exclusão (exclusão lógica) ============ */}
+      <DialogConfirmarExclusao
+        open={Boolean(paraExcluir)}
+        nomeRegistro={paraExcluir?.titulo || undefined}
+        rotuloAcao="Excluir"
+        descricaoRastro="O anexo fica guardado com rastro de quem excluiu e quando, e some da grade do prontuário."
+        carregando={excluindo}
+        onConfirmar={confirmarExclusao}
+        onCancelar={() => setParaExcluir(null)}
+      />
     </div>
   )
 })
