@@ -13,11 +13,11 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      // Mobile primeiro: quebra de linha e largura total (a barra inteira fica visível)
+      // Quebra em TODAS as larguras: nenhuma aba pode sair da tela.
+      // (nunca voltar a flex-nowrap / overflow-x-visible no breakpoint: era o que cortava)
       'flex w-full flex-wrap h-auto items-center justify-start gap-1 overflow-x-auto max-w-full',
       'rounded-md bg-muted p-1 text-muted-foreground',
-      // Desktop (>= 640 px): barra única em uma linha, como antes
-      'sm:inline-flex sm:w-auto sm:max-w-none sm:flex-nowrap sm:justify-center sm:h-10 sm:gap-0 sm:overflow-x-visible',
+      'sm:gap-1',
       className,
     )}
     {...props}
@@ -32,8 +32,8 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      // Mobile: o texto pode quebrar; desktop: uma linha só
-      'inline-flex items-center justify-center rounded-sm px-3 py-1.5 text-xs sm:text-sm font-medium whitespace-normal sm:whitespace-nowrap ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
+      // O texto pode quebrar em qualquer largura (antes: nowrap no desktop)
+      'inline-flex items-center justify-center rounded-sm px-3 py-1.5 text-xs sm:text-sm font-medium whitespace-normal text-center ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
       className,
     )}
     {...props}
