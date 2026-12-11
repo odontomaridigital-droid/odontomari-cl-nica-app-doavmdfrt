@@ -1,31 +1,37 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Plus, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /**
- * BarraAcaoAba — a barra presa no topo da ficha do paciente.
+ * BarraAcaoAba — a barra da ficha do paciente que NÃO sai da tela.
  *
  * O PROBLEMA (medido em 11/12/2026, item 6 do pedido)
  * ---------------------------------------------------
  * A ficha tem 10 abas e cada aba é uma lista que cresce. Na aba
  * Planejamentos, com 5 planejamentos, o botão "Novo Planejamento" ficava a
- * 5.465 px de distância do topo: quem rolava até o fim da lista para conferir
- * o último planejamento não achava mais como criar outro sem voltar tudo.
+ * 5.465 px do topo: quem rolava até o fim da lista não achava mais como criar
+ * outro sem voltar tudo.
  *
- * POR QUE `sticky` AQUI FUNCIONA E NO CABEÇALHO DA PÁGINA NÃO
- * -----------------------------------------------------------
- * Testado em 11/12/2026: o cabeçalho da página (logo abaixo do <main>) fica
- * preso a um contêiner que não rola — no desktop quem rola é o `<main>`
- * (`md:overflow-y-auto`) e no celular é a janela. Um `sticky` no cabeçalho
- * deslizava para fora. Esta barra fica DENTRO do fluxo de conteúdo, logo
- * antes das abas, com `top-0`: ela acompanha a rolagem de quem realmente
- * rola, em qualquer largura, e nunca sai da tela.
+ * POR QUE NÃO É `position: sticky`
+ * --------------------------------
+ * Medido no preview em 11/12/2026: `sticky` só funciona dentro do contêiner
+ * que ROLA. No celular quem rola é a janela; no desktop é o `<main>`
+ * (`md:overflow-y-auto`). Com `sticky`, a barra sumia na rolagem do desktop
+ * (topo ia para −327 px e −1004 px). Trocar o Layout mexeria na rolagem da
+ * agenda, que tem regra própria.
+ *
+ * Então a barra se mede sozinha: um reserva de altura fixa (h-11) mantém o
+ * espaço no fluxo, e a barra visível vira `position: fixed` quando o topo
+ * dela passa do topo da tela. O `left`/`width` vêm do espaço reservado, então
+ * ela fica alinhada com a coluna de conteúdo em qualquer largura. Pega
+ * rolagem de QUALQUER contêiner (listener com capture), então funciona igual
+ * com janela ou `<main>` rolando.
  *
  * O QUE ELA MOSTRA
  * ----------------
  * O nome da aba atual e A AÇÃO PRINCIPAL dela. Não é menu de tudo: é a ação
- * que a pessoa precisa ter à mão. Nas abas sem ação de escrita (Consultas,
- * Financeiro, Anexos) ela só mostra o nome — barra vazia de botão é ruído.
+ * que a pessoa precisa ter à mão. Nas abas sem ação de escrita, ela só mostra
+ * onde a pessoa está — barra cheia de botão é ruído.
  */
 export interface PropsBarraAcaoAba {
   aba: string
@@ -34,17 +40,10 @@ export interface PropsBarraAcaoAba {
   onNovoPlanejamento?: () => void
   /** Só para o dentista/admin: evolução clínica é registro clínico */
   onNovaEvolucao?: () => void
-
-  // --- ações internas de outras abas ---
-  /** Odontograma: ver a análise geral da boca em tela própria */
   onAbrirOdontograma?: () => void
-  /** Exames: o botão de novo pedido mora dentro da aba; a barra leva até ele */
   onNovoExame?: () => void
-  /** Receitas: idem */
   onNovaReceita?: () => void
-  /** Documentos: idem */
   onNovoDocumento?: () => void
-  /** Anamnese: idem */
   onNovaAnamnese?: () => void
 }
 
@@ -74,6 +73,38 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
   onNovoDocumento,
   onNovaAnamnese,
 }) => {
+  const reservaRef = useRef<HTMLDivElement | null>(null)
+  const [caixa, setCaixa] = useState<{ top: number; left: number; width: number } | null>(null)
+
+  useEffect(() => {
+    const medir = () => {
+      const el = reservaRef.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      // Topo onde ela deve colar: abaixo do cabeçalho do celular, quando ele
+      // está preso na tela (cabeçalho fixo de 57 px). No desktop, 0.
+      let topoCola = 0
+      const header = document.querySelector('header')
+      if (header) {
+        const rh = header.getBoundingClientRect()
+        if (rh.top <= 0 && rh.bottom > 0) topoCola = Math.round(rh.bottom)
+      }
+      if (r.top <= topoCola + 1) {
+        setCaixa({ top: topoCola, left: Math.round(r.left), width: Math.round(r.width) })
+      } else {
+        setCaixa(null)
+      }
+    }
+    // capture: pega a rolagem de qualquer contêiner (janela ou <main>)
+    document.addEventListener('scroll', medir, true)
+    window.addEventListener('resize', medir)
+    medir()
+    return () => {
+      document.removeEventListener('scroll', medir, true)
+      window.removeEventListener('resize', medir)
+    }
+  }, [aba])
+
   const nome = NOMES[aba] || ''
 
   // A ação principal de cada aba. Quando não há, a barra só informa onde a
@@ -93,7 +124,6 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
       </Button>
     )
   } else if (aba === 'orcamentos') {
-    // Continua mostrando onde está, mesmo sem poder criar (perfil leitura).
     acao = (
       <span className="text-[11px] text-slate-500">
         {totalPlanejamentos} planejamento{totalPlanejamentos === 1 ? '' : 's'}
@@ -185,15 +215,29 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
   }
 
   return (
-    <div
-      data-barra-aba={aba}
-      className="sticky top-0 z-20 -mx-1 mb-2 flex h-11 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/80"
-    >
-      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-600">
-        <FileText className="h-3.5 w-3.5 shrink-0 text-marca-vermelho" />
-        <span className="truncate">{nome}</span>
-      </span>
-      <span className="shrink-0">{acao}</span>
+    <div ref={reservaRef} className="relative mb-2 h-11 w-full">
+      <div
+        data-barra-aba={aba}
+        data-barra-fixa={caixa ? 'sim' : 'nao'}
+        className="flex h-11 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 shadow-sm"
+        style={
+          caixa
+            ? {
+                position: 'fixed',
+                top: caixa.top,
+                left: caixa.left,
+                width: caixa.width,
+                zIndex: 30,
+              }
+            : { position: 'absolute', inset: 0 }
+        }
+      >
+        <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-600">
+          <FileText className="h-3.5 w-3.5 shrink-0 text-marca-vermelho" />
+          <span className="truncate">{nome}</span>
+        </span>
+        <span className="shrink-0">{acao}</span>
+      </div>
     </div>
   )
 }
