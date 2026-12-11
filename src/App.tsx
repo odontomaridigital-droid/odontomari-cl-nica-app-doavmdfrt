@@ -70,6 +70,9 @@ const AuditoriaPage = lazy(() =>
 const ResetPasswordPage = lazy(() =>
   import('./pages/ResetPassword').then((m) => ({ default: m.ResetPasswordPage })),
 )
+const PedidoExamePublicoPage = lazy(() =>
+  import('./pages/PedidoExamePublico').then((m) => ({ default: m.default })),
+)
 
 // Título padrão/base do app: a marca Odontomari em todas as telas. Nenhuma tela sobrescreve
 // document.title hoje, mas este guarda aplica o título a cada troca de rota caso algo passe a fazê-lo.
@@ -128,6 +131,10 @@ const App = () => (
               <Route path="/auditoria" element={<AuditoriaPage />} />
             </Route>
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            {/* Link público do pedido de exame (sem login, fora do Layout):
+                redireciona para a rota /p/{codigo} do BACKEND, que serve o PDF.
+                Sem esta rota, o host de frontend estático caía no 404 do app. */}
+            <Route path="/p/:codigo" element={<PedidoExamePublicoPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

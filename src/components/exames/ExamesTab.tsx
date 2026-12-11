@@ -33,6 +33,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { formatDateBr, createWhatsAppUrl } from '@/lib/formatters'
 import { descricaoExame, mensagemWhatsAppPedido } from '@/lib/exameMensagem'
+import { urlPublicaPedidoExame } from '@/lib/exameLinkPublico'
 import {
   pedidosExameService,
   ROTULO_STATUS_PEDIDO,
@@ -189,10 +190,10 @@ export const ExamesTab = forwardRef<ExamesTabHandle, ExamesTabProps>(
       setEnviando(pedido.id)
       try {
         const link = await pedidosExameService.gerarLink(pedido.id)
-        const base = (typeof window !== 'undefined' && window.location?.origin) || ''
-        const url = /^https?:/i.test(link.caminho || '')
-          ? link.caminho
-          : `${base}${link.caminho || `/p/${link.codigo}`}`
+        // O link público mora no BACKEND (rota /p/{codigo} do hook
+        // pedido_exame_link.js): os hosts de frontend são estáticos e nunca
+        // entregam /p — abrir o caminho no próprio host caía no 404 do app.
+        const url = urlPublicaPedidoExame(link)
 
         // Texto: catálogo (Configurações → Mensagens); fallback no lib
         const modelo = pedido.urgencia === 'urgente' ? modeloUrgente : modeloNormal
@@ -243,10 +244,7 @@ export const ExamesTab = forwardRef<ExamesTabHandle, ExamesTabProps>(
       setEnviando(pedido.id)
       try {
         const link = await pedidosExameService.gerarLink(pedido.id)
-        const base = (typeof window !== 'undefined' && window.location?.origin) || ''
-        const url = /^https?:/i.test(link.caminho || '')
-          ? link.caminho
-          : `${base}${link.caminho || `/p/${link.codigo}`}`
+        const url = urlPublicaPedidoExame(link)
         await navigator.clipboard.writeText(url)
         if (typeof link?.envios !== 'number') {
           await pedidosExameService.marcarEnviado(pedido.id, pedido.envios)
