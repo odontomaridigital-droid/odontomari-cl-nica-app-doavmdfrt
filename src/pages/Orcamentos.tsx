@@ -155,14 +155,26 @@ export const OrcamentosPage: React.FC = () => {
   const loadData = async () => {
     setLoading(true)
     try {
+      // Listas LEVES (item 4 — lentidão): antes vinham os 545 pacientes inteiros
+      // (720 KB: endereço, convênio, anotações) e os 604 planejamentos com o
+      // paciente INTEIRO expandido em cada um (1.345 KB). Agora: índice de
+      // pacientes (id, nome, telefone) e planejamento sem expand — o nome do
+      // paciente é recolocado aqui, em memória, campo por campo (abaixo).
       const [orcs, pacs, tps, mqs, cds] = await Promise.all([
-        orcamentosService.getAll(),
-        pacientesService.getAll(),
+        orcamentosService.getAllParaOportunidades(),
+        pacientesService.getIndiceBusca(),
         procedimentosService.getAll(true),
         maquinasService.getAll(true),
         condicoesPagamentoService.getAll(true),
       ])
-      setOrcamentos(orcs)
+      const porId: Record<string, Paciente> = {}
+      for (const p of pacs) porId[p.id] = p
+      setOrcamentos(
+        orcs.map((o) => ({
+          ...o,
+          expand: { paciente: porId[o.paciente] },
+        })) as Orcamento[],
+      )
       setPacientes(pacs)
       setProcedimentos(tps)
       setMaquinas(mqs)
