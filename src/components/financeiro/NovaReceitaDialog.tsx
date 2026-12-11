@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { CampoComIA } from '@/components/voz/CampoComIA'
+import { SeletorPaciente } from '@/components/pacientes/SeletorPaciente'
 import {
   MEIOS_PAGAMENTO,
   areasReceitaService,
@@ -136,18 +137,11 @@ export function NovaReceitaDialog({
           {!orcamentoId && (
             <div>
               <Label htmlFor="rec-paciente">Paciente</Label>
-              <Select value={paciente} onValueChange={setPaciente}>
-                <SelectTrigger id="rec-paciente" className="mt-1 bg-white">
-                  <SelectValue placeholder="Selecione o paciente" />
-                </SelectTrigger>
-                <SelectContent className="max-h-64">
-                  {pacientes.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* Antes: <Select> com a lista inteira de pacientes. Agora: a
+                  mesma busca no servidor do Novo Planejamento. */}
+              <div className="mt-1">
+                <SeletorPaciente value={paciente} onChange={setPaciente} />
+              </div>
             </div>
           )}
           <div>
