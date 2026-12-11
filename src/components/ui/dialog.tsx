@@ -28,12 +28,18 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+/**
+ * `esconderOverlay` existe por causa do tour guiado: quando o passo acontece
+ * DENTRO do diálogo, o escurecimento dele (bg-black/80) apagaria o recorte
+ * iluminado do tour. Opcional e com padrão `false` — nenhum diálogo do app
+ * muda de comportamento sem pedir.
+ */
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { esconderOverlay?: boolean }
+>(({ className, children, esconderOverlay = false, ...props }, ref) => (
   <DialogPortal>
-    <DialogOverlay />
+    {!esconderOverlay && <DialogOverlay />}
     <DialogPrimitive.Content
       ref={ref}
       className={cn(

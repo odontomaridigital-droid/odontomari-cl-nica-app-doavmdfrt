@@ -48,6 +48,7 @@ import { BuscaComLista } from '@/components/busca/BuscaComLista'
 import { pacientesService } from '@/services/clinica'
 import { Paciente } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { TourEsterilizacao } from '@/components/esterilizacao/TourEsterilizacao'
 
 /**
  * Esterilização — módulo de conformidade da RDC Anvisa 1002/2025.
@@ -80,6 +81,14 @@ export const EsterilizacaoPage: React.FC = () => {
 
   // ---------- nova carga ----------
   const [novaAberta, setNovaAberta] = useState(false)
+  /**
+   * Enquanto um passo do tour acontece DENTRO do diálogo, o Radix não pode
+   * fechá-lo por clique fora, Esc ou foco — quem manda no diálogo é o tour.
+   * Sem isso, o clique no "Avançar" (fora do DialogContent) fechava a janela.
+   */
+  const [dialogoTravado, setDialogoTravado] = useState(false)
+  /** Dados carregados: o tour só abre depois disso (não aponta para "Carregando"). */
+  const [cargaInicialFeita, setCargaInicialFeita] = useState(false)
   const [data, setData] = useState(new Date().toISOString().slice(0, 10))
   const [equipamento, setEquipamento] = useState('Autoclave')
   const [operador, setOperador] = useState('')
@@ -154,6 +163,7 @@ export const EsterilizacaoPage: React.FC = () => {
       onError('Erro ao carregar', err?.message || 'Não foi possível ler os dados de esterilização.')
     } finally {
       setCarregando(false)
+      setCargaInicialFeita(true)
     }
   }
 
@@ -278,6 +288,7 @@ export const EsterilizacaoPage: React.FC = () => {
 
       {/* alerta do indicador biológico */}
       <Alert
+        data-tour="alerta-biologico"
         className={
           alertaBiologico.cor === 'red'
             ? 'bg-red-50 border-red-300'
@@ -317,6 +328,13 @@ export const EsterilizacaoPage: React.FC = () => {
         ).map(([id, rotulo]) => (
           <button
             key={id}
+            data-tour={
+              id === 'cargas'
+                ? 'aba-cargas'
+                : id === 'monitoramento'
+                  ? 'aba-monitoramento'
+                  : undefined
+            }
             onClick={() => setAba(id)}
             className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               aba === id ? 'bg-marca-vermelho text-white' : 'text-slate-600 hover:bg-slate-50'
@@ -332,6 +350,7 @@ export const EsterilizacaoPage: React.FC = () => {
         <>
           {!isLeitura && (
             <Button
+              data-tour="nova-carga"
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9"
               onClick={() => setNovaAberta(true)}
             >
@@ -590,8 +609,38 @@ export const EsterilizacaoPage: React.FC = () => {
       </Dialog>
 
       {/* ---------- diálogo nova carga ---------- */}
-      <Dialog open={novaAberta} onOpenChange={setNovaAberta}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <Dialog
+        open={novaAberta}
+        /*
+         * Durante um passo do tour dentro do diálogo ele deixa de ser modal:
+         * o foco e o clique precisam sair dele para o balão do tour (que vive
+         * no <body>). Sem `modal={false}` o Radix puxa o foco de volta e o
+         * "Avançar" fica inalcançável pelo teclado.
+         */
+        modal={!dialogoTravado}
+        onOpenChange={(v) => {
+          // Durante um passo do tour quem controla o diálogo é o tour.
+          if (!v && dialogoTravado) return
+          setNovaAberta(v)
+        }}
+      >
+        <DialogContent
+          esconderOverlay={dialogoTravado}
+          className="sm:max-w-lg max-h-[90vh] overflow-y-auto"
+          onOpenAutoFocus={(e) => {
+            // O tour precisa manter o foco na própria tela.
+            if (dialogoTravado) e.preventDefault()
+          }}
+          onInteractOutside={(e) => {
+            if (dialogoTravado) e.preventDefault()
+          }}
+          onEscapeKeyDown={(e) => {
+            if (dialogoTravado) e.preventDefault()
+          }}
+          onFocusOutside={(e) => {
+            if (dialogoTravado) e.preventDefault()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Nova Carga de Esterilização</DialogTitle>
             <DialogDescription className="text-xs">
@@ -621,7 +670,7 @@ export const EsterilizacaoPage: React.FC = () => {
               </div>
             </div>
 
-            <div>
+            <div data-tour="campo-responsavel">
               <Label className="text-xs">Responsável pelo preparo *</Label>
               <Input
                 value={operador}
@@ -725,7 +774,7 @@ export const EsterilizacaoPage: React.FC = () => {
               </div>
             </div>
 
-            <div>
+            <div data-tour="campo-pacotes">
               <Label className="text-xs">Pacotes (um por linha) *</Label>
               <textarea
                 value={pacotesTexto}
@@ -914,6 +963,15 @@ export const EsterilizacaoPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Passo a passo guiado (1ª visita abre sozinho; "?" reabre sempre) */}
+      <TourEsterilizacao
+        pronto={cargaInicialFeita}
+        abrirNovaCarga={() => setNovaAberta(true)}
+        fecharNovaCarga={() => setNovaAberta(false)}
+        irParaAba={setAba}
+        aoPrenderDialogo={setDialogoTravado}
+      />
     </div>
   )
 }
