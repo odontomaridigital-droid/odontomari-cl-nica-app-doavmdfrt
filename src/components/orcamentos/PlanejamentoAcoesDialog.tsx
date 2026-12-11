@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { orcamentosService, receitasService } from '@/services/clinica'
-import { parcelasService } from '@/services/financeiro'
+import { orcamentosService } from '@/services/clinica'
+// receitasService aqui é o do FINANCEIRO (recebimentos, com getByOrcamento) —
+// o de mesmo nome em clinica.ts é o das receitas de medicamento.
+import {
+  receitasService as receitasFinanceiroService,
+  parcelasService,
+} from '@/services/financeiro'
 import { Orcamento, ParcelaFinanceira } from '@/types'
 import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
@@ -64,7 +69,7 @@ export const PlanejamentoAcoesDialog: React.FC<PropsAcoes> = ({
   const carregarParcelas = async (orcamentoId: string) => {
     setCarregando(true)
     try {
-      const receitas = await receitasService.getByOrcamento(orcamentoId)
+      const receitas = await receitasFinanceiroService.getByOrcamento(orcamentoId)
       const listas = await Promise.all(receitas.map((r) => parcelasService.getByReceita(r.id)))
       setParcelas(listas.flat())
     } catch {
