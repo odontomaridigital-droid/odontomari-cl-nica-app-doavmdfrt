@@ -231,11 +231,15 @@ export interface Prontuario {
   retorno_data?: string
   /** Marca que o paciente já retornou (sai da lista de vencidos) */
   retorno_cumprido?: boolean
+  /** Exclusão lógica (mig 0098): evolução cancelada fica riscada, nunca apagada */
+  cancelada_em?: string
+  cancelada_por?: string
   created?: string
   updated?: string
   expand?: {
     paciente?: Paciente
     consulta?: Consulta
+    cancelada_por?: UsuarioExpandido
   }
 }
 

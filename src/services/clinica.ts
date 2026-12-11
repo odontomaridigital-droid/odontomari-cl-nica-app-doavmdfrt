@@ -556,7 +556,7 @@ export const prontuariosService = {
   async getByPaciente(pacienteId: string): Promise<Prontuario[]> {
     return await pb.collection('prontuarios').getFullList<Prontuario>({
       filter: `paciente = "${pacienteId}"`,
-      expand: 'consulta',
+      expand: 'consulta,cancelada_por',
       sort: '-data,-created',
     })
   },
