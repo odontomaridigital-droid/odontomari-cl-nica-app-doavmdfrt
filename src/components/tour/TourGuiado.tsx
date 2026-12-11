@@ -250,31 +250,56 @@ export const TourGuiado: React.FC<{
     }
   }, [aberto, indice, visiveis, encerrar])
 
-  // ---------- acompanhar rolagem e mudança de tamanho ----------
+  // ---------- acompanhar o alvo enquanto o passo está aberto ----------
+  //
+  // Não basta medir uma vez: o elemento se mexe depois da primeira medição —
+  // um painel que abre deslizando (o da lista no celular) leva ~500 ms para
+  // assentar, e uma medição única deixava o recorte 100 px abaixo. Também não
+  // basta escutar scroll/resize: a animação não dispara nenhum dos dois.
+  // Por isso o alvo é remedido a cada quadro enquanto o passo está na tela,
+  // e só quando o retângulo muda de verdade (senão o estado do React seria
+  // atualizado 60 vezes por segundo à toa).
+  const caixaRef = useRef<Caixa | null>(null)
   useEffect(() => {
     if (!aberto) return
     const passo = visiveis[indice]
     if (!passo) return
 
-    const remedir = () => {
+    let vivo = true
+    let quadro = 0
+
+    const laco = () => {
+      if (!vivo) return
       const el = elementoDoPasso(passo.alvo)
-      if (!el) return
-      const r = el.getBoundingClientRect()
-      setCaixa({
-        top: r.top - FOLGA,
-        left: r.left - FOLGA,
-        width: r.width + FOLGA * 2,
-        height: r.height + FOLGA * 2,
-      })
+      if (el) {
+        const r = el.getBoundingClientRect()
+        const nova: Caixa = {
+          top: r.top - FOLGA,
+          left: r.left - FOLGA,
+          width: r.width + FOLGA * 2,
+          height: r.height + FOLGA * 2,
+        }
+        const atual = caixaRef.current
+        const mudou =
+          !atual ||
+          Math.abs(atual.top - nova.top) > 0.5 ||
+          Math.abs(atual.left - nova.left) > 0.5 ||
+          Math.abs(atual.width - nova.width) > 0.5 ||
+          Math.abs(atual.height - nova.height) > 0.5
+        if (mudou) {
+          caixaRef.current = nova
+          setCaixa(nova)
+        }
+      }
+      quadro = window.requestAnimationFrame(laco)
     }
-    window.addEventListener('resize', remedir)
-    window.addEventListener('scroll', remedir, true)
+    quadro = window.requestAnimationFrame(laco)
+
     return () => {
-      window.removeEventListener('resize', remedir)
-      window.removeEventListener('scroll', remedir, true)
+      vivo = false
+      window.cancelAnimationFrame(quadro)
     }
   }, [aberto, indice, visiveis])
-
   // ---------- medir o balão (a altura muda a posição) ----------
   useEffect(() => {
     const el = balaoRef.current
