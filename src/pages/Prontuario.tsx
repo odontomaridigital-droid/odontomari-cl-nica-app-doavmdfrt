@@ -44,8 +44,6 @@ import {
   Compass,
   Eye,
 } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { IconeDente } from '@/components/odontograma/IconeDente'
 import { useToast } from '@/hooks/use-toast'
 import { montarEnderecoTexto, enderecoDeRegistro } from '@/lib/endereco'
 import { textoPreferenciaHorario, textoOrigem } from '@/lib/pacienteCampos'
@@ -56,10 +54,6 @@ import { aniversarioDePaciente, textoAniversario } from '@/lib/aniversario'
 import { AnamneseTab } from '@/components/anamnese/AnamneseTab'
 import { ReceitasTab } from '@/components/receitas/ReceitasTab'
 import { OdontogramaInterativo } from '@/components/odontograma/OdontogramaInterativo'
-import {
-  RegistrarDenteAbertura,
-  RegistrarDenteDialog,
-} from '@/components/odontograma/RegistrarDenteDialog'
 import { AnexosTab } from '@/components/prontuario/AnexosTab'
 import { ProntuarioFinanceiroTab } from '@/components/prontuario/FinanceiroTab'
 import { ExamesTab } from '@/components/exames/ExamesTab'
@@ -81,6 +75,8 @@ import {
 import { PlanejamentoDetalheDialog } from '@/components/orcamentos/PlanejamentoDetalheDialog'
 import { PlanejamentoNovoDialog } from '@/components/orcamentos/PlanejamentoNovoDialog'
 import { BarraAcaoAba } from '@/components/prontuario/BarraAcaoAba'
+import { DocumentosTabHandle } from '@/components/documentos/DocumentosTab'
+import { ReceitasTabHandle } from '@/components/receitas/ReceitasTab'
 
 /**
  * Passos do tour do Prontuário (texto final do dono, 11/12/2026).
@@ -123,8 +119,6 @@ export const ProntuarioPage: React.FC = () => {
   const [totalExames, setTotalExames] = useState<number>(0)
   const [loading, setLoading] = useState<boolean>(true)
 
-  // Odontograma interativo: registrar/planejar em um dente específico (só admin)
-  const [denteAbertura, setDenteAbertura] = useState<RegistrarDenteAbertura | null>(null)
   // Guarda o id em carregamento: se a pessoa trocar rápido de paciente, a resposta
   // atrasada da 2ª onda da ficha anterior é descartada (nunca sobrescreve a nova).
   const idAtualRef = React.useRef(id)
@@ -155,6 +149,10 @@ export const ProntuarioPage: React.FC = () => {
    */
   const [aba, setAba] = useState<string>('prontuario')
   const [novoPlanejamentoOpen, setNovoPlanejamentoOpen] = useState<boolean>(false)
+  // Um botão por seção (pedido da usuária, 11/12/2026): a ação "novo" de cada
+  // aba mora na barra fixa, ao lado do label; as abas expõem abrirNovo por ref.
+  const receitasRef = React.useRef<ReceitasTabHandle | null>(null)
+  const documentosRef = React.useRef<DocumentosTabHandle | null>(null)
 
   /** Histórico por dente (FDI) a partir do que já existe: evoluções com dente
       + itens de planejamento. Calculado em memória, sem consulta extra. */
@@ -343,25 +341,6 @@ export const ProntuarioPage: React.FC = () => {
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">{paciente.nome}</p>
           </div>
-          <TooltipProvider delayDuration={200}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Abrir odontograma em tela própria"
-                  title="Odontograma"
-                  className="h-9 w-9 shrink-0"
-                  onClick={() => navigate(`/pacientes/${paciente!.id}/odontograma`)}
-                >
-                  <IconeDente className="w-5 h-5 text-marca-vermelho" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p className="text-xs">Odontograma (análise geral da boca)</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
         </div>
 
         <div className="flex items-center gap-2">
@@ -539,6 +518,8 @@ export const ProntuarioPage: React.FC = () => {
           podeCriarPlanejamento={!isLeitura}
           onNovoPlanejamento={() => setNovoPlanejamentoOpen(true)}
           onNovaEvolucao={isAdmin ? () => setDialogOpen(true) : undefined}
+          onNovaReceita={isAdmin ? () => receitasRef.current?.abrirNovo() : undefined}
+          onNovoDocumento={isAdmin ? () => documentosRef.current?.abrirNovo() : undefined}
         />
         <TabsList className="bg-white border border-slate-200 p-1 flex w-full flex-wrap h-auto justify-start gap-y-1">
           <TabsTrigger
@@ -609,16 +590,6 @@ export const ProntuarioPage: React.FC = () => {
                   ? 'Adicione a primeira evolução clínica, anotações de procedimentos ou tratamentos executados.'
                   : 'Nenhuma anotação registrada pelo dentista até o momento.'}
               </p>
-              {isAdmin && (
-                <Button
-                  size="sm"
-                  className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
-                  onClick={() => setDialogOpen(true)}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Registrar Primeira Evolução
-                </Button>
-              )}
             </Card>
           ) : (
             <div className="space-y-3">
@@ -662,45 +633,30 @@ export const ProntuarioPage: React.FC = () => {
                   </CardContent>
                 </Card>
               ))}
-
-              {/* Ação de adicionar no fim da lista, como nas outras abas */}
-              {isAdmin && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full border-dashed border-slate-300 text-slate-600 hover:text-marca-vermelho hover:border-marca-vermelho text-xs h-9"
-                  onClick={() => setDialogOpen(true)}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Adicionar Evolução / Procedimento
-                </Button>
-              )}
             </div>
           )}
         </TabsContent>
 
-        {/* Tab: Odontograma — aqui é só para CRIAR registros (a análise geral
-            fica em tela própria, pelo ícone de dente no cabeçalho). Toque num
-            dente abre o diálogo de registrar/planejar, só para admin. */}
+        {/* Tab: Odontograma — SÓ-LEITURA (análise da boca). Dentes coloridos
+            pelo que foi feito/planejado; tocar num dente mostra só o detalhe
+            dele. Registrar/planejar continua no diálogo "Novo Planejamento"
+            (OdontogramaPlanejamento) e na tela própria do odontograma. */}
         <TabsContent value="odontograma" className="pt-2">
           <Card className="border-slate-200 shadow-sm bg-white">
             <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-base text-slate-900">Registrar no dente</CardTitle>
+              <CardTitle className="text-base text-slate-900">Odontograma</CardTitle>
               <CardDescription className="text-xs">
-                Toque num dente para registrar um procedimento ou planejar um tratamento.
-                {isAdmin
-                  ? ''
-                  : ' A recepção não registra no odontograma; a análise geral fica na tela própria (ícone de dente acima).'}
+                Toque num dente para ver o que já foi feito ou planejado nele.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 pt-0 space-y-2 overflow-x-auto">
               <OdontogramaInterativo
                 eventosPorDente={eventosPorDente}
-                podeEditar={isAdmin}
-                modo={isAdmin ? 'registrar' : 'historico'}
                 className="min-w-[640px]"
-                onRegistrar={(dente) => setDenteAbertura({ dente, modo: 'registrar' })}
-                onPlanejar={(dente) => setDenteAbertura({ dente, modo: 'planejar' })}
+                onAbrirPlanejamento={(orcamentoId) => {
+                  const orc = orcamentos.find((o) => o.id === orcamentoId)
+                  if (orc) setPlanejamentoAberto(orc)
+                }}
               />
               {isAdmin && (
                 <button
@@ -758,26 +714,14 @@ export const ProntuarioPage: React.FC = () => {
 
         {/* Tab 3: Planejamentos */}
         <TabsContent value="orcamentos" className="space-y-3 pt-2">
-          {/* Ação no TOPO: antes o botão de criar ficava no fim da lista — com
-              5 planejamentos, cada um com o odontograma aberto, ele ficava a
-              quase 5.000px de distância. */}
+          {/* O ÚNICO botão "Novo Planejamento" fica no cabeçalho da aba, ao
+              lado do label (barra fixa) — aqui fica só a contagem. */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-xs text-slate-500">
               {orcamentos.length === 0
                 ? 'Nenhum planejamento de tratamento cadastrado para este paciente.'
                 : `${orcamentos.length} planejamento${orcamentos.length > 1 ? 's' : ''} deste paciente`}
             </p>
-            {!isLeitura && (
-              <Button
-                size="sm"
-                data-tour="pr-novo-planejamento"
-                className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-8"
-                onClick={() => setNovoPlanejamentoOpen(true)}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Novo Planejamento
-              </Button>
-            )}
           </div>
 
           {orcamentos.length === 0 ? (
@@ -867,6 +811,7 @@ export const ProntuarioPage: React.FC = () => {
         {/* Tab 5: Receitas */}
         <TabsContent value="receitas" className="pt-2">
           <ReceitasTab
+            ref={receitasRef}
             receitas={receitas}
             isAdmin={isAdmin}
             pacienteId={paciente.id}
@@ -897,6 +842,7 @@ export const ProntuarioPage: React.FC = () => {
         {/* Tab: Documentos emitidos para o paciente */}
         <TabsContent value="documentos" className="pt-2">
           <DocumentosTab
+            ref={documentosRef}
             documentos={documentos}
             isAdmin={isAdmin}
             pacienteId={paciente.id}
@@ -922,15 +868,6 @@ export const ProntuarioPage: React.FC = () => {
           />
         </TabsContent>
       </Tabs>
-
-      {/* Registrar / Planejar num dente do odontograma (só admin abre) */}
-      <RegistrarDenteDialog
-        abertura={denteAbertura}
-        pacienteId={paciente.id}
-        pacienteNome={paciente.nome}
-        onFechar={() => setDenteAbertura(null)}
-        onSalvo={() => loadData()}
-      />
 
       {/* Dados do paciente — o MESMO DialogPaciente da tela Pacientes e da
           Agenda. Atualização LEVE: o retorno do pacientesService.update entra
