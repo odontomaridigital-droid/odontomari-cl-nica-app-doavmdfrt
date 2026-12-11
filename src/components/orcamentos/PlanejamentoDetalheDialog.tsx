@@ -37,6 +37,7 @@ import {
   DollarSign,
   MessageCircle,
   ArrowLeft,
+  Pencil,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
@@ -46,6 +47,8 @@ import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsul
 import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
 import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
+import { PlanejamentoEditarDialog } from '@/components/orcamentos/PlanejamentoEditarDialog'
+import { PlanejamentoAcoesDialog } from '@/components/orcamentos/PlanejamentoAcoesDialog'
 
 /**
  * PlanejamentoDetalheDialog — o planejamento aberto, do jeito que ele era na
@@ -99,6 +102,9 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
   const [assinaturaPendente, setAssinaturaPendente] = useState<Orcamento | null>(null)
   const [assinaturaSalvando, setAssinaturaSalvando] = useState<boolean>(false)
   const [gerandoPdfId, setGerandoPdfId] = useState<string>('')
+  /** Corrigir/desfazer: abrir o editor e a escada de ações (11/12). */
+  const [editarAberto, setEditarAberto] = useState(false)
+  const [acoesAberto, setAcoesAberto] = useState(false)
 
   /** O paciente mostrado: o do expand, quando vier; senão, o da tela. */
   const pacienteDoOrcamento: Paciente | undefined =
@@ -581,7 +587,21 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
                     </Button>
                   </div>
 
-                  {/* Registro do aceite: quando e por quem */}
+                  {/* CORRIGIR (11/12): editar, cancelar aceite e excluir.
+                      Antes não existia nenhum dos três: planejamento errado
+                      ficava para sempre na lista do paciente. */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-acao="corrigir"
+                    className="w-full text-xs text-slate-700"
+                    onClick={() => setAcoesAberto(true)}
+                  >
+                    <Pencil className="w-3.5 h-3.5 mr-1" />
+                    Corrigir planejamento (editar, cancelar aceite, excluir)
+                  </Button>
+
                   {orc.aceito_em && (
                     <p className="text-[11px] text-slate-500">
                       Aceito em {formatDateBr(orc.aceito_em)}
@@ -681,6 +701,36 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
         }
         textoPular="Aceitar sem assinatura"
         onPular={aceitarSemAssinatura}
+      />
+
+      {/* Corrigir: editar (só aberto), cancelar aceite e excluir (11/12) */}
+      <PlanejamentoEditarDialog
+        open={editarAberto}
+        onOpenChange={setEditarAberto}
+        orcamento={orcamento}
+        onSalvo={(novo) => {
+          toast({ title: 'Planejamento atualizado' })
+          avisarAtualizado(novo)
+        }}
+        onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
+      />
+      <PlanejamentoAcoesDialog
+        open={acoesAberto}
+        onOpenChange={setAcoesAberto}
+        orcamento={orcamento}
+        onAbrirEdicao={() => setEditarAberto(true)}
+        onMudou={(novo) => {
+          if (novo) {
+            toast({ title: 'Aceite cancelado', description: 'O planejamento voltou para ABERTO.' })
+            avisarAtualizado(novo)
+            carregarContas(novo.id)
+          } else {
+            toast({ title: 'Planejamento excluído' })
+            onOpenChange(false)
+            onAtualizado?.(null as unknown as Orcamento)
+          }
+        }}
+        onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
       />
     </>
   )

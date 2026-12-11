@@ -1,0 +1,236 @@
+import React, { useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
+import { ItemOrcamento, Procedimento } from '@/types'
+import { formatCurrency, formatValorInput, parseValorInput } from '@/lib/formatters'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento'
+
+/**
+ * ItensPlanejamentoEditor — a lista de procedimentos de um planejamento, num
+ * só lugar para as três telas que montam planejamento: a lista de
+ * Planejamentos, a ficha do paciente e a edição de um planejamento aberto.
+ *
+ * Por que um componente (11/12/2026)
+ * ----------------------------------
+ * Antes cada tela tinha a SUA cópia da lista de itens. Qualquer regra nova
+ * (o aviso de texto livre, por exemplo) teria de ser escrita três vezes — e
+ * ficaria diferente em alguma delas, que é como o campo de procedimento
+ * acabou gravando "teste" com R$ 0,00 sem vínculo com o catálogo.
+ *
+ * CATÁLOGO É O CAMINHO PRINCIPAL
+ * ------------------------------
+ * - O botão "Buscar procedimento" abre o catálogo com busca e preenche nome,
+ *   valor e o VÍNCULO (`procedimento_id`).
+ * - Quem digita o nome à mão continua podendo, mas o vínculo é APAGADO no
+ *   primeiro caractere digitado: um item editado não pode continuar dizendo
+ *   que é o procedimento do catálogo X. A linha avisa "texto livre" e quem
+ *   salva é avisado antes (useAvisoProcedimentoLivre).
+ */
+interface Props {
+  itens: ItemOrcamento[]
+  onChange: (itens: ItemOrcamento[]) => void
+  procedimentos: Procedimento[]
+  /** Mostra o total do planejamento abaixo da lista (padrão: sim) */
+  mostrarTotal?: boolean
+  /** Esconde os botões de incluir/remover (planejamento fechado) */
+  somenteLeitura?: boolean
+}
+
+export const ItensPlanejamentoEditor: React.FC<Props> = ({
+  itens,
+  onChange,
+  procedimentos,
+  mostrarTotal = true,
+  somenteLeitura = false,
+}) => {
+  // Texto cru do campo de valor enquanto a pessoa digita: formatar a cada
+  // tecla embaralha o cursor, então o campo só é reformatado ao sair dele.
+  const [valorTexto, setValorTexto] = useState<Record<number, string>>({})
+
+  const total = itens.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0)
+
+  const alterar = (index: number, campos: Partial<ItemOrcamento>) => {
+    onChange(itens.map((it, i) => (i === index ? { ...it, ...campos } : it)))
+  }
+
+  const incluir = () => {
+    onChange([...itens, { procedimento: '', valor: 0, dente: '' }])
+    setValorTexto({})
+  }
+
+  const remover = (index: number) => {
+    // Um planejamento sem item nenhum não existe: a última linha fica.
+    if (itens.length === 1) {
+      onChange([{ procedimento: '', valor: 0, dente: '' }])
+      setValorTexto({})
+      return
+    }
+    onChange(itens.filter((_, i) => i !== index))
+    setValorTexto({})
+  }
+
+  /** Escolher do catálogo: nome, valor e VÍNCULO entram juntos. */
+  const escolherDoCatalogo = (index: number, procedimentoId: string) => {
+    const escolhido = procedimentos.find((p) => p.id === procedimentoId)
+    if (!escolhido) return
+    alterar(index, {
+      procedimento: escolhido.nome,
+      valor: escolhido.valor || 0,
+      procedimento_id: escolhido.id,
+    })
+    setValorTexto((prev) => {
+      const next = { ...prev }
+      delete next[index]
+      return next
+    })
+  }
+
+  /** Digitar o nome: o vínculo com o catálogo deixa de valer. */
+  const digitarNome = (index: number, texto: string) => {
+    const anterior = itens[index]
+    const campos: Partial<ItemOrcamento> = { procedimento: texto }
+    if (anterior?.procedimento_id && texto !== anterior.procedimento) {
+      campos.procedimento_id = ''
+    }
+    alterar(index, campos)
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Label className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+          Procedimentos &amp; Itens do Planejamento
+        </Label>
+        {!somenteLeitura && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-itens="adicionar"
+            className="text-xs h-7 text-marca-vermelho-escuro border-marca-vermelho/40"
+            onClick={incluir}
+          >
+            <Plus className="w-3 h-3 mr-1" /> Adicionar Procedimento
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+        {itens.map((item, index) => {
+          const livre = item.procedimento.trim() !== '' && !item.procedimento_id
+          return (
+            <div
+              key={index}
+              data-item-planejamento={index}
+              className={
+                'p-3 bg-slate-50 border rounded-lg space-y-2 ' +
+                (livre ? 'border-amber-300' : 'border-slate-200')
+              }
+            >
+              <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600">
+                <span>Item #{index + 1}</span>
+                <div className="flex items-center gap-2">
+                  {/* Caminho principal: o catálogo, com busca */}
+                  {!somenteLeitura && (
+                    <SeletorProcedimento
+                      procedimentos={procedimentos}
+                      formatarValor={(v) => formatCurrency(v)}
+                      onEscolher={(id) => escolherDoCatalogo(index, id)}
+                    />
+                  )}
+                  {!somenteLeitura && (
+                    <button
+                      type="button"
+                      onClick={() => remover(index)}
+                      className="text-slate-400 hover:text-red-500"
+                      title="Remover item"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="sm:col-span-6">
+                  <Input
+                    placeholder="Descrição do procedimento"
+                    value={item.procedimento}
+                    onChange={(e) => digitarNome(index, e.target.value)}
+                    className="bg-white text-xs h-8"
+                    required
+                    readOnly={somenteLeitura}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Input
+                    placeholder="Dente / Região (ex 16)"
+                    value={item.dente || ''}
+                    onChange={(e) => alterar(index, { dente: e.target.value })}
+                    className="bg-white text-xs h-8"
+                    readOnly={somenteLeitura}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Input
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={
+                      valorTexto[index] !== undefined
+                        ? valorTexto[index]
+                        : item.valor
+                          ? formatValorInput(item.valor)
+                          : ''
+                    }
+                    onFocus={() =>
+                      setValorTexto((prev) => ({
+                        ...prev,
+                        [index]: item.valor ? formatValorInput(item.valor) : '',
+                      }))
+                    }
+                    onChange={(e) => {
+                      const texto = e.target.value
+                      setValorTexto((prev) => ({ ...prev, [index]: texto }))
+                      alterar(index, { valor: parseValorInput(texto) })
+                    }}
+                    onBlur={() =>
+                      setValorTexto((prev) => {
+                        const next = { ...prev }
+                        delete next[index]
+                        return next
+                      })
+                    }
+                    className="bg-white text-xs h-8 text-right"
+                    required
+                    readOnly={somenteLeitura}
+                  />
+                </div>
+              </div>
+
+              {/* O aviso que faltava: item sem vínculo com o catálogo */}
+              {livre && (
+                <p data-item="texto-livre" className="text-[11px] text-amber-800">
+                  Texto livre — este item <strong>não está vinculado ao catálogo</strong>. Use
+                  &quot;Buscar procedimento&quot; para escolher o procedimento certo e o valor dele.
+                </p>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {mostrarTotal && (
+        <div className="p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg flex items-center justify-between">
+          <span className="text-xs font-semibold text-marca-vermelho-escuro">
+            Valor Total do Planejamento:
+          </span>
+          <span data-itens="total" className="text-base font-bold text-marca-vermelho">
+            {formatCurrency(total)}
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}

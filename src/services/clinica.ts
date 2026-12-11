@@ -638,6 +638,39 @@ export const orcamentosService = {
   },
 
   /**
+   * CANCELAR O ACEITE (11/12/2026): volta o planejamento para ABERTO.
+   *
+   * Limpa a data, o autor e a ASSINATURA do paciente: assinatura guardada num
+   * planejamento aberto não vale nada e, pior, sugere que o paciente aprovou
+   * um tratamento que vai ser editado em seguida.
+   * O recebimento no Financeiro NÃO é tocado aqui — com parcela paga, o
+   * dinheiro vem primeiro, e essa trava mora na tela (PlanejamentoAcoesDialog).
+   */
+  async cancelarAceite(id: string): Promise<Orcamento> {
+    const updated = await pb.collection('orcamentos').update<Orcamento>(
+      id,
+      {
+        status: 'aberto',
+        aceito_em: '',
+        aceito_por: '',
+        concluido_em: '',
+        assinatura_imagem: '',
+        assinatura_data: '',
+        assinatura_paciente: '',
+        assinatura_por: '',
+      },
+      { expand: 'paciente' },
+    )
+    registrarLog(
+      'editou',
+      'planejamento',
+      `Cancelou o aceite do Planejamento de Tratamento de ${nomePaciente(updated.expand?.paciente)} — voltou para ABERTO (assinatura do paciente apagada)`,
+      updated.id,
+    )
+    return updated
+  },
+
+  /**
    * Muda a situação do planejamento e guarda a data (e quem fez, no aceite).
    * Aberto → Aceito → Concluído. Recusado continua existindo.
    */

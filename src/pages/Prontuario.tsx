@@ -80,6 +80,7 @@ import {
 } from '@/components/odontograma/OdontogramaDialog'
 import { PlanejamentoDetalheDialog } from '@/components/orcamentos/PlanejamentoDetalheDialog'
 import { PlanejamentoNovoDialog } from '@/components/orcamentos/PlanejamentoNovoDialog'
+import { BarraAcaoAba } from '@/components/prontuario/BarraAcaoAba'
 
 /**
  * Passos do tour do Prontuário (texto final do dono, 11/12/2026).
@@ -138,6 +139,21 @@ export const ProntuarioPage: React.FC = () => {
   // ficha do paciente (antes navegava para /orcamentos e a pessoa se perdia lá).
   const [planejamentoAberto, setPlanejamentoAberto] = useState<Orcamento | null>(null)
   const [odontogramaDe, setOdontogramaDe] = useState<Orcamento | null>(null)
+  /**
+   * BARRA DE AÇÃO FIXA POR ABA (item 6, 11/12/2026)
+   * ------------------------------------------------
+   * A aba tem 10 seções e a pessoa parava no fim da lista de planejamentos
+   * (5.465 px de rolagem no relatório do dono) sem achar "Novo Planejamento".
+   * Antes tentamos deixar o cabeçalho da PÁGINA sticky e não funcionou: no
+   * desktop quem rola é o <main>, e no celular é a janela — um sticky preso ao
+   * contêiner errado desliza para fora da tela.
+   *
+   * A solução: uma barra curta (40 px) presa no TOPO, acima até das abas,
+   * que fica visível em qualquer ponto da rolagem e mostra o nome da ABA e a
+   * ação principal dela. A aba passa a ser controlada (`aba`), porque a barra
+   * precisa saber onde a pessoa está.
+   */
+  const [aba, setAba] = useState<string>('prontuario')
   const [novoPlanejamentoOpen, setNovoPlanejamentoOpen] = useState<boolean>(false)
 
   /** Histórico por dente (FDI) a partir do que já existe: evoluções com dente
@@ -516,7 +532,14 @@ export const ProntuarioPage: React.FC = () => {
       </Card>
 
       {/* Tabs: Prontuário Clínico vs Histórico de Consultas vs Planejamentos */}
-      <Tabs defaultValue="prontuario" className="w-full">
+      <Tabs value={aba} onValueChange={setAba} className="w-full">
+        <BarraAcaoAba
+          aba={aba}
+          totalPlanejamentos={orcamentos.length}
+          podeCriarPlanejamento={!isLeitura}
+          onNovoPlanejamento={() => setNovoPlanejamentoOpen(true)}
+          onNovaEvolucao={isAdmin ? () => setDialogOpen(true) : undefined}
+        />
         <TabsList className="bg-white border border-slate-200 p-1 flex w-full flex-wrap h-auto justify-start gap-y-1">
           <TabsTrigger
             value="prontuario"
@@ -1109,6 +1132,12 @@ export const ProntuarioPage: React.FC = () => {
         paciente={paciente}
         rotuloFechar="Voltar ao prontuário"
         onAtualizado={(orc) => {
+          // Excluir devolve null: fecha o diálogo e recarrega a lista do paciente.
+          if (!orc) {
+            setPlanejamentoAberto(null)
+            loadData()
+            return
+          }
           setPlanejamentoAberto(orc)
           loadData()
         }}
