@@ -29,6 +29,26 @@ import {
   FileText,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+
+/**
+ * Passos do tour de Pacientes (texto final do dono, 11/12/2026).
+ * "Novo Paciente" é escrita: a conta `leitura` não vê esse passo.
+ */
+const PASSOS_PACIENTES: PassoTour[] = [
+  { alvo: 'pa-busca', texto: 'Nome, telefone ou CPF. Ignora acento e maiúscula.' },
+  {
+    alvo: 'pa-abas',
+    texto: 'Arquivado saiu do acompanhamento, mas não some do histórico.',
+  },
+  {
+    alvo: 'pa-novo',
+    texto: 'Só nome e telefone são obrigatórios no começo.',
+    somenteEquipe: true,
+  },
+  { alvo: 'pa-prontuario', texto: 'Evolução, odontograma, exames, receitas, financeiro.' },
+  { alvo: 'pa-agendar', texto: 'Marca a consulta já com o paciente escolhido.' },
+]
 
 /**
  * Prefetch do chunk do Prontuário (performance de carregamento — pedido da
@@ -270,6 +290,7 @@ export const PacientesPage: React.FC = () => {
 
         {!isLeitura && (
           <Button
+            data-tour="pa-novo"
             onClick={handleOpenCreate}
             className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs sm:text-sm h-9"
           >
@@ -280,7 +301,12 @@ export const PacientesPage: React.FC = () => {
       </div>
 
       {/* S2 — abas Ativos / Arquivados (a de arquivados só existe para admin) */}
-      <div className="flex items-center gap-1.5" role="tablist" aria-label="Listas de pacientes">
+      <div
+        data-tour="pa-abas"
+        className="flex items-center gap-1.5"
+        role="tablist"
+        aria-label="Listas de pacientes"
+      >
         <button
           type="button"
           role="tab"
@@ -331,7 +357,7 @@ export const PacientesPage: React.FC = () => {
       ) : (
         <>
           {/* Busca */}
-          <form onSubmit={handleSearchSubmit} className="relative">
+          <form data-tour="pa-busca" onSubmit={handleSearchSubmit} className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <Input
               type="search"
@@ -455,9 +481,10 @@ export const PacientesPage: React.FC = () => {
                           }}
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          Abrir Prontuário &amp; Histórico →
+                          <span data-tour="pa-prontuario">Abrir Prontuário &amp; Histórico →</span>
                         </button>
                         <Button
+                          data-tour="pa-agendar"
                           variant="outline"
                           size="sm"
                           className="h-8 text-xs text-slate-700"
@@ -510,6 +537,14 @@ export const PacientesPage: React.FC = () => {
         <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
         <p>{AVISO_EXCLUSAO_SUSPENSA}</p>
       </div>
+
+      {/* Passo a passo guiado (1ª visita abre sozinho; "?" reabre sempre) */}
+      <TourGuiado
+        tela="pacientes"
+        rotulo="de pacientes"
+        pronto={!loading}
+        passos={PASSOS_PACIENTES}
+      />
     </div>
   )
 }

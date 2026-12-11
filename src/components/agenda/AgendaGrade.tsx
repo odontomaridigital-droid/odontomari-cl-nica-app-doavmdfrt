@@ -343,7 +343,7 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
           ))}
 
         {/* consultas */}
-        {eventos.map(({ consulta: c, top, height, leftPct, widthPct }) => {
+        {eventos.map(({ consulta: c, top, height, leftPct, widthPct }, indiceEvento) => {
           const nome = c.expand?.paciente?.nome || 'Paciente não identificado'
           // Um ou vários tipos, separados por vírgula (migração 0093). O bloco
           // da grade é estreito: corta em 2 nomes + "+N", numa linha só.
@@ -356,6 +356,7 @@ const ColunaDia: React.FC<ColunaDiaProps> = ({
             <button
               key={c.id}
               type="button"
+              data-tour={indiceEvento === 0 ? 'ag-card' : undefined}
               className={cn(
                 'group absolute rounded border-l-[3px] border shadow-sm px-1 py-0.5 text-left overflow-hidden hover:shadow-md hover:z-20 transition-shadow z-10',
                 blockStyle(c.status),

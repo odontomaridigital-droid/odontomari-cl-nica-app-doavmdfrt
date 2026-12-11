@@ -73,6 +73,26 @@ import { CondicaoDente, FaceDente } from '@/lib/odontograma'
 import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 import { Receita, OdontogramaRegistro, DocumentoEmitido } from '@/types'
 import { receitasService, odontogramaService, documentosEmitidosService } from '@/services/clinica'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+
+/**
+ * Passos do tour do Prontuário (texto final do dono, 11/12/2026).
+ * A conta `leitura` vê os 6 passos: aqui ela lê tudo, só não registra.
+ */
+const PASSOS_PRONTUARIO: PassoTour[] = [
+  { alvo: 'pr-cabecalho', texto: 'Confira o nome antes de registrar. Prontuário é documento.' },
+  {
+    alvo: 'pr-tab-evolucao',
+    texto: 'O que foi feito no atendimento. É o registro que o CRO cobra.',
+  },
+  { alvo: 'pr-tab-odontograma', texto: 'Estado de cada dente. Também marca dentes em exames.' },
+  { alvo: 'pr-tab-orcamentos', texto: 'O orçamento do tratamento, com procedimentos e valores.' },
+  {
+    alvo: 'pr-tab-exames',
+    texto: 'Pedido de radiografia: marca dentes e o paciente recebe o link no WhatsApp.',
+  },
+  { alvo: 'pr-tab-receitas', texto: 'Receita com a assinatura da dentista.' },
+]
 
 export const ProntuarioPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -275,7 +295,10 @@ export const ProntuarioPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 md:pb-8">
       {/* Back and Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <div
+        data-tour="pr-cabecalho"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200"
+      >
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -483,25 +506,37 @@ export const ProntuarioPage: React.FC = () => {
       {/* Tabs: Prontuário Clínico vs Histórico de Consultas vs Planejamentos */}
       <Tabs defaultValue="prontuario" className="w-full">
         <TabsList className="bg-white border border-slate-200 p-1 flex w-full flex-wrap h-auto justify-start gap-y-1">
-          <TabsTrigger value="prontuario" className="text-xs sm:text-sm">
+          <TabsTrigger
+            value="prontuario"
+            data-tour="pr-tab-evolucao"
+            className="text-xs sm:text-sm"
+          >
             Evolução Clínica ({prontuarios.length})
           </TabsTrigger>
-          <TabsTrigger value="odontograma" className="text-xs sm:text-sm">
+          <TabsTrigger
+            value="odontograma"
+            data-tour="pr-tab-odontograma"
+            className="text-xs sm:text-sm"
+          >
             Odontograma
           </TabsTrigger>
           <TabsTrigger value="consultas" className="text-xs sm:text-sm">
             Histórico de Consultas ({consultas.length})
           </TabsTrigger>
-          <TabsTrigger value="orcamentos" className="text-xs sm:text-sm">
+          <TabsTrigger
+            value="orcamentos"
+            data-tour="pr-tab-orcamentos"
+            className="text-xs sm:text-sm"
+          >
             Planejamentos de Tratamento ({orcamentos.length})
           </TabsTrigger>
           <TabsTrigger value="anamnese" className="text-xs sm:text-sm">
             Anamnese ({anamneses.length})
           </TabsTrigger>
-          <TabsTrigger value="receitas" className="text-xs sm:text-sm">
+          <TabsTrigger value="receitas" data-tour="pr-tab-receitas" className="text-xs sm:text-sm">
             Receitas ({receitas.length})
           </TabsTrigger>
-          <TabsTrigger value="exames" className="text-xs sm:text-sm">
+          <TabsTrigger value="exames" data-tour="pr-tab-exames" className="text-xs sm:text-sm">
             Exames ({totalExames})
           </TabsTrigger>
           <TabsTrigger value="documentos" className="text-xs sm:text-sm">
@@ -1087,6 +1122,14 @@ export const ProntuarioPage: React.FC = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Passo a passo guiado (1ª visita abre sozinho; "?" reabre sempre) */}
+      <TourGuiado
+        tela="prontuario"
+        rotulo="do prontuário"
+        pronto={!loading}
+        passos={PASSOS_PRONTUARIO}
+      />
     </div>
   )
 }

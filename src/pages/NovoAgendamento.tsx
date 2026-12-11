@@ -50,6 +50,24 @@ import {
 import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { contaDuracao, minutosMaior, minutosSoma } from '@/lib/tiposConsulta'
 import { useAuth } from '@/contexts/AuthContext'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+
+/**
+ * Passos do tour do Novo Agendamento (texto final do dono, 11/12/2026).
+ * Todos são de escrita: a conta `leitura` não abre esta tela (vê o aviso de
+ * "conta de consulta" no lugar do formulário), então não há tour para ela.
+ */
+const PASSOS_NOVO_AGENDAMENTO: PassoTour[] = [
+  { alvo: 'na-paciente', texto: "Escolha quem será atendido. Novo: 'Cadastrar Paciente Rápido'." },
+  { alvo: 'na-tipos', texto: 'Marque UM ou MAIS. Com mais de um, a duração vira a soma.' },
+  {
+    alvo: 'na-duracao',
+    texto: 'Endodontia 90 + Restauração 60 = 150. Use a soma ou o maior tempo.',
+  },
+  { alvo: 'na-data', texto: 'O que já está ocupado aparece marcado.' },
+  { alvo: 'na-aviso', texto: 'Se dois atendimentos se sobrepuserem, o app avisa antes de gravar.' },
+  { alvo: 'na-confirmar', texto: 'Entra na agenda e no histórico do paciente.' },
+]
 
 export const NovoAgendamentoPage: React.FC = () => {
   const navigate = useNavigate()
@@ -469,7 +487,7 @@ export const NovoAgendamentoPage: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Step 1: Paciente */}
-        <Card className="border-slate-200 shadow-sm bg-white">
+        <Card data-tour="na-paciente" className="border-slate-200 shadow-sm bg-white">
           <CardHeader
             className={`pb-3 ${tentouSalvar && !selectedPacienteId ? 'bg-red-50/60 rounded-t-lg' : ''}`}
           >
@@ -602,7 +620,7 @@ export const NovoAgendamentoPage: React.FC = () => {
         </Card>
 
         {/* Step 2: Tipo de Atendimento */}
-        <Card className="border-slate-200 shadow-sm bg-white">
+        <Card data-tour="na-tipos" className="border-slate-200 shadow-sm bg-white">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-marca-vermelho" />
@@ -733,6 +751,7 @@ export const NovoAgendamentoPage: React.FC = () => {
                   Hora de Início *
                 </Label>
                 <select
+                  data-tour="na-data"
                   id="hora_inicio"
                   value={horaInicio}
                   onChange={(e) => setHoraInicio(e.target.value)}
@@ -746,7 +765,7 @@ export const NovoAgendamentoPage: React.FC = () => {
                 </select>
               </div>
 
-              <div>
+              <div data-tour="na-duracao">
                 <Label htmlFor="duracao" className="text-xs">
                   Duração (minutos)
                 </Label>
@@ -813,7 +832,10 @@ export const NovoAgendamentoPage: React.FC = () => {
             </div>
 
             {sobrepostasAgora.length > 0 && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+              <div
+                data-tour="na-aviso"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
+              >
                 <p className="text-[11px] sm:text-xs text-amber-900 flex items-start gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span>
@@ -849,6 +871,7 @@ export const NovoAgendamentoPage: React.FC = () => {
           </Button>
           <div className="flex flex-col items-end gap-1">
             <Button
+              data-tour="na-confirmar"
               type="submit"
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white min-w-[140px] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed"
               disabled={!podeSalvar}
@@ -914,6 +937,14 @@ export const NovoAgendamentoPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Passo a passo guiado (1ª visita abre sozinho; "?" reabre sempre) */}
+      <TourGuiado
+        tela="novo_agendamento"
+        rotulo="do novo agendamento"
+        pronto={!loading}
+        passos={PASSOS_NOVO_AGENDAMENTO}
+      />
     </div>
   )
 }

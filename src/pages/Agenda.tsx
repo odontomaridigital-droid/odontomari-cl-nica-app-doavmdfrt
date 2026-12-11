@@ -82,6 +82,22 @@ import {
   UserCog,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+
+/** Passos do tour da agenda (texto final do dono, 11/12/2026). */
+const PASSOS_AGENDA: PassoTour[] = [
+  { alvo: 'ag-titulo', texto: 'A agenda abre na semana atual.' },
+  {
+    alvo: 'ag-novo',
+    texto: "Toda consulta nova entra por aqui. No celular é 'Agendar', no rodapé.",
+    somenteEquipe: true,
+  },
+  {
+    alvo: 'ag-card',
+    texto: 'Paciente, horário e procedimento. Toque para abrir, editar ou remarcar.',
+  },
+  { alvo: 'ag-setas', texto: 'Volte e avance. O botão do meio traz para hoje.' },
+]
 
 export const AgendaPage: React.FC = () => {
   const navigate = useNavigate()
@@ -560,7 +576,7 @@ export const AgendaPage: React.FC = () => {
     <div className="space-y-6 pb-16 md:pb-8">
       {/* Header controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div>
+        <div data-tour="ag-titulo">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
             <CalendarIcon className="w-6 h-6 text-marca-vermelho" />
             Agenda da Semana
@@ -571,7 +587,10 @@ export const AgendaPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-slate-100 rounded-lg p-1 border border-slate-200">
+          <div
+            data-tour="ag-setas"
+            className="flex items-center bg-slate-100 rounded-lg p-1 border border-slate-200"
+          >
             <Button
               variant="ghost"
               size="icon"
@@ -631,6 +650,7 @@ export const AgendaPage: React.FC = () => {
 
           {!isLeitura && (
             <Button
+              data-tour="ag-novo"
               size="sm"
               className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white h-9 text-xs"
               onClick={() => handleNovoAgendamento(dataNovoAgendamento)}
@@ -1159,6 +1179,9 @@ export const AgendaPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Passo a passo guiado (1ª visita abre sozinho; "?" reabre sempre) */}
+      <TourGuiado tela="agenda" rotulo="da agenda" pronto={!loading} passos={PASSOS_AGENDA} />
     </div>
   )
 }
