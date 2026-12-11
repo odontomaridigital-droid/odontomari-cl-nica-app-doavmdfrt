@@ -37,6 +37,8 @@ interface PedidoExameDialogProps {
   paciente?: Paciente
   autorId?: string
   config: ClinicaConfig
+  /** Pedido em edição: preenche o formulário e salva via editar (mig 0098). */
+  pedidoEditando?: PedidoExame | null
   onOpenChange: (open: boolean) => void
   onCriado: (pedido: PedidoExame) => void
   onError: (title: string, message: string) => void
@@ -74,6 +76,7 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
   paciente,
   autorId,
   config,
+  pedidoEditando,
   onOpenChange,
   onCriado,
   onError,
@@ -100,14 +103,27 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
 
   useEffect(() => {
     if (!open) return
-    setItens([])
+    if (pedidoEditando) {
+      // Edição (menu ⋮ da aba Exames): reabre preenchido com o pedido atual.
+      setItens(
+        (pedidoEditando.exames || []).map((e) => ({
+          exame: e.exame,
+          dentes: (e.dentes || []).map(String),
+          regiao: e.regiao || '',
+        })),
+      )
+      setHipotese(pedidoEditando.hipotese || '')
+      setUrgente(pedidoEditando.urgencia === 'urgente')
+    } else {
+      setItens([])
+      setHipotese('')
+      setUrgente(false)
+    }
     setTipoNovo('panoramica')
-    setHipotese('')
-    setUrgente(false)
     setErro('')
     setSalvando(false)
     setSeguirDepois(false)
-  }, [open])
+  }, [open, pedidoEditando])
 
   const faltando = useMemo(
     () =>
@@ -188,20 +204,29 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
     setSalvando(true)
     setErro('')
     try {
-      const criado = await pedidosExameService.criar({
-        paciente: pacienteId,
-        dentista: autorId || user?.id || '',
-        exames,
-        hipotese,
-        urgencia: urgente ? 'urgente' : 'rotina',
-      })
+      // Edição grava com rastro (editada_em/editada_por, mig 0098); criação
+      // registra o pedido novo.
+      const salvo = pedidoEditando
+        ? await pedidosExameService.editar(pedidoEditando.id, {
+            exames,
+            hipotese,
+            urgencia: urgente ? 'urgente' : 'rotina',
+          })
+        : await pedidosExameService.criar({
+            paciente: pacienteId,
+            dentista: autorId || user?.id || '',
+            exames,
+            hipotese,
+            urgencia: urgente ? 'urgente' : 'rotina',
+          })
 
       // PDF: gerado aqui, guardado no registro (arquivo protegido). Falhar no
       // arquivo NÃO desfaz o pedido — o PDF pode ser gerado de novo depois.
-      let comPdf = criado
+      // Na edição o PDF é regenerado para refletir o pedido alterado.
+      let comPdf = salvo
       try {
         const arquivo = await gerarPdfExame({
-          pedido: criado,
+          pedido: salvo,
           pacienteNome,
           config: {
             nome_clinica: config.nome_clinica,
@@ -212,7 +237,7 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
           },
           assinatura_url: assinaturaUrl || undefined,
         })
-        comPdf = await pedidosExameService.arquivarPdf(criado.id, arquivo)
+        comPdf = await pedidosExameService.arquivarPdf(salvo.id, arquivo)
       } catch (errPdf: any) {
         onError(
           'Pedido salvo, mas o PDF não foi guardado',
@@ -221,7 +246,7 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
         )
       }
 
-      toast({ title: 'Pedido de exame registrado' })
+      toast({ title: pedidoEditando ? 'Pedido de exame atualizado' : 'Pedido de exame registrado' })
       onOpenChange(false)
       onCriado(comPdf)
     } catch (err: any) {
@@ -238,7 +263,7 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
           <DialogHeader className="p-4 pb-3 border-b border-slate-100">
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <ScanLine className="w-5 h-5 text-marca-vermelho" />
-              Novo pedido de exame — {pacienteNome}
+              {pedidoEditando ? 'Editar pedido de exame' : 'Novo pedido de exame'} — {pacienteNome}
             </DialogTitle>
             <DialogDescription className="text-xs">
               Escolha um exame por vez. Cada exame pede só o que se aplica a ele: dentes no
@@ -433,7 +458,13 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
               ) : (
                 <Link2 className="w-4 h-4 mr-1.5" />
               )}
-              {salvando ? 'Gerando o pedido...' : 'Gerar pedido e PDF'}
+              {salvando
+                ? pedidoEditando
+                  ? 'Salvando...'
+                  : 'Gerando o pedido...'
+                : pedidoEditando
+                  ? 'Salvar alterações'
+                  : 'Gerar pedido e PDF'}
             </Button>
           </div>
         </DialogContent>
