@@ -314,6 +314,27 @@ body > div[href*='goskip.dev'] {
   display: none !important;
 }
 
+/* ===== Diálogo: termina acima da barra inferior (11/12/2026) =====
+   O DialogContent (src/components/ui/dialog.tsx) carrega data-limite="tela".
+   Estas regras têm seletor de atributo e !important de propósito: cada tela
+   passa o seu próprio `max-h-[90vh]`/`max-h-[92dvh]` em className, e o
+   tailwind-merge deixaria a última vencer. Medido em 393×852 antes da
+   correção: o diálogo ia até 809 px e o botão "Salvar Planejamento" ficava
+   em 801 px, atrás da barra do app (que começa em 790 px).
+   No celular a barra fixa ocupa ~4rem; por isso o recorte é de 5,5rem. */
+@media screen and (max-width: 767px) {
+  [data-limite='tela'] {
+    max-height: calc(100dvh - 5.5rem) !important;
+    top: calc(50% - 1.5rem) !important;
+  }
+}
+
+@media screen and (min-width: 768px) {
+  [data-limite='tela'] {
+    max-height: calc(100dvh - 2rem) !important;
+  }
+}
+
 /* ===== Impressão de receituário ===== */
 @media print {
   /* Esconde todo o app; só o documento da receita aparece na folha */

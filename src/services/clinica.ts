@@ -83,6 +83,48 @@ export const pacientesService = {
     })
   },
 
+  /**
+   * Índice de busca do seletor de paciente: SÓ id, nome, telefone, cpf e a
+   * data da última consulta — nenhum endereço, convênio ou anotação.
+   *
+   * Por que existe: escolher paciente num <select> com 546 opções é rolar
+   * lista; e a lista inteira (720 KB) é peso demais só para procurar um nome.
+   * Aqui são ~545 pacientes em dezenas de KB, numa consulta só.
+   *
+   * Por que não buscar no servidor a cada tecla: o `~` do PocketBase compara
+   * texto e NÃO ignora acento ('jose' não acha 'José'); ignorar acento no
+   * servidor pediria coluna normalizada (migração). O índice vem uma vez e o
+   * casamento sem acento é feito em memória, na hora, sem esperar resposta.
+   */
+  async getIndiceBusca(): Promise<Paciente[]> {
+    const lista = await pb.collection('pacientes').getFullList<Paciente>({
+      fields: 'id,nome,telefone,cpf,created',
+      filter: 'motivo_arquivamento = ""',
+      sort: 'nome',
+    })
+    // Última consulta de cada um: UMA busca só (sem N+1) — a data é secundária,
+    // aparece apenas como linha de apoio na lista.
+    let ultimas: Record<string, string> = {}
+    try {
+      const consultas = await pb.collection('consultas').getFullList<{
+        paciente: string
+        data: string
+        status: string
+      }>({
+        fields: 'paciente,data,status',
+        filter: "(status = 'realizada' || status = 'agendada' || status = 'confirmada')",
+        sort: '-data',
+      })
+      for (const c of consultas) {
+        const pid = typeof c.paciente === 'string' ? c.paciente : (c.paciente as any)?.id
+        if (pid && !ultimas[pid]) ultimas[pid] = String(c.data).slice(0, 10)
+      }
+    } catch {
+      ultimas = {}
+    }
+    return lista.map((p) => ({ ...p, ultima_consulta: ultimas[p.id] || '' })) as Paciente[]
+  },
+
   async search(query: string): Promise<Paciente[]> {
     const q = query.trim()
     if (!q) return this.getAll()

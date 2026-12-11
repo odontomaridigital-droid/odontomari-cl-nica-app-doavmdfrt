@@ -32,6 +32,7 @@ import {
 } from '@/lib/formatters'
 import { useAuth } from '@/contexts/AuthContext'
 import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento'
+import { SeletorPaciente } from '@/components/pacientes/SeletorPaciente'
 import { CampoComIA } from '@/components/voz/CampoComIA'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -759,19 +760,17 @@ export const OrcamentosPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
                 <Label className="text-xs">Paciente *</Label>
-                <select
-                  value={selectedPacienteId}
-                  onChange={(e) => setSelectedPacienteId(e.target.value)}
-                  className="w-full h-10 px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-md bg-white mt-1 outline-none"
-                  required
-                >
-                  <option value="">Selecione o paciente...</option>
-                  {pacientes.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nome} ({p.telefone})
-                    </option>
-                  ))}
-                </select>
+                <div className="mt-1">
+                  {/* Antes: <select> com 546 opções. Agora: busca por nome,
+                      telefone ou CPF, sem acento, e cadastro sem fechar aqui. */}
+                  <SeletorPaciente
+                    value={selectedPacienteId}
+                    onChange={setSelectedPacienteId}
+                    onErro={(title, description) =>
+                      toast({ title, description, variant: 'destructive' })
+                    }
+                  />
+                </div>
               </div>
 
               <div>

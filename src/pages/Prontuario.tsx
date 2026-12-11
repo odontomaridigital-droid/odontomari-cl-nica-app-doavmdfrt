@@ -42,6 +42,7 @@ import {
   DollarSign,
   AlertCircle,
   Compass,
+  Eye,
 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { IconeDente } from '@/components/odontograma/IconeDente'
@@ -54,7 +55,6 @@ import { PacienteAvatar } from '@/components/PacienteAvatar'
 import { aniversarioDePaciente, textoAniversario } from '@/lib/aniversario'
 import { AnamneseTab } from '@/components/anamnese/AnamneseTab'
 import { ReceitasTab } from '@/components/receitas/ReceitasTab'
-import { OdontogramaTab } from '@/components/odontograma/OdontogramaTab'
 import { OdontogramaInterativo } from '@/components/odontograma/OdontogramaInterativo'
 import {
   RegistrarDenteAbertura,
@@ -67,13 +67,19 @@ import { pedidosExameService } from '@/services/pedidosExame'
 import { construirHistoricoDentes } from '@/lib/odontogramaHistorico'
 import { DitadorProntuario } from '@/components/prontuario/DitadorProntuario'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
-import { OdontogramaMapa } from '@/components/odontograma/OdontogramaMapa'
 import { DocumentosTab } from '@/components/documentos/DocumentosTab'
 import { CondicaoDente, FaceDente } from '@/lib/odontograma'
 import { nomesTiposAtendimento } from '@/lib/tiposConsulta'
 import { Receita, OdontogramaRegistro, DocumentoEmitido } from '@/types'
 import { receitasService, odontogramaService, documentosEmitidosService } from '@/services/clinica'
 import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+import {
+  OdontogramaDialog,
+  BotaoOdontograma,
+  ListaProcedimentos,
+} from '@/components/odontograma/OdontogramaDialog'
+import { PlanejamentoDetalheDialog } from '@/components/orcamentos/PlanejamentoDetalheDialog'
+import { PlanejamentoNovoDialog } from '@/components/orcamentos/PlanejamentoNovoDialog'
 
 /**
  * Passos do tour do Prontuário (texto final do dono, 11/12/2026).
@@ -127,6 +133,12 @@ export const ProntuarioPage: React.FC = () => {
   // no cabeçalho do prontuário: a recepção corrige telefone/endereço no lugar,
   // sem voltar para a lista de pacientes (pedido da usuária).
   const [dadosPacienteOpen, setDadosPacienteOpen] = useState<boolean>(false)
+
+  // Aba Planejamentos: abrir o planejamento e o odontograma AQUI, sem sair da
+  // ficha do paciente (antes navegava para /orcamentos e a pessoa se perdia lá).
+  const [planejamentoAberto, setPlanejamentoAberto] = useState<Orcamento | null>(null)
+  const [odontogramaDe, setOdontogramaDe] = useState<Orcamento | null>(null)
+  const [novoPlanejamentoOpen, setNovoPlanejamentoOpen] = useState<boolean>(false)
 
   /** Histórico por dente (FDI) a partir do que já existe: evoluções com dente
       + itens de planejamento. Calculado em memória, sem consulta extra. */
@@ -723,29 +735,42 @@ export const ProntuarioPage: React.FC = () => {
 
         {/* Tab 3: Planejamentos */}
         <TabsContent value="orcamentos" className="space-y-3 pt-2">
+          {/* Ação no TOPO: antes o botão de criar ficava no fim da lista — com
+              5 planejamentos, cada um com o odontograma aberto, ele ficava a
+              quase 5.000px de distância. */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-xs text-slate-500">
+              {orcamentos.length === 0
+                ? 'Nenhum planejamento de tratamento cadastrado para este paciente.'
+                : `${orcamentos.length} planejamento${orcamentos.length > 1 ? 's' : ''} deste paciente`}
+            </p>
+            {!isLeitura && (
+              <Button
+                size="sm"
+                data-tour="pr-novo-planejamento"
+                className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-8"
+                onClick={() => setNovoPlanejamentoOpen(true)}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                Novo Planejamento
+              </Button>
+            )}
+          </div>
+
           {orcamentos.length === 0 ? (
             <Card className="border-dashed border-2 border-slate-200 shadow-none text-center p-8 bg-white">
               <DollarSign className="w-10 h-10 text-slate-300 mx-auto mb-2" />
               <p className="text-xs text-slate-500">
-                Nenhum planejamento de tratamento cadastrado para este paciente.
+                Monte o primeiro planejamento deste paciente, escolhendo os procedimentos do
+                catálogo.
               </p>
-              {!isLeitura && (
-                <Button
-                  size="sm"
-                  className="mt-4 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs"
-                  onClick={() => navigate(`/orcamentos?pacienteId=${paciente.id}`)}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Criar Planejamento
-                </Button>
-              )}
             </Card>
           ) : (
             orcamentos.map((orc) => (
               <Card key={orc.id} className="border-slate-200 bg-white">
-                <CardContent className="p-4 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                <CardContent className="p-3 sm:p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
                       <span className="text-xs font-semibold text-slate-500">
                         {formatDateBr(orc.data)}
                       </span>
@@ -761,92 +786,39 @@ export const ProntuarioPage: React.FC = () => {
                       >
                         {orc.status.toUpperCase()}
                       </Badge>
+                      <span className="text-[11px] text-slate-400">
+                        {orc.itens?.length || 0} procedimento(s)
+                      </span>
                     </div>
-                    <p className="text-sm font-semibold text-slate-900 mt-1">
-                      {orc.itens?.length || 0} procedimento(s) incluído(s)
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-sm font-bold text-marca-vermelho block">
+                    <span className="text-base font-bold text-marca-vermelho">
                       {formatCurrency(orc.valor_total)}
                     </span>
+                  </div>
+
+                  {/* Os procedimentos, com nome e valor: antes o card só dizia
+                      "5 procedimento(s) — R$ 3.780,00", sem dizer quais. */}
+                  <ListaProcedimentos itens={orc.itens || []} />
+
+                  <div className="flex flex-wrap gap-2 pt-0.5">
                     <Button
-                      variant="ghost"
                       size="sm"
-                      className="text-xs h-7 mt-1 text-slate-600"
-                      onClick={() =>
-                        navigate(`/orcamentos?pacienteId=${paciente.id}&abrir=${orc.id}`)
-                      }
+                      data-tour="pr-abrir-planejamento"
+                      className="text-xs h-8 bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white flex-1 sm:flex-none"
+                      onClick={() => setPlanejamentoAberto(orc)}
                     >
+                      <Eye className="w-3.5 h-3.5 mr-1" />
                       Abrir planejamento
                     </Button>
+                    <div className="flex-1 sm:flex-none min-w-[150px]">
+                      <BotaoOdontograma
+                        registros={odontogramaPorPlanejamento[orc.id] || []}
+                        onClick={() => setOdontogramaDe(orc)}
+                      />
+                    </div>
                   </div>
-                </CardContent>
-                {/* O odontograma pertence a ESTE planejamento, não ao paciente. */}
-                <CardContent className="p-4 pt-0">
-                  <OdontogramaTab
-                    registros={odontogramaPorPlanejamento[orc.id] || []}
-                    isAdmin={isAdmin}
-                    pacienteNome={paciente.nome}
-                    titulo={`Planejamento de ${formatDateBr(orc.data)}`}
-                    podeEditar
-                    onAviso={(title, message) =>
-                      toast({ title, description: message, variant: 'destructive' })
-                    }
-                    onSalvar={async ({ dente, condicao, faces, observacao }) => {
-                      try {
-                        await odontogramaService.salvar({
-                          orcamento: orc.id,
-                          paciente: id!,
-                          dente,
-                          condicao: condicao as CondicaoDente,
-                          faces: faces as FaceDente[],
-                          observacao,
-                          registrado_por: user?.id,
-                        })
-                        toast({ title: `Dente ${dente} atualizado neste planejamento.` })
-                        loadData()
-                      } catch (err: any) {
-                        toast({
-                          title: 'Erro ao salvar odontograma',
-                          description: err.message,
-                          variant: 'destructive',
-                        })
-                      }
-                    }}
-                    onRemover={async (registroId, dente) => {
-                      try {
-                        await odontogramaService.remover(registroId, dente)
-                        toast({ title: `Registro do dente ${dente} removido.` })
-                        loadData()
-                      } catch (err: any) {
-                        toast({
-                          title: 'Erro ao remover registro',
-                          description: err.message,
-                          variant: 'destructive',
-                        })
-                      }
-                    }}
-                  />
                 </CardContent>
               </Card>
             ))
-          )}
-
-          {/* Botao de novo planejamento fica no FIM da lista, como nas outras
-              abas: a acao de adicionar vem depois de ver o que ja existe. */}
-          {orcamentos.length > 0 && isAdmin && (
-            <div className="pt-1">
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full border-dashed border-slate-300 text-slate-600 hover:text-marca-vermelho hover:border-marca-vermelho text-xs h-9"
-                onClick={() => navigate(`/orcamentos?pacienteId=${paciente.id}`)}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                Novo Planejamento
-              </Button>
-            </div>
           )}
         </TabsContent>
 
@@ -1124,6 +1096,93 @@ export const ProntuarioPage: React.FC = () => {
       </Dialog>
 
       {/* Passo a passo guiado (1ª visita abre sozinho; "?" reabre sempre) */}
+      {/* Abrir planejamento SEM SAIR do prontuário (item 2) */}
+      <PlanejamentoDetalheDialog
+        open={Boolean(planejamentoAberto)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setPlanejamentoAberto(null)
+            loadData()
+          }
+        }}
+        orcamento={planejamentoAberto}
+        paciente={paciente}
+        rotuloFechar="Voltar ao prontuário"
+        onAtualizado={(orc) => {
+          setPlanejamentoAberto(orc)
+          loadData()
+        }}
+      />
+
+      {/* Odontograma do planejamento em diálogo (item 3) */}
+      {odontogramaDe && paciente && (
+        <OdontogramaDialog
+          open={Boolean(odontogramaDe)}
+          onOpenChange={(o) => {
+            if (!o) {
+              setOdontogramaDe(null)
+              loadData()
+            }
+          }}
+          registros={odontogramaPorPlanejamento[odontogramaDe.id] || []}
+          isAdmin={isAdmin}
+          pacienteNome={paciente.nome}
+          titulo={`Planejamento de ${formatDateBr(odontogramaDe.data)}`}
+          onAviso={(title, message) =>
+            toast({ title, description: message, variant: 'destructive' })
+          }
+          onSalvar={async ({ dente, condicao, faces, observacao }) => {
+            try {
+              await odontogramaService.salvar({
+                orcamento: odontogramaDe.id,
+                paciente: id!,
+                dente,
+                condicao: condicao as CondicaoDente,
+                faces: faces as FaceDente[],
+                observacao,
+                registrado_por: user?.id,
+              })
+              toast({ title: `Dente ${dente} atualizado neste planejamento.` })
+              await loadData()
+            } catch (err: any) {
+              toast({
+                title: 'Erro ao salvar odontograma',
+                description: err.message,
+                variant: 'destructive',
+              })
+            }
+          }}
+          onRemover={async (registroId, dente) => {
+            try {
+              await odontogramaService.remover(registroId, dente)
+              toast({ title: `Registro do dente ${dente} removido.` })
+              await loadData()
+            } catch (err: any) {
+              toast({
+                title: 'Erro ao remover registro',
+                description: err.message,
+                variant: 'destructive',
+              })
+            }
+          }}
+        />
+      )}
+
+      {/* Novo planejamento criado da ficha: o paciente já vem escolhido */}
+      {paciente && (
+        <PlanejamentoNovoDialog
+          open={novoPlanejamentoOpen}
+          onOpenChange={setNovoPlanejamentoOpen}
+          pacienteInicialId={paciente.id}
+          pacienteFixo
+          onCriado={() => {
+            toast({ title: 'Planejamento criado', description: 'Ele já aparece na lista acima.' })
+            loadData()
+          }}
+          onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
+        />
+      )}
+
       <TourGuiado
         tela="prontuario"
         rotulo="do prontuário"

@@ -171,6 +171,11 @@ export interface Paciente {
   arquivado_por?: string
   created?: string
   updated?: string
+  /**
+   * Só no ÍNDICE DE BUSCA do seletor (pacientesService.getIndiceBusca): data
+   * da última consulta que conta como atendimento. NÃO é coluna do banco.
+   */
+  ultima_consulta?: string
 }
 
 export type PreferenciaHorarioTipo =
