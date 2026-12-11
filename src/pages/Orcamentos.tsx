@@ -779,7 +779,11 @@ export const OrcamentosPage: React.FC = () => {
             variant="outline"
             className="w-full border-dashed border-slate-300 text-slate-600 hover:text-marca-vermelho hover:border-marca-vermelho text-xs h-10"
             onClick={() => {
-              setSelectedPacienteId(initialPacienteId || (pacientes[0]?.id ?? ''))
+              // Abre SEM paciente escolhido: o campo de busca é o primeiro
+              // passo. Antes ele já vinha com pacientes[0] selecionado, e a
+              // busca nem aparecia — quem abria tinha de clicar em "Trocar"
+              // para conseguir procurar (medido em 11/12/2026).
+              setSelectedPacienteId(initialPacienteId)
               setCreateDialogOpen(true)
             }}
           >
