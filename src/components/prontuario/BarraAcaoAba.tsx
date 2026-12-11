@@ -95,7 +95,7 @@ export const BarraAcaoAba: React.FC<PropsBarraAcaoAba> = ({
         setCaixa(null)
       }
     }
-    // capture: pega a rolagem de qualquer contêiner (janela ou <main>)
+    // capture: pega a rolagem de qualquer conteiner (janela ou <main>)
     document.addEventListener('scroll', medir, true)
     window.addEventListener('resize', medir)
     medir()
