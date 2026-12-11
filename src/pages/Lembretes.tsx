@@ -31,6 +31,30 @@ import {
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { nomesTiposAtendimento, tiposDaConsulta } from '@/lib/tiposConsulta'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+
+/**
+ * Passos do tour dos Lembretes (texto final do dono, 11/12/2026).
+ *
+ * O botão de envio é `somenteEquipe`: a conta `leitura` não vê botão nenhum
+ * nesta tela — ela só confere a mensagem pronta.
+ */
+const PASSOS_LEMBRETES: PassoTour[] = [
+  { alvo: 'lem-data', texto: 'Escolha o dia. Só aparecem as consultas daquela data.' },
+  {
+    alvo: 'lem-contadores',
+    texto: 'Pendentes e já enviados. Serve para conferir se ninguém ficou sem aviso.',
+  },
+  {
+    alvo: 'lem-enviar',
+    texto: 'Abre o WhatsApp com o lembrete pronto. O app registra que foi enviado.',
+    somenteEquipe: true,
+  },
+  {
+    alvo: 'lem-texto',
+    texto: 'É o mesmo texto de Configurações > Mensagens. Mudou lá, mudou aqui.',
+  },
+]
 
 export const LembretesPage: React.FC = () => {
   const { user, isLeitura } = useAuth()
@@ -161,7 +185,7 @@ export const LembretesPage: React.FC = () => {
         </div>
 
         {/* Date Selector Navigation */}
-        <div className="flex items-center gap-2">
+        <div data-tour="lem-data" className="flex items-center gap-2">
           <div className="flex items-center bg-slate-100 rounded-lg p-1 border border-slate-200">
             <Button
               variant="ghost"
@@ -219,7 +243,7 @@ export const LembretesPage: React.FC = () => {
       </div>
 
       {/* Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div data-tour="lem-contadores" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Card className="border-slate-200 shadow-sm bg-white">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
@@ -334,6 +358,7 @@ export const LembretesPage: React.FC = () => {
                       {/* Action — a conta só-leitura só confere a mensagem pronta */}
                       {!isLeitura && (
                         <Button
+                          data-tour="lem-enviar"
                           onClick={() => handleSendReminder(c)}
                           disabled={markingId === c.id}
                           className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 min-w-[170px]"
@@ -345,7 +370,10 @@ export const LembretesPage: React.FC = () => {
                     </div>
 
                     {/* Pre-written message preview */}
-                    <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                    <div
+                      data-tour="lem-texto"
+                      className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1"
+                    >
                       <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider block">
                         Mensagem formatada para o WhatsApp:
                       </span>
@@ -378,6 +406,13 @@ export const LembretesPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <TourGuiado
+        tela="lembretes"
+        rotulo="dos lembretes"
+        pronto={!loading}
+        passos={PASSOS_LEMBRETES}
+      />
     </div>
   )
 }

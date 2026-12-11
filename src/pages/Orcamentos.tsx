@@ -70,6 +70,39 @@ import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsul
 import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
 import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+
+/**
+ * Passos do tour dos Planejamentos (texto final do dono, 11/12/2026).
+ *
+ * Os passos de escrita (novo planejamento, PDF, WhatsApp) são `somenteEquipe`:
+ * a conta `leitura` não vê esses botões nesta tela.
+ */
+const PASSOS_ORCAMENTOS: PassoTour[] = [
+  {
+    alvo: 'orc-situacao',
+    texto: 'Aberto, Aceito, Concluído, Recusado. Aqui você vê o que está parado.',
+  },
+  {
+    alvo: 'orc-novo',
+    texto: 'Monte o orçamento escolhendo os procedimentos do catálogo.',
+    somenteEquipe: true,
+  },
+  {
+    alvo: 'orc-card',
+    texto: 'Cada linha é um procedimento com valor. O total aparece no card.',
+  },
+  {
+    alvo: 'orc-pdf',
+    texto: 'Gera o orçamento para imprimir ou mandar.',
+    somenteEquipe: true,
+  },
+  {
+    alvo: 'orc-whats',
+    texto: 'Abre a conversa com o texto pronto. Quem envia é você, pelo seu número.',
+    somenteEquipe: true,
+  },
+]
 
 export const OrcamentosPage: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -496,6 +529,7 @@ export const OrcamentosPage: React.FC = () => {
 
         {!isLeitura && (
           <Button
+            data-tour="orc-novo"
             onClick={() => {
               setSelectedPacienteId(initialPacienteId || (pacientes[0]?.id ?? ''))
               setCreateDialogOpen(true)
@@ -509,7 +543,7 @@ export const OrcamentosPage: React.FC = () => {
       </div>
 
       {/* Filters and Summary */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="orc-situacao" className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-slate-500 font-medium mr-2">Filtrar por:</span>
         <Button
           variant={filterStatus === 'todos' ? 'default' : 'outline'}
@@ -608,6 +642,7 @@ export const OrcamentosPage: React.FC = () => {
               return (
                 <Card
                   key={orc.id}
+                  data-tour="orc-card"
                   className="border-slate-200 shadow-sm hover:shadow-md transition-shadow bg-white flex flex-col justify-between"
                 >
                   <CardHeader className="p-4 pb-2 border-b border-slate-100 flex flex-row items-center justify-between">
@@ -680,6 +715,7 @@ export const OrcamentosPage: React.FC = () => {
 
                       {!isLeitura && (
                         <Button
+                          data-tour="orc-pdf"
                           variant="outline"
                           size="sm"
                           className="text-xs h-7 px-2 text-marca-vermelho border-red-200 hover:bg-red-50"
@@ -693,6 +729,7 @@ export const OrcamentosPage: React.FC = () => {
 
                       {!isLeitura && pac?.telefone && (
                         <Button
+                          data-tour="orc-whats"
                           variant="outline"
                           size="sm"
                           className="text-xs h-7 px-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
@@ -1278,6 +1315,12 @@ export const OrcamentosPage: React.FC = () => {
             })
           }
         }}
+      />
+      <TourGuiado
+        tela="orcamentos"
+        rotulo="dos planejamentos"
+        pronto={!loading}
+        passos={PASSOS_ORCAMENTOS}
       />
     </div>
   )

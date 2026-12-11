@@ -79,7 +79,45 @@ import {
   Compass,
   CalendarClock,
 } from 'lucide-react'
+import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
 import { useToast } from '@/hooks/use-toast'
+
+/**
+ * Passos do tour das Oportunidades (texto final do dono, 11/12/2026).
+ *
+ * O passo do WhatsApp acontece DENTRO do painel da lista — no celular, onde a
+ * lista vive sobreposta o tour abre o painel e trava o Radix. O passo de
+ * mensagens aponta o botão que abre a edição do texto (só a equipe vê esse
+ * botão; a conta `leitura` não pode gravar).
+ */
+const PASSOS_OPORTUNIDADES: PassoTour[] = [
+  {
+    alvo: 'op-listas',
+    texto:
+      'Cada lista é um motivo de contato: retorno vencido, faltou, sumiu há 6 meses, planejamento parado.',
+  },
+  {
+    alvo: 'op-contador',
+    texto: 'Quantos pacientes estão naquela situação hoje. Muda sozinho conforme o app atualiza.',
+  },
+  {
+    alvo: 'op-whats',
+    texto: 'Abre a conversa com a mensagem pronta daquela lista.',
+    dentroDoDialogo: true,
+  },
+  {
+    alvo: 'op-mensagens-botao',
+    texto: 'Aqui você ajusta o texto de cada lista, o mesmo que vai para o paciente.',
+    somenteEquipe: true,
+  },
+  {
+    alvo: 'op-aniversariantes',
+    texto: 'Lista separada, pronta para o dia.',
+  },
+]
+
+/** Lista usada quando nenhuma tem paciente com telefone (o passo não fica no vazio). */
+const LISTA_DO_TOUR: TipoOportunidade = 'planejamento_aberto'
 
 const ICONE_POR_TIPO: Record<TipoOportunidade, React.ElementType> = {
   planejamento_aberto: Wallet,
@@ -101,7 +139,7 @@ const CardResumo: React.FC<{
   const corpo = (
     <Card className="border-slate-200 shadow-sm bg-white hover:border-marca-vermelho/50 transition-colors h-full">
       <CardContent className="p-4 flex items-center justify-between gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0" data-tour="op-contador">
           <p className="text-[11px] leading-tight text-slate-500 font-medium">{rotulo}</p>
           <h3 className="text-xl font-bold text-slate-900 mt-0.5">{quantidade}</h3>
         </div>
@@ -155,6 +193,12 @@ export const OportunidadesPage: React.FC = () => {
   const [painelOrigem, setPainelOrigem] = useState<boolean>(false)
   /** Painel de retornos a agendar (celular) */
   const [painelRetornos, setPainelRetornos] = useState<boolean>(false)
+  /**
+   * Painel preso pelo tour: enquanto o passo acontece dentro do painel da
+   * lista (o do celular), quem fecha e abre é o tour — sem isso o toque fora
+   * ou o Esc fecham o painel e o recorte fica apontando para o vazio.
+   */
+  const [painelTravado, setPainelTravado] = useState<boolean>(false)
 
   const carregarDados = async () => {
     // Carga enxuta: só os campos que as listas usam, sem expand (os nomes saem
@@ -404,6 +448,7 @@ export const OportunidadesPage: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           {!isLeitura && (
             <Button
+              data-tour="op-mensagens-botao"
               size="sm"
               variant="outline"
               className="text-xs h-8 border-slate-300"
@@ -423,7 +468,7 @@ export const OportunidadesPage: React.FC = () => {
       </div>
 
       {/* Resumo — no celular cada cartão abre o painel da lista; no desktop rola até a coluna */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+      <div data-tour="op-listas" className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         {tiposOrdenados.map((tipo) => {
           return (
             <CardResumo
@@ -512,6 +557,7 @@ export const OportunidadesPage: React.FC = () => {
         <>
           <button
             type="button"
+            data-tour="op-aniversariantes"
             onClick={() => setPainelAniversariantes(true)}
             aria-label="Abrir a lista Aniversariantes da semana"
             className="w-full text-left lg:hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca-vermelho"
@@ -532,7 +578,10 @@ export const OportunidadesPage: React.FC = () => {
             </Card>
           </button>
 
-          <Card className="hidden lg:block border-pink-200 bg-pink-50/60 shadow-sm">
+          <Card
+            data-tour="op-aniversariantes"
+            className="hidden lg:block border-pink-200 bg-pink-50/60 shadow-sm"
+          >
             <CardContent className="p-4">
               <p className="text-sm font-bold text-pink-900 flex items-center gap-2">
                 <Cake className="w-4 h-4 text-pink-600" />
@@ -601,11 +650,27 @@ export const OportunidadesPage: React.FC = () => {
       {/* Celular: painel sobreposto com a lista do card tocado */}
       <Sheet
         open={tipoAberto !== null}
+        modal={!painelTravado}
         onOpenChange={(aberto) => {
+          // Durante o passo do tour quem abre e fecha o painel é o tour.
+          if (!aberto && painelTravado) return
           if (!aberto) setTipoAberto(null)
         }}
       >
-        <SheetContent side="bottom" className="h-[88dvh] p-0 rounded-t-2xl flex flex-col">
+        <SheetContent
+          side="bottom"
+          esconderOverlay={painelTravado}
+          className="h-[88dvh] p-0 rounded-t-2xl flex flex-col"
+          onInteractOutside={(e) => {
+            if (painelTravado) e.preventDefault()
+          }}
+          onEscapeKeyDown={(e) => {
+            if (painelTravado) e.preventDefault()
+          }}
+          onFocusOutside={(e) => {
+            if (painelTravado) e.preventDefault()
+          }}
+        >
           {tipoAberto && (
             <div className="flex flex-col h-full min-h-0">
               <SheetTitle className="sr-only">{tituloLista(tipoAberto)}</SheetTitle>
@@ -796,6 +861,42 @@ export const OportunidadesPage: React.FC = () => {
         onSalvo={carregarMensagens}
         pacienteExemplo={pacienteExemplo}
         indice={indiceMensagens}
+      />
+
+      <TourGuiado
+        tela="oportunidades"
+        rotulo="das oportunidades"
+        pronto={!loading}
+        passos={PASSOS_OPORTUNIDADES}
+        dialogo={{
+          abrir: (passo) => {
+            // Só o passo do WhatsApp precisa de painel — e só no celular, onde
+            // a lista vive sobreposta (no desktop a coluna já está na tela).
+            if (passo?.alvo !== 'op-whats') return
+            if (!window.matchMedia('(max-width: 1023px)').matches) return
+            // Abre a primeira lista que REALMENTE mostra o botão (com telefone
+            // e com mensagem): lista vazia faria o passo ser pulado.
+            const candidatas = TIPOS_OPORTUNIDADE.filter((t) => t !== 'sem_telefone')
+            const comBotao = candidatas.find((t) =>
+              funis[t].some(
+                (op) => !!op.telefone && !!(textosPreenchidos[t]?.get(op.pacienteId) || '').trim(),
+              ),
+            )
+            const comGente = candidatas.find((t) => funis[t].length > 0)
+            setPainelTravado(true)
+            setTipoAberto(comBotao || comGente || LISTA_DO_TOUR)
+          },
+          fechar: () => {
+            setPainelTravado(false)
+            setTipoAberto(null)
+          },
+          prender: (preso) => {
+            // Em desktop não existe painel: não deixa a tela travada por um
+            // passo que só acontece no celular.
+            if (preso && !window.matchMedia('(max-width: 1023px)').matches) return
+            setPainelTravado(preso)
+          },
+        }}
       />
     </div>
   )

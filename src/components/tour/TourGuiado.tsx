@@ -95,13 +95,30 @@ function marcarVisto(tela: string): void {
   }
 }
 
+/**
+ * Elemento do passo — o primeiro que está DE FATO na tela.
+ *
+ * Uma mesma tela pode renderizar o mesmo alvo duas vezes: no celular a lista
+ * vira um painel sobreposto e a coluna do desktop continua no DOM, só
+ * escondida (`hidden lg:block`). Pegar o primeiro do DOM apontaria para um
+ * elemento de tamanho zero — por isso aqui vale o primeiro com área visível.
+ */
 function elementoDoPasso(alvo: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-tour="${alvo}"]`)
+  const todos = document.querySelectorAll<HTMLElement>(`[data-tour="${alvo}"]`)
+  for (const el of Array.from(todos)) {
+    const r = el.getBoundingClientRect()
+    if (r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden') return el
+  }
+  return null
 }
 
 export interface DialogoDoTour {
-  abrir: () => void
-  fechar: () => void
+  /**
+   * Recebe o passo que está entrando: uma tela pode ter mais de um painel
+   * (um diálogo e um painel do celular), e quem sabe qual abrir é a tela.
+   */
+  abrir: (passo?: PassoTour) => void
+  fechar: (passo?: PassoTour) => void
   /**
    * Trava o diálogo (Radix) enquanto o passo acontece dentro dele: sem isso o
    * clique no "Avançar", que vive fora do DialogContent, FECHA o diálogo.
@@ -189,9 +206,9 @@ export const TourGuiado: React.FC<{
     const passo = visiveis[indice]
     if (!passo) return
 
-    // Quem abre e fecha o diálogo é o tour, não o usuário.
-    if (passo.dentroDoDialogo) cbs.current.dialogo?.abrir()
-    else cbs.current.dialogo?.fechar()
+    // Quem abre e fecha o painel é o tour, não o usuário.
+    if (passo.dentroDoDialogo) cbs.current.dialogo?.abrir(passo)
+    else cbs.current.dialogo?.fechar(passo)
     cbs.current.aoEntrarNoPasso?.(indice, passo)
 
     let vivo = true
@@ -333,7 +350,7 @@ export const TourGuiado: React.FC<{
 
   const pular = useCallback(() => {
     // Sair no meio do diálogo não deixa a janela aberta pela metade.
-    if (visiveis[indice]?.dentroDoDialogo) cbs.current.dialogo?.fechar()
+    if (visiveis[indice]?.dentroDoDialogo) cbs.current.dialogo?.fechar(visiveis[indice])
     encerrar()
   }, [indice, visiveis, encerrar])
 

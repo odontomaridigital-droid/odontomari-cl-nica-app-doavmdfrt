@@ -228,6 +228,7 @@ export const OportunidadeColuna: React.FC<OportunidadeColunaProps> = ({
               {op.telefone && !ehListaSemTelefone ? (
                 <div className="flex items-center gap-1.5">
                   <Button
+                    data-tour="op-whats"
                     size="sm"
                     className="h-8 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
                     onClick={() => abrirWhatsApp(op)}
