@@ -528,8 +528,13 @@ export const OrcamentosPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-16 md:pb-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      {/* Header — fixo no desktop (11/12/2026).
+          Relato: ao rolar a lista o botão "Novo Planejamento" desaparecia.
+          `md:sticky` só vale de 768 px para cima, onde a rolagem acontece
+          dentro do <main> (Layout.tsx). No celular quem rola é a página e o
+          topo já é ocupado pelo cabeçalho do app — lá a ação do topo sai de
+          vista e quem resolve é o botão do fim da lista (padrão do dono). */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200 md:sticky md:top-0 md:z-20">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
             <DollarSign className="w-6 h-6 text-marca-vermelho" />
@@ -758,6 +763,24 @@ export const OrcamentosPage: React.FC = () => {
               )
             })}
           </div>
+        )}
+
+        {/* Ação de adicionar também no FIM da lista, largura total (padrão do
+            dono, 11/12/2026). O botão do cabeçalho some ao rolar no celular;
+            este fica logo depois do último card, onde a pessoa termina de ler.
+            Fica fora do grid para não virar um card. */}
+        {!loading && filteredOrcamentos.length > 0 && !isLeitura && (
+          <Button
+            variant="outline"
+            className="w-full border-dashed border-slate-300 text-slate-600 hover:text-marca-vermelho hover:border-marca-vermelho text-xs h-10"
+            onClick={() => {
+              setSelectedPacienteId(initialPacienteId || (pacientes[0]?.id ?? ''))
+              setCreateDialogOpen(true)
+            }}
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Novo Planejamento
+          </Button>
         )}
       </div>
 
