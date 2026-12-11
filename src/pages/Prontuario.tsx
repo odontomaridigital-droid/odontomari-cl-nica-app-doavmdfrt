@@ -79,6 +79,8 @@ import { BarraAcaoAba } from '@/components/prontuario/BarraAcaoAba'
 import { DocumentosTabHandle } from '@/components/documentos/DocumentosTab'
 import { ReceitasTabHandle } from '@/components/receitas/ReceitasTab'
 import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
+import { MenuAcoesRegistro } from '@/components/prontuario/MenuAcoesRegistro'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
 
 /**
  * Passos do tour do Prontuário (texto final do dono, 11/12/2026).
@@ -123,6 +125,10 @@ export const ProntuarioPage: React.FC = () => {
   /** Quantos pedidos de exame o paciente tem — o rótulo da aba mostra o número */
   const [totalExames, setTotalExames] = useState<number>(0)
   const [loading, setLoading] = useState<boolean>(true)
+
+  // Evolução Clínica — cancelamento (admin) com confirmação e rastro (mig 0098)
+  const [evolucaoParaCancelar, setEvolucaoParaCancelar] = useState<Prontuario | null>(null)
+  const [cancelandoEvolucao, setCancelandoEvolucao] = useState<boolean>(false)
 
   // Guarda o id em carregamento: se a pessoa trocar rápido de paciente, a resposta
   // atrasada da 2ª onda da ficha anterior é descartada (nunca sobrescreve a nova).
@@ -256,6 +262,25 @@ export const ProntuarioPage: React.FC = () => {
   useEffect(() => {
     loadData()
   }, [id])
+
+  const handleCancelarEvolucao = async () => {
+    if (!evolucaoParaCancelar) return
+    setCancelandoEvolucao(true)
+    try {
+      await prontuariosService.cancelar(evolucaoParaCancelar.id)
+      setEvolucaoParaCancelar(null)
+      loadData()
+      toast({ title: 'Evolução cancelada — o registro segue no histórico com o rastro.' })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao cancelar evolução',
+        description: err.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setCancelandoEvolucao(false)
+    }
+  }
 
   const handleAddProntuario = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -611,13 +636,18 @@ export const ProntuarioPage: React.FC = () => {
               {prontuarios.map((item) => (
                 <Card key={item.id} className="border-slate-200 shadow-sm bg-white">
                   <CardHeader className="p-4 pb-2 border-b border-slate-100 flex flex-row items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Badge className="bg-marca-vermelho-claro text-marca-vermelho-escuro hover:bg-marca-vermelho-claro text-xs">
                         {formatDateBr(item.data)}
                       </Badge>
                       {item.dente_regiao && (
                         <Badge variant="outline" className="text-xs font-mono">
                           Região/Dente: {item.dente_regiao}
+                        </Badge>
+                      )}
+                      {item.cancelada_em && (
+                        <Badge className="bg-slate-200 text-slate-600 hover:bg-slate-200 text-xs">
+                          Cancelada
                         </Badge>
                       )}
                     </div>
@@ -630,7 +660,11 @@ export const ProntuarioPage: React.FC = () => {
                       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
                         Procedimentos Realizados
                       </h4>
-                      <p className="text-sm font-medium text-slate-900 whitespace-pre-wrap">
+                      <p
+                        className={`text-sm font-medium text-slate-900 whitespace-pre-wrap ${
+                          item.cancelada_em ? 'line-through decoration-slate-400' : ''
+                        }`}
+                      >
                         {item.procedimentos}
                       </p>
                     </div>
@@ -645,12 +679,45 @@ export const ProntuarioPage: React.FC = () => {
                         </p>
                       </div>
                     )}
+
+                    {item.cancelada_em && (
+                      <p className="text-[11px] text-slate-500">
+                        Cancelada
+                        {item.expand?.cancelada_por?.name
+                          ? ` por ${item.expand.cancelada_por.name}`
+                          : ''}{' '}
+                        em {formatDateBr(item.cancelada_em)}
+                      </p>
+                    )}
                   </CardContent>
+                  {isAdmin && !item.cancelada_em && (
+                    <div className="px-4 pb-3 flex justify-end">
+                      <MenuAcoesRegistro
+                        rotuloExcluir="Cancelar evolução"
+                        onExcluir={() => setEvolucaoParaCancelar(item)}
+                      />
+                    </div>
+                  )}
                 </Card>
               ))}
             </div>
           )}
         </TabsContent>
+
+        {/* Evolução — confirmação de cancelamento com texto de rastro */}
+        <DialogConfirmarExclusao
+          open={Boolean(evolucaoParaCancelar)}
+          nomeRegistro={
+            evolucaoParaCancelar
+              ? `evolução de ${formatDateBr(evolucaoParaCancelar.data)}`
+              : undefined
+          }
+          rotuloAcao="Cancelar evolução"
+          descricaoRastro="A evolução é cancelada e fica riscada no histórico, com o registro de quem cancelou e quando — o conteúdo não é apagado."
+          carregando={cancelandoEvolucao}
+          onConfirmar={handleCancelarEvolucao}
+          onCancelar={() => setEvolucaoParaCancelar(null)}
+        />
 
         {/* Tab: Odontograma — SÓ-LEITURA (análise da boca). Dentes coloridos
             pelo que foi feito/planejado; tocar num dente mostra só o detalhe

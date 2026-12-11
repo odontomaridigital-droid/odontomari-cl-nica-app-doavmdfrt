@@ -9,12 +9,15 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { FileHeart, Pencil } from 'lucide-react'
+import { FileHeart } from 'lucide-react'
 import { AnamneseRespostasView } from '@/components/anamnese/AnamneseRespostasView'
 import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { AnamneseDialog } from '@/components/anamnese/AnamneseDialog'
 import { Anamnese } from '@/types'
 import { formatDateBr } from '@/lib/formatters'
+import { MenuAcoesRegistro } from '@/components/prontuario/MenuAcoesRegistro'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
+import { anamnesesService } from '@/services/clinica'
 
 interface AnamneseTabProps {
   anamneses: Anamnese[]
@@ -42,6 +45,9 @@ export const AnamneseTab = forwardRef<AnamneseTabHandle, AnamneseTabProps>(
     const [dialogOpen, setDialogOpen] = useState<boolean>(false)
     const [emEdicao, setEmEdicao] = useState<Anamnese | null>(null)
     const [visualizando, setVisualizando] = useState<Anamnese | null>(null)
+    // Exclusão lógica (mig 0098): confirmação própria + rastro de quem/quando.
+    const [paraExcluir, setParaExcluir] = useState<Anamnese | null>(null)
+    const [excluindo, setExcluindo] = useState<boolean>(false)
 
     const abrirNova = () => {
       if (!isAdmin) {
@@ -65,6 +71,20 @@ export const AnamneseTab = forwardRef<AnamneseTabHandle, AnamneseTabProps>(
       }
       setEmEdicao(anamnese)
       setDialogOpen(true)
+    }
+
+    const handleExcluir = async () => {
+      if (!paraExcluir) return
+      setExcluindo(true)
+      try {
+        await anamnesesService.excluir(paraExcluir.id)
+        setParaExcluir(null)
+        onSaved()
+      } catch (err) {
+        onError('Erro ao excluir anamnese', err instanceof Error ? err.message : 'Tente novamente.')
+      } finally {
+        setExcluindo(false)
+      }
     }
 
     useImperativeHandle(ref, () => ({ abrirNovo: abrirNova }), [abrirNova])
@@ -125,6 +145,18 @@ export const AnamneseTab = forwardRef<AnamneseTabHandle, AnamneseTabProps>(
                         {' • '}
                         Última atualização: {formatDateBr(anm.updated || anm.created || anm.data)}
                       </p>
+                      {/* Rastro de edição (mig 0098): quem/quando editou por último */}
+                      {(anm as unknown as { editada_em?: string }).editada_em && (
+                        <p className="text-[11px] text-slate-400">
+                          Editada por{' '}
+                          {(anm.expand as unknown as Record<string, { name?: string }> | undefined)
+                            ?.editada_por?.name || 'dentista'}{' '}
+                          em{' '}
+                          {formatDateBr(
+                            String((anm as unknown as { editada_em?: string }).editada_em),
+                          )}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button
@@ -144,16 +176,14 @@ export const AnamneseTab = forwardRef<AnamneseTabHandle, AnamneseTabProps>(
                       >
                         Ver Respostas
                       </Button>
+                      {/* Editar + Excluir por registro (só admin; recepção não vê o menu) */}
                       {isAdmin && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-xs h-8 text-slate-600"
-                          onClick={() => abrirEdicao(anm)}
-                        >
-                          <Pencil className="w-3.5 h-3.5 mr-1" />
-                          Editar
-                        </Button>
+                        <MenuAcoesRegistro
+                          editar
+                          excluir
+                          onEditar={() => abrirEdicao(anm)}
+                          onExcluir={() => setParaExcluir(anm)}
+                        />
                       )}
                     </div>
                   </CardContent>
@@ -173,6 +203,17 @@ export const AnamneseTab = forwardRef<AnamneseTabHandle, AnamneseTabProps>(
           autorId={autorId}
           onSaved={handleSaved}
           onError={onError}
+        />
+
+        {/* Confirmação de exclusão — sempre com texto de rastro */}
+        <DialogConfirmarExclusao
+          open={Boolean(paraExcluir)}
+          nomeRegistro={paraExcluir ? `anamnese de ${formatDateBr(paraExcluir.data)}` : undefined}
+          rotuloAcao="Excluir"
+          descricaoRastro="A anamnese sai da lista, mas fica guardada com o registro de quem excluiu e quando."
+          carregando={excluindo}
+          onConfirmar={handleExcluir}
+          onCancelar={() => setParaExcluir(null)}
         />
 
         {/* Visualização somente-leitura das respostas */}

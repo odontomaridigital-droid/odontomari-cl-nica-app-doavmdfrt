@@ -14,8 +14,6 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import {
-  Pill,
-  Trash2,
   Printer,
   MessageCircle,
   Search,
@@ -52,6 +50,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAssinaturaUsuario } from '@/hooks/useAssinaturaUsuario'
 import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { cn } from '@/lib/utils'
+import { MenuAcoesRegistro } from '@/components/prontuario/MenuAcoesRegistro'
+import { DialogConfirmarExclusao } from '@/components/prontuario/DialogConfirmarExclusao'
 
 interface ReceitasTabProps {
   receitas: Receita[]
@@ -92,6 +92,28 @@ export const ReceitasTab = React.forwardRef<ReceitasTabHandle, ReceitasTabProps>
   ) => {
     const { toast } = useToast()
     const { user } = useAuth()
+    // Exclusão lógica (mig 0096/0098): confirmação + rastro de quem/quando.
+    const [paraExcluir, setParaExcluir] = useState<Receita | null>(null)
+    const [excluindo, setExcluindo] = useState<boolean>(false)
+
+    const handleExcluirReceita = async () => {
+      if (!paraExcluir) return
+      setExcluindo(true)
+      try {
+        await receitasService.excluir(paraExcluir.id)
+        setParaExcluir(null)
+        onSaved()
+        toast({ title: 'Receita excluída — o registro fica guardado com o rastro.' })
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao excluir receita',
+          description: err.message,
+          variant: 'destructive',
+        })
+      } finally {
+        setExcluindo(false)
+      }
+    }
     // Imagem do punho assinado da DENTISTA LOGADA (migração 0090): o PDF cola
     // sobre a linha de assinatura quando existe, e sai a linha em branco quando
     // não existe (comportamento antigo preservado).
@@ -177,22 +199,6 @@ export const ReceitasTab = React.forwardRef<ReceitasTabHandle, ReceitasTabProps>
       setOrientacoes('')
       setBusca('')
       setEditandoId(null)
-      setDialogOpen(true)
-    }
-
-    const abrirEdicao = (receita: Receita) => {
-      if (!isAdmin) {
-        onError(
-          'Acesso Restrito',
-          'Apenas o dentista / administrador pode editar receitas. A recepção tem acesso somente de leitura.',
-        )
-        return
-      }
-      setData(receita.data ? receita.data.split(' ')[0].split('T')[0] : getTodayDateString())
-      setItens(Array.isArray(receita.itens) ? [...receita.itens] : [])
-      setOrientacoes(receita.orientacoes || '')
-      setBusca('')
-      setEditandoId(receita.id)
       setDialogOpen(true)
     }
 
@@ -521,15 +527,7 @@ export const ReceitasTab = React.forwardRef<ReceitasTabHandle, ReceitasTabProps>
                           WhatsApp
                         </Button>
                         {isAdmin && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-8 text-slate-600"
-                            onClick={() => abrirEdicao(r)}
-                          >
-                            <Pill className="w-3.5 h-3.5 mr-1" />
-                            Editar
-                          </Button>
+                          <MenuAcoesRegistro excluir onExcluir={() => setParaExcluir(r)} />
                         )}
                       </div>
                     </div>
@@ -539,6 +537,28 @@ export const ReceitasTab = React.forwardRef<ReceitasTabHandle, ReceitasTabProps>
             </div>
           </>
         )}
+
+        {/* ===== Confirmação de exclusão (exclusão lógica, com rastro) ===== */}
+        <DialogConfirmarExclusao
+          open={Boolean(paraExcluir)}
+          nomeRegistro={
+            paraExcluir
+              ? `receita de ${formatDateBr(paraExcluir.data)}${
+                  Array.isArray(paraExcluir.itens) && paraExcluir.itens.length > 0
+                    ? ` — ${paraExcluir.itens
+                        .map((i) => i.nome)
+                        .slice(0, 2)
+                        .join(', ')}`
+                    : ''
+                }`
+              : undefined
+          }
+          rotuloAcao="Excluir"
+          descricaoRastro="A receita sai da lista, mas fica guardada com o registro de quem excluiu e quando."
+          carregando={excluindo}
+          onConfirmar={handleExcluirReceita}
+          onCancelar={() => setParaExcluir(null)}
+        />
 
         {/* ===== Diálogo de emissão/edição (Admin) ===== */}
         {/* O ÚNICO botão "Nova receita" fica no cabeçalho da aba, ao lado do
