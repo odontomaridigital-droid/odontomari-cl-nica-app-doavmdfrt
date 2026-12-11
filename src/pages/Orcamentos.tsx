@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   orcamentosService,
@@ -27,18 +27,14 @@ import {
   formatPhone,
   getTodayDateString,
   createWhatsAppUrl,
-  formatValorInput,
-  parseValorInput,
 } from '@/lib/formatters'
 import { useAuth } from '@/contexts/AuthContext'
-import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento'
 import { SeletorPaciente } from '@/components/pacientes/SeletorPaciente'
 import { CampoComIA } from '@/components/voz/CampoComIA'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -51,18 +47,16 @@ import {
   FileText,
   FileDown,
   Plus,
-  Trash2,
   CheckCircle2,
   XCircle,
   Clock,
   DollarSign,
   MessageCircle,
   Eye,
-  Edit,
   Search,
+  Pencil,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { BotaoDitar } from '@/components/voz/BotaoDitar'
 import { useDebounce } from '@/hooks/use-debounce'
 import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
 import { GerarReceitaPlanejamentoDialog } from '@/components/financeiro/GerarReceitaPlanejamentoDialog'
@@ -71,6 +65,10 @@ import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsul
 import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
 import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
+import { ItensPlanejamentoEditor } from '@/components/orcamentos/ItensPlanejamentoEditor'
+import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedimentoLivre'
+import { PlanejamentoEditarDialog } from '@/components/orcamentos/PlanejamentoEditarDialog'
+import { PlanejamentoAcoesDialog } from '@/components/orcamentos/PlanejamentoAcoesDialog'
 import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
 
 /**
@@ -110,9 +108,11 @@ export const OrcamentosPage: React.FC = () => {
   const navigate = useNavigate()
   const initialPacienteId = searchParams.get('pacienteId') || ''
   const abrirId = searchParams.get('abrir') || ''
-  const { isAdmin, isLeitura, user } = useAuth()
+  const { isLeitura, user } = useAuth()
   const podeLancar = usePodeLancarFinanceiro()
   const { toast } = useToast()
+  /** Item digitado à mão: avisa antes de salvar (11/12). */
+  const { perguntarSobreLivres, avisoTextoLivre } = useAvisoProcedimentoLivre()
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([])
   const [pacientes, setPacientes] = useState<Paciente[]>([])
@@ -139,27 +139,24 @@ export const OrcamentosPage: React.FC = () => {
   const [observacoes, setObservacoes] = useState<string>('')
   const [itens, setItens] = useState<ItemOrcamento[]>([{ procedimento: '', valor: 0, dente: '' }])
   const [saving, setSaving] = useState<boolean>(false)
-  // Texto cru do campo de valor enquanto a pessoa digita: formatação automática
-  // a cada tecla embaralha o cursor, então o campo só é reformatado ao sair dele.
-  const [valorTexto, setValorTexto] = useState<Record<number, string>>({})
 
   // View dialog
   const [viewDialogOpen, setViewDialogOpen] = useState<boolean>(false)
   const [activeOrcamento, setActiveOrcamento] = useState<Orcamento | null>(null)
+  /** Corrigir um planejamento da lista: editar, cancelar aceite ou excluir. */
+  const [editarOrcamento, setEditarOrcamento] = useState<Orcamento | null>(null)
+  const [acoesOrcamento, setAcoesOrcamento] = useState<Orcamento | null>(null)
 
-  // Assinatura do paciente no aceite (Item 1): o diálogo de assinar abre
-  // antes do aceite ser gravado; só grava o status com a assinatura feita.
+  // Assinatura do paciente no aceite: o diálogo de assinar abre antes do
+  // aceite ser gravado; só grava o status com a assinatura feita.
   const [assinaturaPendente, setAssinaturaPendente] = useState<Orcamento | null>(null)
   const [assinaturaSalvando, setAssinaturaSalvando] = useState<boolean>(false)
 
   const loadData = async () => {
     setLoading(true)
     try {
-      // Listas LEVES (item 4 — lentidão): antes vinham os 545 pacientes inteiros
-      // (720 KB: endereço, convênio, anotações) e os 604 planejamentos com o
-      // paciente INTEIRO expandido em cada um (1.345 KB). Agora: índice de
-      // pacientes (id, nome, telefone) e planejamento sem expand — o nome do
-      // paciente é recolocado aqui, em memória, campo por campo (abaixo).
+      // Listas LEVES: antes vinham os 545 pacientes inteiros (720 KB) e os 604
+      // planejamentos com o paciente inteiro expandido em cada um (1.345 KB).
       const [orcs, pacs, tps, mqs, cds] = await Promise.all([
         orcamentosService.getAllParaOportunidades(),
         pacientesService.getIndiceBusca(),
@@ -173,13 +170,12 @@ export const OrcamentosPage: React.FC = () => {
         orcs.map((o) => ({
           ...o,
           expand: { paciente: porId[o.paciente] },
-        })) as Orcamento[],
+        })) as unknown as Orcamento[],
       )
       setPacientes(pacs)
       setProcedimentos(tps)
       setMaquinas(mqs)
       setCondicoes(cds)
-
       // Veio do prontuário pedindo para criar: abre o formulário.
       if (initialPacienteId && !createDialogOpen && !abrirId) {
         setSelectedPacienteId(initialPacienteId)
@@ -189,7 +185,7 @@ export const OrcamentosPage: React.FC = () => {
       // Veio do prontuário pedindo para abrir um planejamento existente.
       if (abrirId) {
         const alvo = orcs.find((o) => o.id === abrirId)
-        if (alvo) abrirDetalhe(alvo)
+        if (alvo) abrirDetalhe(alvo as Orcamento)
       }
     } catch (err: any) {
       toast({
@@ -205,46 +201,6 @@ export const OrcamentosPage: React.FC = () => {
   useEffect(() => {
     loadData()
   }, [])
-
-  const handleAddItem = () => {
-    setItens([...itens, { procedimento: '', valor: 0, dente: '' }])
-    setValorTexto({})
-  }
-
-  const handleRemoveItem = (index: number) => {
-    if (itens.length === 1) {
-      toast({ title: 'O planejamento precisa ter pelo menos um procedimento.' })
-      return
-    }
-    setItens(itens.filter((_, i) => i !== index))
-    setValorTexto({})
-  }
-
-  const handleItemChange = (index: number, field: keyof ItemOrcamento, value: any) => {
-    const updated = [...itens]
-    updated[index] = { ...updated[index], [field]: value }
-    setItens(updated)
-  }
-
-  // O atalho do catálogo guarda o id do procedimento junto com o texto, para o
-  // planejamento não virar texto solto e perder o vínculo com o catálogo.
-  const handleSelectProcedimentoPredefinido = (index: number, procedimentoId: string) => {
-    const chosen = procedimentos.find((p) => p.id === procedimentoId)
-    if (!chosen) return
-    const updated = [...itens]
-    updated[index] = {
-      ...updated[index],
-      procedimento: chosen.nome,
-      valor: chosen.valor || 0,
-      procedimento_id: chosen.id,
-    }
-    setItens(updated)
-    setValorTexto((prev) => {
-      const next = { ...prev }
-      delete next[index]
-      return next
-    })
-  }
 
   const totalCalculado = itens.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0)
 
@@ -268,6 +224,9 @@ export const OrcamentosPage: React.FC = () => {
       })
       return
     }
+
+    // Item fora do catálogo: quem salva decide, sabendo o que está levando.
+    if (!(await perguntarSobreLivres(validItens))) return
 
     setSaving(true)
     try {
@@ -483,7 +442,6 @@ export const OrcamentosPage: React.FC = () => {
       )
       .join('\n')
 
-    // Nome da clínica vem da configuração: antes era fixo "na Clínica Odontomari".
     const cfg = await configuracoesService.getConfigs().catch(() => null)
     const nomeClinica = cfg?.nome_clinica || 'Consultório Odontomari'
 
@@ -492,11 +450,6 @@ export const OrcamentosPage: React.FC = () => {
     window.open(createWhatsAppUrl(pac.telefone, msg), '_blank')
   }
 
-  /**
-   * PDF do planejamento: é a proposta que o paciente leva e assina no aceite.
-   * Usa as configurações da clínica para o rodapé; se a leitura falhar, o PDF
-   * sai mesmo assim com o nome padrão.
-   */
   const [gerandoPdfId, setGerandoPdfId] = useState<string>('')
 
   const handleGerarPdf = async (orc: Orcamento) => {
@@ -528,14 +481,8 @@ export const OrcamentosPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-16 md:pb-8">
-      {/* Header.
-          Relato: ao rolar a lista o botão "Novo Planejamento" desaparecia.
-          Deixar este cabeçalho fixo (`sticky`) foi testado em 11/12/2026 e
-          NÃO funciona: o <main> do Layout tem `md:overflow-y-auto` e não é
-          ele que rola (quem rola é a janela), então o sticky fica preso a um
-          contêiner que nunca desliza — medido em 1.440 px: depois de rolar
-          129 px o cabeçalho estava em -97 px.
-          A solução é o botão do FIM DA LISTA, largura total (padrão do dono). */}
+      {/* Header. O botão do cabeçalho some ao rolar no celular; por isso existe
+          também o botão de largura total no FIM da lista (padrão do dono). */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -551,9 +498,6 @@ export const OrcamentosPage: React.FC = () => {
           <Button
             data-tour="orc-novo"
             onClick={() => {
-              // Antes: caía no PRIMEIRO paciente da lista, então o diálogo já
-              // abria com um paciente escolhido que ninguém escolheu. Agora só
-              // pré-seleciona quando a tela veio da ficha daquele paciente.
               setSelectedPacienteId(initialPacienteId)
               setCreateDialogOpen(true)
             }}
@@ -699,7 +643,6 @@ export const OrcamentosPage: React.FC = () => {
                         </span>
                       </div>
 
-                      {/* Small preview of items */}
                       <div className="bg-slate-50 p-2.5 rounded border border-slate-100 text-xs space-y-1">
                         {Array.isArray(orc.itens) &&
                           orc.itens.slice(0, 3).map((it, idx) => (
@@ -728,13 +671,24 @@ export const OrcamentosPage: React.FC = () => {
                         variant="outline"
                         size="sm"
                         className="text-xs h-7 px-2"
-                        onClick={() => {
-                          abrirDetalhe(orc)
-                        }}
+                        onClick={() => abrirDetalhe(orc)}
                       >
                         <Eye className="w-3 h-3 mr-1" />
                         Ver Detalhes
                       </Button>
+
+                      {!isLeitura && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-card="corrigir"
+                          className="text-xs h-7 px-2 text-slate-700"
+                          onClick={() => setAcoesOrcamento(orc)}
+                        >
+                          <Pencil className="w-3 h-3 mr-1" />
+                          Corrigir
+                        </Button>
+                      )}
 
                       {!isLeitura && (
                         <Button
@@ -770,20 +724,13 @@ export const OrcamentosPage: React.FC = () => {
           </div>
         )}
 
-        {/* Ação de adicionar também no FIM da lista, largura total (padrão do
-            dono, 11/12/2026). O botão do cabeçalho some ao rolar no celular;
-            este fica logo depois do último card, onde a pessoa termina de ler.
-            Fica fora do grid para não virar um card. */}
+        {/* Ação de adicionar também no FIM da lista, largura total. */}
         {!loading && filteredOrcamentos.length > 0 && !isLeitura && (
           <Button
             variant="outline"
             className="w-full border-dashed border-slate-300 text-slate-600 hover:text-marca-vermelho hover:border-marca-vermelho text-xs h-10"
             onClick={() => {
-              // Abre SEM paciente escolhido: o campo de busca é o primeiro
-              // passo. Antes ele já vinha com pacientes[0] selecionado, e a
-              // busca nem aparecia — quem abria tinha de clicar em "Trocar"
-              // para conseguir procurar (medido em 11/12/2026).
-              setSelectedPacienteId(initialPacienteId)
+              setSelectedPacienteId(initialPacienteId || '')
               setCreateDialogOpen(true)
             }}
           >
@@ -805,8 +752,6 @@ export const OrcamentosPage: React.FC = () => {
               <div className="sm:col-span-2">
                 <Label className="text-xs">Paciente *</Label>
                 <div className="mt-1">
-                  {/* Antes: <select> com 546 opções. Agora: busca por nome,
-                      telefone ou CPF, sem acento, e cadastro sem fechar aqui. */}
                   <SeletorPaciente
                     value={selectedPacienteId}
                     onChange={setSelectedPacienteId}
@@ -829,115 +774,14 @@ export const OrcamentosPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Items section */}
-            <div className="space-y-2 pt-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                  Procedimentos & Itens do Planejamento
-                </Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="text-xs h-7 text-marca-vermelho-escuro border-marca-vermelho/40"
-                  onClick={handleAddItem}
-                >
-                  <Plus className="w-3 h-3 mr-1" /> Adicionar Procedimento
-                </Button>
-              </div>
-
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                {itens.map((item, index) => (
-                  <div
-                    key={index}
-                    className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2"
-                  >
-                    <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-                      <span>Item #{index + 1}</span>
-                      <div className="flex items-center gap-2">
-                        {/* Escolher do catálogo — com busca, no padrão do sistema */}
-                        <SeletorProcedimento
-                          procedimentos={procedimentos}
-                          formatarValor={(v) => formatCurrency(v)}
-                          onEscolher={(id) => handleSelectProcedimentoPredefinido(index, id)}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(index)}
-                          className="text-slate-400 hover:text-red-500"
-                          title="Remover item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                      <div className="sm:col-span-6">
-                        <Input
-                          placeholder="Descrição do procedimento"
-                          value={item.procedimento}
-                          onChange={(e) => handleItemChange(index, 'procedimento', e.target.value)}
-                          className="bg-white text-xs h-8"
-                          required
-                        />
-                      </div>
-                      <div className="sm:col-span-3">
-                        <Input
-                          placeholder="Dente / Região (ex 16)"
-                          value={item.dente || ''}
-                          onChange={(e) => handleItemChange(index, 'dente', e.target.value)}
-                          className="bg-white text-xs h-8"
-                        />
-                      </div>
-                      <div className="sm:col-span-3">
-                        <Input
-                          inputMode="decimal"
-                          placeholder="0,00"
-                          value={
-                            valorTexto[index] !== undefined
-                              ? valorTexto[index]
-                              : item.valor
-                                ? formatValorInput(item.valor)
-                                : ''
-                          }
-                          onFocus={() =>
-                            setValorTexto((prev) => ({
-                              ...prev,
-                              [index]: item.valor ? formatValorInput(item.valor) : '',
-                            }))
-                          }
-                          onChange={(e) => {
-                            const texto = e.target.value
-                            setValorTexto((prev) => ({ ...prev, [index]: texto }))
-                            handleItemChange(index, 'valor', parseValorInput(texto))
-                          }}
-                          onBlur={() =>
-                            setValorTexto((prev) => {
-                              const next = { ...prev }
-                              delete next[index]
-                              return next
-                            })
-                          }
-                          className="bg-white text-xs h-8 text-right"
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Total Summary */}
-              <div className="p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg flex items-center justify-between">
-                <span className="text-xs font-semibold text-marca-vermelho-escuro">
-                  Valor Total do Planejamento:
-                </span>
-                <span className="text-base font-bold text-marca-vermelho">
-                  {formatCurrency(totalCalculado)}
-                </span>
-              </div>
+            {/* Itens: o mesmo editor da edição — catálogo é o caminho
+                principal e item digitado à mão avisa antes de salvar. */}
+            <div className="pt-2">
+              <ItensPlanejamentoEditor
+                itens={itens}
+                onChange={setItens}
+                procedimentos={procedimentos}
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -963,7 +807,7 @@ export const OrcamentosPage: React.FC = () => {
                     toast({ title, description, variant: 'destructive' })
                   }
                 />
-              </div>{' '}
+              </div>
             </div>
 
             <DialogFooter className="gap-2 pt-2">
@@ -990,7 +834,7 @@ export const OrcamentosPage: React.FC = () => {
       {/* View / Manage Status Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
         {activeOrcamento && (
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent className="sm:max-w-lg max-h-[92vh] overflow-y-auto">
             <DialogHeader>
               <div className="flex items-center justify-between pr-4">
                 <DialogTitle>Planejamento de Tratamento</DialogTitle>
@@ -1011,7 +855,7 @@ export const OrcamentosPage: React.FC = () => {
             <div className="space-y-4 py-2">
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs space-y-1">
                 <p>
-                  <strong>Paciente:</strong> {activeOrcamento.expand?.paciente?.nome}
+                  <strong>Paciente:</strong> {activeOrcamento.expand?.paciente?.nome || '—'}
                 </p>
                 <p>
                   <strong>Telefone:</strong>{' '}
@@ -1182,12 +1026,11 @@ export const OrcamentosPage: React.FC = () => {
 
               {/* Aceite e execução — só para quem grava */}
               {!isLeitura && (
-                <div className="space-y-1.5 pt-2 border-t border-slate-100 pt-3">
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
                   <Label className="text-xs font-semibold text-slate-700">
                     Situação do planejamento
                   </Label>
 
-                  {/* O caminho normal: aberto → aceito → concluído */}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -1239,7 +1082,22 @@ export const OrcamentosPage: React.FC = () => {
                     </Button>
                   </div>
 
-                  {/* Registro do aceite: quando e por quem */}
+                  {/* CORRIGIR (11/12): editar, cancelar aceite e excluir. */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-acao="corrigir"
+                    className="w-full text-xs text-slate-700"
+                    onClick={() => {
+                      setViewDialogOpen(false)
+                      setAcoesOrcamento(activeOrcamento)
+                    }}
+                  >
+                    <Pencil className="w-3.5 h-3.5 mr-1" />
+                    Corrigir planejamento (editar, cancelar aceite, excluir)
+                  </Button>
+
                   {activeOrcamento.aceito_em && (
                     <p className="text-[11px] text-slate-500">
                       Aceito em {formatDateBr(activeOrcamento.aceito_em)}
@@ -1256,7 +1114,6 @@ export const OrcamentosPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Assinatura do paciente gravada no aceite */}
               <AssinaturaView
                 imagem={activeOrcamento.assinatura_imagem}
                 data={activeOrcamento.assinatura_data}
@@ -1268,7 +1125,6 @@ export const OrcamentosPage: React.FC = () => {
             <DialogFooter className="gap-2 flex-wrap">
               {podeLancar && activeOrcamento.status === 'aceito' && (
                 <div className="flex flex-col items-center gap-1">
-                  {/* Barreira (c) da C2: já existe recebimento deste planejamento? */}
                   <Button
                     type="button"
                     className="bg-violet-600 hover:bg-violet-700 text-white"
@@ -1312,6 +1168,7 @@ export const OrcamentosPage: React.FC = () => {
           </DialogContent>
         )}
       </Dialog>
+
       {activeOrcamento && (
         <GerarReceitaPlanejamentoDialog
           open={gerarReceitaAberto}
@@ -1323,6 +1180,42 @@ export const OrcamentosPage: React.FC = () => {
           }}
         />
       )}
+
+      {/* Corrigir um planejamento direto da lista (11/12) */}
+      <PlanejamentoEditarDialog
+        open={Boolean(editarOrcamento)}
+        onOpenChange={(o) => {
+          if (!o) setEditarOrcamento(null)
+        }}
+        orcamento={editarOrcamento}
+        onSalvo={() => {
+          toast({ title: 'Planejamento atualizado' })
+          setEditarOrcamento(null)
+          loadData()
+        }}
+        onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
+      />
+      <PlanejamentoAcoesDialog
+        open={Boolean(acoesOrcamento)}
+        onOpenChange={(o) => {
+          if (!o) setAcoesOrcamento(null)
+        }}
+        orcamento={acoesOrcamento}
+        onAbrirEdicao={() => {
+          setEditarOrcamento(acoesOrcamento)
+          setAcoesOrcamento(null)
+        }}
+        onMudou={(novo) => {
+          if (novo) {
+            toast({ title: 'Aceite cancelado', description: 'O planejamento voltou para ABERTO.' })
+          } else {
+            toast({ title: 'Planejamento excluído' })
+          }
+          setAcoesOrcamento(null)
+          loadData()
+        }}
+        onErro={(title, description) => toast({ title, description, variant: 'destructive' })}
+      />
 
       {/* Diálogo de assinatura do paciente — aberto antes do aceite ser gravado */}
       <DialogAssinatura
@@ -1359,6 +1252,9 @@ export const OrcamentosPage: React.FC = () => {
           }
         }}
       />
+
+      {avisoTextoLivre}
+
       <TourGuiado
         tela="orcamentos"
         rotulo="dos planejamentos"
