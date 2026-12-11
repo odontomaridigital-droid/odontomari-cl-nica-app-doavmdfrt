@@ -715,14 +715,12 @@ export const ProntuarioPage: React.FC = () => {
         {/* Tab 3: Planejamentos */}
         <TabsContent value="orcamentos" className="space-y-3 pt-2">
           {/* O ÚNICO botão "Novo Planejamento" fica no cabeçalho da aba, ao
-              lado do label (barra fixa) — aqui fica só a contagem. */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-xs text-slate-500">
-              {orcamentos.length === 0
-                ? 'Nenhum planejamento de tratamento cadastrado para este paciente.'
-                : `${orcamentos.length} planejamento${orcamentos.length > 1 ? 's' : ''} deste paciente`}
-            </p>
-          </div>
+              lado do label (barra fixa) — aqui fica só a contagem, como texto. */}
+          <p className="text-xs text-slate-500">
+            {orcamentos.length === 0
+              ? 'Nenhum planejamento de tratamento cadastrado para este paciente.'
+              : `${orcamentos.length} planejamento${orcamentos.length > 1 ? 's' : ''} deste paciente`}
+          </p>
 
           {orcamentos.length === 0 ? (
             <Card className="border-dashed border-2 border-slate-200 shadow-none text-center p-8 bg-white">
@@ -808,7 +806,8 @@ export const ProntuarioPage: React.FC = () => {
           />
         </TabsContent>
 
-        {/* Tab 5: Receitas */}
+        {/* Tab 5: Receitas — o ÚNICO botão "Nova receita" fica no cabeçalho da
+            aba, ao lado do label (barra fixa); dentro fica só a contagem. */}
         <TabsContent value="receitas" className="pt-2">
           <ReceitasTab
             ref={receitasRef}
