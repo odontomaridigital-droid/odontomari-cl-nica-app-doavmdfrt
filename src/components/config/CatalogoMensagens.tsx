@@ -176,8 +176,13 @@ export const CatalogoMensagens: React.FC = () => {
     pacienteNome: 'Maria Souza',
     idade: 42,
     clinica: 'Consultório Odontomari',
-    dentista: 'Dra. Marinalva Cordeiro',
+    dentista: 'Marinalva Cordeiro',
+    tituloDentista: 'Dra.',
     telefone: '(19) 97171-4344',
+    // Exemplos do pedido de exame: sem eles, {lista_exames} e {link_pedido}
+    // aparecem em branco na prévia justamente nas mensagens que os usam.
+    listaExames: '• Radiografia panorâmica\n• Radiografia periapical — dentes 26, 27',
+    linkPedido: 'https://exemplo.com.br/p/exemplo',
   })
 
   return (
