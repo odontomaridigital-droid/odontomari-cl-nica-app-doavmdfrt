@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T02:27:40.452Z",
+  "generatedAt": "2026-12-11T11:08:20.104Z",
   "collections": [
     {
       "name": "users",
@@ -551,6 +551,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "memed_ambiente",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["homologacao", "producao"]
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_configuracoes_chave ON configuracoes (chave)"]
