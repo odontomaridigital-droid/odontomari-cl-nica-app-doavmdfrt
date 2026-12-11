@@ -551,7 +551,10 @@ export const OrcamentosPage: React.FC = () => {
           <Button
             data-tour="orc-novo"
             onClick={() => {
-              setSelectedPacienteId(initialPacienteId || (pacientes[0]?.id ?? ''))
+              // Antes: caía no PRIMEIRO paciente da lista, então o diálogo já
+              // abria com um paciente escolhido que ninguém escolheu. Agora só
+              // pré-seleciona quando a tela veio da ficha daquele paciente.
+              setSelectedPacienteId(initialPacienteId)
               setCreateDialogOpen(true)
             }}
             className="bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs sm:text-sm h-9"
