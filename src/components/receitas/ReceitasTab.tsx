@@ -22,6 +22,7 @@ import {
   Loader2,
   X,
   Download,
+  Trash2,
 } from 'lucide-react'
 import { ReceitaDocumento } from '@/components/receitas/ReceitaDocumento'
 import { ReceitaPosSalvarDialog } from '@/components/receitas/ReceitaPosSalvarDialog'
