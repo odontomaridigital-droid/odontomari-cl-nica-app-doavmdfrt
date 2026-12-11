@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T21:04:35.536Z",
+  "generatedAt": "2026-12-11T21:30:38.203Z",
   "collections": [
     {
       "name": "users",
@@ -808,6 +808,19 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "cancelada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelada_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": [
@@ -1032,6 +1045,32 @@
         },
         {
           "name": "assinatura_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "editada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "editada_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "excluida_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "excluida_por",
           "type": "relation",
           "required": false,
           "system": false,
@@ -1663,6 +1702,32 @@
         },
         {
           "name": "assinatura_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "editada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "editada_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "excluida_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "excluida_por",
           "type": "relation",
           "required": false,
           "system": false,
@@ -2851,6 +2916,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "excluida_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "excluida_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": [
@@ -3203,6 +3281,32 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "editada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "editada_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "excluida_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "excluida_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": [
@@ -3603,6 +3707,32 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "editada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "editada_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "excluida_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "excluida_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": []
