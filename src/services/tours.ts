@@ -155,7 +155,10 @@ export async function definirToursHabilitadas(
   usuarioId: string,
   habilitado: boolean,
 ): Promise<void> {
-  gravarCacheConfig(usuarioId, habilitado)
+  // O cache local só é gravado DEPOIS de o servidor aceitar: se a gravação
+  // falhar (rede fora, regra recusando), o cache não fica com um valor que o
+  // servidor nunca confirmou — quem chama reverte o estado na tela e o
+  // TourGuiado continua lendo a verdade do servidor.
   const filtro = `usuario = "${usuarioId}" && tela = "${TELA_TOURS_DESLIGADAS}"`
   if (habilitado) {
     const encontrados = await pb.collection('preferencias_tour').getFullList({
@@ -164,18 +167,19 @@ export async function definirToursHabilitadas(
     for (const registro of encontrados) {
       await pb.collection('preferencias_tour').delete(registro.id)
     }
-    return
+  } else {
+    const encontrados = await pb.collection('preferencias_tour').getList(1, 1, { filter: filtro })
+    if (encontrados.items.length > 0) {
+      await pb.collection('preferencias_tour').update(encontrados.items[0].id, {
+        visto_em: new Date().toISOString(),
+      })
+    } else {
+      await pb.collection('preferencias_tour').create({
+        usuario: usuarioId,
+        tela: TELA_TOURS_DESLIGADAS,
+        visto_em: new Date().toISOString(),
+      })
+    }
   }
-  const encontrados = await pb.collection('preferencias_tour').getList(1, 1, { filter: filtro })
-  if (encontrados.items.length > 0) {
-    await pb.collection('preferencias_tour').update(encontrados.items[0].id, {
-      visto_em: new Date().toISOString(),
-    })
-    return
-  }
-  await pb.collection('preferencias_tour').create({
-    usuario: usuarioId,
-    tela: TELA_TOURS_DESLIGADAS,
-    visto_em: new Date().toISOString(),
-  })
+  gravarCacheConfig(usuarioId, habilitado)
 }
