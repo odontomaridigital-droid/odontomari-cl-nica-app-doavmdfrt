@@ -23,6 +23,8 @@ export const doc: ModuloAuditoria = {
         'A aba "Horários & Geral" define o funcionamento do dia do dentista: o primeiro e o último atendimento do dia (campos de hora) e o intervalo padrão da agenda em minutos (de 10 a 120, de 5 em 5) — que é o espaçamento dos horários livres na grade da Agenda.',
         'No mesmo formulário há a opção "Bloquear fins de semana por padrão": com ela ligada, sábados e domingos ficam restritos na agenda, permitindo desbloqueio pontual por bloqueio de data.',
         'Abaixo ficam os dados da clínica usados nas mensagens e nos documentos: nome da clínica, telefone, nome da dentista e o CRO que assina os receituários. Também fica aqui o modelo padrão da mensagem de lembrete de consulta, com as variáveis preenchidas automaticamente (nome do paciente, data, hora e clínica).',
+        'No mesmo card fica o interruptor "Tours de ajuda", que controla APENAS este usuário (cada pessoa da clínica tem o seu): LIGADO (o padrão), as telas novas mostram a apresentação guiada uma vez por usuário na primeira visita, e DEPOIS DELA nunca mais reabrem sozinhas — quem quiser rever, abre pelo botão de ajuda "?" da própria tela, que sempre funciona. DESLIGADO, nenhuma tour abre automaticamente em tela nenhuma: tudo fica pelo "?" (v0.0.398, testado pela usuária).',
+        'A marca de "tour já vista" fica guardada no servidor em nome do usuário e da tela, gravada no MOMENTO EM QUE A TOUR ABRE — não no fechamento: se sair da tela com a tour ainda aberta, na próxima visita ela não insiste.',
       ],
     },
     {

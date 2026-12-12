@@ -77,11 +77,19 @@ export const REVISOES: RevisaoModulo[] = [
   },
   {
     id: 'modulo4-prontuario',
-    revisadoEm: '0.0.323',
-    nota: 'Seção 10 nova: aba Exames (pedidos de exame radiográfico, PDF guardado no pedido e link do paciente), e o registro da correção de 10/12/2026 que devolvia "Paciente não encontrado" na ficha inteira.',
+    revisadoEm: '0.0.386',
+    nota: 'Seção de Editar/Excluir com o mesmo padrão nas sete abas do prontuário (v0.0.386): Anotações só cancelar/riscada, Anamnese editar+excluir, Exames pelo menu ⋮ (editar PDF já emitido não regenera), Documentos com modelo/data/categoria travados, Receituários só excluir, parcelas do Financeiro valor+vencimento, Anexos com diálogo de rastro. Seção da aba Exames (antiga 10) renumerada para 11.',
   },
-  { id: 'modulo5-odontograma', revisadoEm: null },
-  { id: 'modulo6-planejamento', revisadoEm: null },
+  {
+    id: 'modulo5-odontograma',
+    revisadoEm: '0.0.391',
+    nota: 'Faces + Classe de Black: cruz de faces ao registrar/planejar restauração, sugestão automática editável, contagem Simples/Composta/Complexa, faces pintadas no mapa, busca de procedimento no menu do dente (corrigida na v0.0.393) e exibição "16 MOD (Classe II)" nas telas internas com PDF só "16 MOD".',
+  },
+  {
+    id: 'modulo6-planejamento',
+    revisadoEm: '0.0.396',
+    nota: 'Faces/Black nos itens, validação por item com aviso vermelho no campo que falta (v0.0.395), aviso de procedimento fora do catálogo com o Voltar devolvendo ao planejamento preenchido (v0.0.396, confirmado pela usuária) e Editar/Excluir nos itens pelo menu de opções.',
+  },
   { id: 'modulo7-financeiro', revisadoEm: null },
   {
     id: 'modulo8-oportunidades',
@@ -91,7 +99,11 @@ export const REVISOES: RevisaoModulo[] = [
   { id: 'modulo9-anamnese', revisadoEm: null },
   { id: 'modulo10-mensagens', revisadoEm: null },
   { id: 'modulo11-assinatura', revisadoEm: null },
-  { id: 'modulo12-configuracoes', revisadoEm: null },
+  {
+    id: 'modulo12-configuracoes',
+    revisadoEm: '0.0.398',
+    nota: 'Interruptor "Tours de ajuda" na aba Horários & Geral: por usuário, padrão ligado; desligado, nenhuma tour automática em tela nenhuma, só pelo "?" da tela. Marca de "já vista" gravada no servidor por usuário+tela na abertura da tour.',
+  },
   { id: 'modulo13-importacao', revisadoEm: null },
   { id: 'modulo14-esterilizacao', revisadoEm: null },
   { id: 'modulo15-recibos', revisadoEm: null },

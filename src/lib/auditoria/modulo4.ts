@@ -155,7 +155,27 @@ export const doc: ModuloAuditoria = {
       ],
     },
     {
-      titulo: '10. Pedidos de exame radiográfico (aba Exames)',
+      titulo: '10. Editar e excluir registros — mesmo padrão em todas as abas (v0.0.386)',
+      paragrafos: [
+        'Todas as abas do prontuário seguem o mesmo padrão para corrigir e tirar um registro: EDITAR reabre o formulário preenchido com o que já estava gravado; EXCLUIR pede confirmação antes de tirar, e toda exclusão fica no log de auditoria com autor e data. O padrão vale nas sete abas de conteúdo, com os detalhes de cada uma listados abaixo (respeitando sempre os perfis: o que é escrita clínica continua só do administrador).',
+      ],
+      listas: [
+        {
+          titulo: 'Comportamento por aba',
+          itens: [
+            'Anotações (Evolução Clínica): apenas CANCELAR — o registro não é apagado, fica riscado/invalidado, preservando o histórico clínico.',
+            'Anamnese: EDITAR reabre o questionário com as respostas gravadas; EXCLUIR com confirmação.',
+            'Exames: menu de opções (três pontinhos) em cada pedido — EDITAR reabre o diálogo do pedido preenchido; EXCLUIR com confirmação e rastro. A recepção vê os pedidos sem os menus (só o administrador edita/exclui). Detalhe: editar um pedido NÃO regenera o PDF já emitido — o documento segue o que saiu.',
+            'Documentos: EDITAR reabre o editor com o texto atual — modelo, data e categoria ficam travados na edição (não se troca o modelo de um documento já emitido).',
+            'Receituários: apenas EXCLUIR, com confirmação.',
+            'Financeiro (parcelas): EDITAR permite corrigir valor e vencimento; o menu só aparece para quem pode lançar no financeiro (ver Módulo 7).',
+            'Anexos: EXCLUIR com diálogo de confirmação próprio, mostrando o rastro do arquivo (o antigo "tem certeza?" do navegador foi aposentado).',
+          ],
+        },
+      ],
+    },
+    {
+      titulo: '11. Pedidos de exame radiográfico (aba Exames)',
       paragrafos: [
         'A aba Exames registra o pedido de radiografia: escolhe-se o tipo de exame, marca-se o dente no odontograma (nas modalidades que pedem dente) ou a região anatômica (ATM), e o app gera o pedido em PDF com a identidade da clínica. O pedido nasce como Emitido, passa a Enviado ao paciente quando o link é enviado e a Resultado anexado quando a clínica de imagem devolve o arquivo.',
         'O PDF fica guardado no próprio pedido, como arquivo protegido: só abre com sessão autenticada. O paciente, que não tem login, recebe um link próprio — válido por 90 dias e renovado no mesmo código a cada reenvio — e mostra esse link na clínica de imagem. Link vencido e código errado repetido em excesso caem na mesma página de aviso, sem revelar qual foi o motivo.',

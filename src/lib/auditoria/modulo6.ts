@@ -69,6 +69,38 @@ export const doc: ModuloAuditoria = {
       ],
     },
     {
+      titulo: 'Faces e Classe de Black nos itens',
+      paragrafos: [
+        'Quando um item do planejamento é uma restauração (procedimento que envolve faces do dente), o item carrega as faces escolhidas na cruz e a Classe de Black — as mesmas escolhas do Odontograma (ver Módulo 5). A escolha da faces e a classe ficam gravadas no item e aparecem na lista de itens do planejamento.',
+        'Nas telas internas — a lista de itens do planejamento e o detalhe do planejamento — o item aparece no formato "16 MOD (Classe II)": o número do dente, as siglas das faces escolhidas e a Classe de Black entre parênteses. Assim a dentista lê o planejamento e sabe exatamente o que foi proposto em cada dente, sem abrir o item.',
+        'No PDF do planejamento — o documento que vai ao paciente — a exibição é SÓ "16 MOD", sem a classe: a Classe de Black é classificação de trabalho interno e não entra no documento impresso.',
+      ],
+    },
+    {
+      titulo: 'Validação por item — aviso no campo que falta (v0.0.395)',
+      paragrafos: [
+        'Ao clicar em adicionar com o item incompleto, o item NÃO entra na lista e o sistema aponta exatamente o que falta: o campo faltante ganha um aviso em vermelho EMBAIXO DELE — sem abrir nenhum diálogo de erro. Faltou o dente, avisa no dente; faltou o procedimento, avisa no procedimento; o procedimento exige faces e nenhuma foi marcada, avisa nas faces.',
+        'No planejamento feito direto no dente (pelo odontograma), confirmar a cruz de faces sem nenhuma face marcada também NÃO cria o item: o aviso aparece embaixo da própria cruz, pedindo a marcação da face.',
+        'Qualquer edição no item limpa o aviso: corrigiu o campo, o aviso some na hora, sem precisar fechar nem reabrir nada.',
+        'A validação final ao salvar o planejamento inteiro continua existindo como rede de segurança — a validação por item é a primeira barreira, e a de baixo permanece para nada incompleto passar. Itens JÁ salvos (gravados antes dessa regra) não são reavaliados nem mexidos.',
+      ],
+    },
+    {
+      titulo: 'Procedimento fora do catálogo — o aviso e o botão Voltar (v0.0.396)',
+      paragrafos: [
+        'Quando a dentista digita um procedimento que não está no catálogo da clínica, aparece um aviso de "procedimento fora do catálogo" antes de o item entrar: é a proteção contra item com nome solto, fora da tabela de valores.',
+        'O botão "Voltar" desse aviso SÓ fecha o aviso e devolve ao planejamento com TUDO o que já foi preenchido intacto — dente, procedimento digitado, faces, valores. Antes da correção, sair do aviso podia levar para fora da tela do planejamento; corrigido e CONFIRMADO pela usuária que funciona normal (o planejamento fica aberto com os itens preenchidos).',
+        'Existe também a opção "Salvar assim mesmo" no aviso, para os casos em que a dentista realmente quer lançar um procedimento que não está no catálogo — decisão dela, registrada no item.',
+      ],
+    },
+    {
+      titulo: 'Editar e excluir itens — menu de opções',
+      paragrafos: [
+        'Cada item do planejamento tem o menu de opções (os três pontinhos), seguindo o padrão das demais abas do prontuário: EDITAR reabre o item preenchido para alterar dente, faces, classe, quantidade, valor ou procedimento; EXCLUIR pede a confirmação antes de tirar o item, e a exclusão fica registrada no log de auditoria.',
+        'Itens podem ser adicionados, editados e removidos enquanto o planejamento está em aberto; depois do aceite, o histórico permanece com o rastro de quem fez o quê.',
+      ],
+    },
+    {
       titulo: 'Lista e filtros',
       paragrafos: [
         'A lista principal mostra todos os planejamentos com paciente, data, valor total, status e indicador de assinatura. Filtros por status (aberto, aceito, recusado) e busca por paciente reduzem a lista. Ordenação por data, mais recentes primeiro.',
