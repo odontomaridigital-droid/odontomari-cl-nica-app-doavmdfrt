@@ -26,7 +26,10 @@ import {
   UF_VALIDAS,
   type ItemProntidao,
 } from '@/lib/receitaDigital'
-import { validarDadosPrescritor, statusPrescritor, externalIdDaDentista } from '@/lib/memed'
+// Passo 2 da integração: a aba fala com o MÓDULO ISOLADO (src/lib/receita/),
+// não com a Memed direto. A camada genérica (provedor.ts) é quem conhece o
+// provedor ativo; o módulo da Memed é alcançado só por dentro dela.
+import { validarDadosPrescritor, statusPrescritor, externalIdDaDentista } from '@/lib/receita/memed'
 import {
   Select,
   SelectContent,

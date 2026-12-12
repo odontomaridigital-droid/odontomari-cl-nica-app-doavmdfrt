@@ -1,4 +1,4 @@
-// Testes das REGRAS da Memed (src/lib/memed.ts) — Etapa 1, sem rede e sem chave.
+// Testes das REGRAS da Memed (src/lib/receita/memed/regras.ts) — Etapa 1, sem rede e sem chave.
 //
 // Rodar: node --test tests/memed.test.mjs
 //
@@ -23,7 +23,7 @@ import {
   dadosParaSetPaciente,
   statusPrescritor,
   normalizarParaId,
-} from '../src/lib/memed.ts'
+} from '../src/lib/receita/memed/regras.ts'
 
 const DENTISTA_OK = {
   nome: 'Mariana Silva',
