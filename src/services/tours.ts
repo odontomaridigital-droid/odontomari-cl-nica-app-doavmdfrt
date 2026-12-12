@@ -20,6 +20,14 @@
  * Todas as funções são tolerantes a falha: se o servidor estiver fora, o
  * comportamento cai para o que era antes (cache local / tour reabre) sem
  * quebrar a tela.
+ *
+ * AINDA AQUI: o interruptor "Tours de ajuda" (Configurações, por usuário,
+ * padrão LIGADO). Vive na MESMA coleção, sem migração: o registro de tela
+ * `__tours_desligadas` significa que aquele usuário DESLIGOU os tours —
+ * ausência do registro = ligado (o padrão). Reaproveita as regras de acesso
+ * (cada usuário só toca nos próprios registros) e o índice único
+ * (usuario + tela) sem campo novo. `visto_em` é obrigatório na coleção, então
+ * o registro da preferência também o preenche — é só a data do toque.
  */
 import pb from '@/lib/pocketbase/client'
 
@@ -43,6 +51,32 @@ function gravarCache(usuarioId: string, tela: string): void {
     /* sem persistência local: o servidor cobre a marca */
   }
 }
+
+/** Cache do interruptor: `odontomari_tours_cfg_<usuario>_v1` = '1' | '0'. */
+function chaveCacheConfig(usuarioId: string): string {
+  return `odontomari_tours_cfg_${usuarioId}_v1`
+}
+
+function lerCacheConfig(usuarioId: string): boolean | null {
+  try {
+    const bruto = localStorage.getItem(chaveCacheConfig(usuarioId))
+    if (bruto === null) return null
+    return bruto === '1'
+  } catch {
+    return null
+  }
+}
+
+function gravarCacheConfig(usuarioId: string, habilitado: boolean): void {
+  try {
+    localStorage.setItem(chaveCacheConfig(usuarioId), habilitado ? '1' : '0')
+  } catch {
+    /* sem persistência local: o servidor cobre a preferência */
+  }
+}
+
+/** Tela "especial" na coleção que marca o usuário com tours DESLIGADOS. */
+const TELA_TOURS_DESLIGADAS = '__tours_desligadas'
 
 /**
  * A tela cuja tour é `tela` já foi vista por este usuário?
@@ -89,4 +123,59 @@ export async function marcarTourVista(usuarioId: string, tela: string): Promise<
     // conexão a tela reabrirá o tour uma última vez e grava no servidor.
     console.warn('Não foi possível gravar a marca de tour vista:', erro)
   }
+}
+
+/**
+ * O interruptor "Tours de ajuda" está LIGADO para este usuário?
+ * Padrão LIGADO: sem registro `__tours_desligadas` (e sem cache), abre.
+ * O cache local responde antes do servidor quando já sabe a resposta.
+ */
+export async function toursHabilitadas(usuarioId: string): Promise<boolean> {
+  const cache = lerCacheConfig(usuarioId)
+  if (cache !== null) return cache
+  try {
+    const encontrados = await pb.collection('preferencias_tour').getList(1, 1, {
+      filter: `usuario = "${usuarioId}" && tela = "${TELA_TOURS_DESLIGADAS}"`,
+    })
+    const habilitado = encontrados.totalItems === 0
+    gravarCacheConfig(usuarioId, habilitado)
+    return habilitado
+  } catch {
+    // Servidor fora: fica no comportamento de sempre (ligado).
+    return true
+  }
+}
+
+/**
+ * Grava o interruptor "Tours de ajuda" POR USUÁRIO: desligado cria/renova o
+ * registro `__tours_desligadas`; ligado apaga o(s) registro(s) desse tipo.
+ * Rejeita (throw) quando o servidor recusa — quem chama avisa na tela.
+ */
+export async function definirToursHabilitadas(
+  usuarioId: string,
+  habilitado: boolean,
+): Promise<void> {
+  gravarCacheConfig(usuarioId, habilitado)
+  const filtro = `usuario = "${usuarioId}" && tela = "${TELA_TOURS_DESLIGADAS}"`
+  if (habilitado) {
+    const encontrados = await pb.collection('preferencias_tour').getFullList({
+      filter: filtro,
+    })
+    for (const registro of encontrados) {
+      await pb.collection('preferencias_tour').delete(registro.id)
+    }
+    return
+  }
+  const encontrados = await pb.collection('preferencias_tour').getList(1, 1, { filter: filtro })
+  if (encontrados.items.length > 0) {
+    await pb.collection('preferencias_tour').update(encontrados.items[0].id, {
+      visto_em: new Date().toISOString(),
+    })
+    return
+  }
+  await pb.collection('preferencias_tour').create({
+    usuario: usuarioId,
+    tela: TELA_TOURS_DESLIGADAS,
+    visto_em: new Date().toISOString(),
+  })
 }

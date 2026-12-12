@@ -18,8 +18,13 @@
  *   src/services/tours.ts), com o localStorage do dispositivo como cache de
  *   primeira leitura. Usuários diferentes no mesmo computador têm marcas
  *   independentes. O "?" fixo no canto reabre sempre (e NUNCA altera a marca).
- * - Concluir OU fechar o passo a passo marca como visto para o usuário.
+ * - A marca é gravada QUANDO O TOUR ABRE sozinho (não quando fecha): sair da
+ *   tela com o tour aberto (Voltar/F5/fechar aba) não perde a marca — este era
+ *   o bug do tour que repetia a cada entrada de tela.
+ * - Concluir OU fechar o passo a passo mantém a marca (idempotente).
  * - "Pular" encerra e não volta na próxima abertura da tela.
+ * - O interruptor "Tours de ajuda" (Configurações, por usuário) desligado:
+ *   nenhuma tour abre sozinha em tela nenhuma — só pelo "?" da tela.
  * - Conta com papel `leitura` NUNCA vê os passos marcados `somenteEquipe`
  *   (os de dentro de um diálogo de escrita também são marcados assim).
  * - Elemento ausente = o passo é pulado (nunca aponta para o vazio).
@@ -41,7 +46,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
-import { marcarTourVista, tourJaVista } from '@/services/tours'
+import { marcarTourVista, tourJaVista, toursHabilitadas } from '@/services/tours'
 
 export interface PassoTour {
   /** Valor de `data-tour` do elemento que recebe o recorte. */
@@ -114,7 +119,7 @@ export interface DialogoDoTour {
 }
 
 export const TourGuiado: React.FC<{
-  /** Identificador da tela: entra na chave do localStorage. Ex.: 'agenda'. */
+  /** Identificador da tela: entra na marca por usuário. Ex.: 'agenda'. */
   tela: string
   /** Nome que aparece no aria-label, ex.: "da agenda". */
   rotulo: string
@@ -135,10 +140,12 @@ export const TourGuiado: React.FC<{
   const [alturaBalao, setAlturaBalao] = useState(0)
   /** Tour já vista por ESTE usuário (resposta do servidor/cache). */
   const [jaViu, setJaViu] = useState<boolean | null>(null)
+  /** Interruptor "Tours de ajuda" (Configurações): null = consultando. */
+  const [toursLigadas, setToursLigadas] = useState<boolean | null>(null)
 
   const balaoRef = useRef<HTMLDivElement | null>(null)
   const autoIniciado = useRef(false)
-  /** Marca como visto para ESTE usuário (uma gravação por abertura do tour). */
+  /** A gravação da marca já disparou nesta montagem (idempotência local). */
   const marcouVisto = useRef(false)
 
   /**
@@ -163,15 +170,10 @@ export const TourGuiado: React.FC<{
     setCaixa(null)
     setPos(null)
     setAlturaBalao(0)
-    // Concluir ou fechar = tour vista POR ESTE USUÁRIO (uma gravação por
-    // abertura — reabrir pelo "?" e fechar em seguida não regrava à toa; o
-    // estado de "vista" só avança, nunca recua).
-    if (user && !marcouVisto.current) {
-      marcouVisto.current = true
-      setJaViu(true)
-      void marcarTourVista(user.id, tela)
-    }
-  }, [tela, user])
+    // A marca "já vi" já foi gravada na ABERTURA automática (autoIniciado).
+    // Aqui em encerrar() ela NÃO é regravada: fechar pelo "?", concluir ou
+    // pular não muda o estado de "vista" — que só avança, nunca recua.
+  }, [])
 
   const iniciar = useCallback(() => {
     setIndice(0)
@@ -181,8 +183,9 @@ export const TourGuiado: React.FC<{
   }, [])
 
   // ---------- primeira visita de cada usuário ----------
-  // A marca "já vi" é consultada UMA vez na montagem, por usuário + tela
-  // (servidor com cache local de leitura — ver src/services/tours.ts).
+  // A marca "já vi" e o interruptor "Tours de ajuda" são consultados UMA vez
+  // na montagem, por usuário + tela (servidor com cache local de leitura —
+  // ver src/services/tours.ts).
   //
   // O agendamento NÃO mora no efeito de consulta: no React StrictMode (build
   // de desenvolvimento) cada efeito monta, desmonta e monta de novo. Marcar
@@ -194,13 +197,21 @@ export const TourGuiado: React.FC<{
   useEffect(() => {
     let vivo = true
     setJaViu(null)
+    setToursLigadas(null)
     if (user) {
-      tourJaVista(user.id, tela)
+      void tourJaVista(user.id, tela)
         .then((vista) => {
           if (vivo) setJaViu(vista)
         })
         .catch(() => {
           if (vivo) setJaViu(false)
+        })
+      void toursHabilitadas(user.id)
+        .then((ligadas) => {
+          if (vivo) setToursLigadas(ligadas)
+        })
+        .catch(() => {
+          if (vivo) setToursLigadas(true) // padrão do interruptor: LIGADO
         })
     }
     return () => {
@@ -210,14 +221,24 @@ export const TourGuiado: React.FC<{
 
   useEffect(() => {
     if (!pronto || autoIniciado.current) return
+    if (toursLigadas !== true) return // null = consultando; false = desligado
     if (jaViu !== false) return // null = consultando; true = já viu
     const t = window.setTimeout(() => {
       if (autoIniciado.current) return
       autoIniciado.current = true
+      // Marca como visto NO MOMENTO EM QUE O TOUR ABRE sozinho — não só ao
+      // fechar. Sair da tela com o tour aberto (Voltar, F5, fechar aba)
+      // desmonta o componente sem passar por encerrar(), e era exatamente
+      // esse caminho que fazia a tour voltar a toda entrada na tela.
+      if (user && !marcouVisto.current) {
+        marcouVisto.current = true
+        setJaViu(true)
+        void marcarTourVista(user.id, tela)
+      }
       iniciar()
     }, 350)
     return () => window.clearTimeout(t)
-  }, [pronto, jaViu, iniciar])
+  }, [pronto, jaViu, toursLigadas, iniciar, tela, user])
   // ---------- entrar no passo: ações e localização do elemento ----------
   useEffect(() => {
     if (!aberto) return

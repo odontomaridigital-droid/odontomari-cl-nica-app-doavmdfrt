@@ -41,12 +41,15 @@ import {
   Stethoscope,
   CalendarClock,
   Target,
+  CircleHelp,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { CampoComIA } from '@/components/voz/CampoComIA'
+import { Switch } from '@/components/ui/switch'
+import { toursHabilitadas, definirToursHabilitadas } from '@/services/tours'
 
 export const ConfiguracoesPage: React.FC = () => {
-  const { isAdmin } = useAuth()
+  const { isAdmin, user } = useAuth()
   const { toast } = useToast()
   const [searchParams] = useSearchParams()
   /** Aba inicial: /configuracoes?aba=financeiro abre direto na aba do Financeiro */
@@ -78,6 +81,11 @@ export const ConfiguracoesPage: React.FC = () => {
   // Meta de faturamento mensal (aba Financeiro): um valor único, vale para todos os meses
   const [metaMensal, setMetaMensal] = useState('')
   const [savingMeta, setSavingMeta] = useState(false)
+
+  // Interruptor "Tours de ajuda" (POR USUÁRIO, padrão LIGADO — ver
+  // src/services/tours.ts). null = ainda consultando o servidor.
+  const [toursLigadas, setToursLigadas] = useState<boolean | null>(null)
+  const [savingTours, setSavingTours] = useState(false)
 
   // Tipos Atendimento Dialog
   const [tipoDialogOpen, setTipoDialogOpen] = useState(false)
@@ -141,6 +149,49 @@ export const ConfiguracoesPage: React.FC = () => {
   useEffect(() => {
     loadAll()
   }, [])
+
+  // Interruptor "Tours de ajuda": leitura POR USUÁRIO (coleção
+  // preferencias_tour, registro especial "__tours_desligadas" — ver
+  // src/services/tours.ts). Erro silencioso = fica no padrão (ligado).
+  useEffect(() => {
+    let vivo = true
+    if (user) {
+      toursHabilitadas(user.id)
+        .then((ligadas) => {
+          if (vivo) setToursLigadas(ligadas)
+        })
+        .catch(() => {
+          if (vivo) setToursLigadas(true)
+        })
+    }
+    return () => {
+      vivo = false
+    }
+  }, [user])
+
+  const handleAlternarTours = async (ligar: boolean) => {
+    if (!user || savingTours) return
+    const anterior = toursLigadas
+    setToursLigadas(ligar) // otimista
+    setSavingTours(true)
+    try {
+      await definirToursHabilitadas(user.id, ligar)
+      toast({
+        title: ligar
+          ? 'Tours de ajuda ligados para você.'
+          : 'Tours de ajuda desligados para você: nenhum tour abre sozinho (só pelo "?" da tela).',
+      })
+    } catch (err: any) {
+      setToursLigadas(anterior === null ? !ligar : anterior) // volta ao valor anterior
+      toast({
+        title: 'Erro ao salvar a preferência',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingTours(false)
+    }
+  }
 
   const handleSaveConfigs = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -468,6 +519,40 @@ export const ConfiguracoesPage: React.FC = () => {
                     checked={bloquearFds}
                     onChange={(e) => setBloquearFds(e.target.checked)}
                     className="w-4 h-4 text-marca-vermelho rounded cursor-pointer"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Interruptor "Tours de ajuda" — POR USUÁRIO (não é config da
+                clínica): padrão LIGADO. Desligado = nenhuma tour abre
+                sozinha em tela nenhuma; a "?" da tela continua abrindo. */}
+            <Card className="border-slate-200 bg-white shadow-sm mt-4">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CircleHelp className="w-4 h-4 text-marca-vermelho" />
+                  Tours de ajuda
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Preferência sua, não vale para o resto da equipe
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-3">
+                  <div>
+                    <Label htmlFor="tours-ajuda" className="text-xs">
+                      Mostrar tours de ajuda automaticamente
+                    </Label>
+                    <p className="text-[11px] text-slate-500">
+                      Ligado: cada passo a passo abre 1 vez para você e depois só pelo "?" da tela.
+                      Desligado: nenhum tour abre sozinho — o "?" continua funcionando.
+                    </p>
+                  </div>
+                  <Switch
+                    id="tours-ajuda"
+                    checked={toursLigadas === true}
+                    disabled={toursLigadas === null || savingTours}
+                    onCheckedChange={(valor) => void handleAlternarTours(valor)}
                   />
                 </div>
               </CardContent>
