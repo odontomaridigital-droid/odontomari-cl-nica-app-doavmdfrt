@@ -20,6 +20,7 @@ import { CorrecoesIAPainel } from '@/components/config/CorrecoesIAPainel'
 import { CatalogoFinanceiro } from '@/components/config/CatalogoFinanceiro'
 import ConveniosAba from '@/components/config/ConveniosAba'
 import ReceitaDigitalAba from '@/components/config/ReceitaDigitalAba'
+import { DentistasAba } from '@/components/config/DentistasAba'
 import {
   Dialog,
   DialogContent,
@@ -429,6 +430,9 @@ export const ConfiguracoesPage: React.FC = () => {
             <TabsTrigger value="usuarios" className="text-xs sm:text-sm">
               Usuários
             </TabsTrigger>
+            <TabsTrigger value="dentistas" className="text-xs sm:text-sm">
+              Dentistas
+            </TabsTrigger>
             <TabsTrigger value="medicamentos" className="text-xs sm:text-sm">
               Medicamentos
             </TabsTrigger>
@@ -803,6 +807,12 @@ export const ConfiguracoesPage: React.FC = () => {
 
         <TabsContent value="usuarios" className="space-y-4 pt-2">
           <GestaoUsuarios />
+        </TabsContent>
+
+        {/* Dentistas da clínica (multi-dentista, Parte 1): cadastro completo +
+            interruptor ativo; a inteligência do app inteiro conta só ativos */}
+        <TabsContent value="dentistas" className="space-y-4 pt-2">
+          <DentistasAba />
         </TabsContent>
 
         {/* Modelos de receita prontos */}
