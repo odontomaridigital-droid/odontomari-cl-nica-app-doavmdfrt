@@ -86,6 +86,11 @@ export interface Procedimento {
   codigo?: string
   observacoes?: string
   ativo?: boolean
+  /**
+   * Migração 0099: restaurações e onlay pedem as faces do dente (cruz de
+   * faces + classe de Black) na hora de planejar. False = igual a sempre.
+   */
+  exige_faces?: boolean
   created?: string
   updated?: string
 }
@@ -394,7 +399,21 @@ export interface ItemOrcamento {
   dente?: string
   /** id do procedimento do catálogo, quando escolhido de lá */
   procedimento_id?: string
+  /**
+   * Faces do dente (migração 0099 / facesDente.ts) — itens antigos não têm
+   * nenhum destes campos e continuam exibindo só o dente ("16").
+   */
+  /** Faces escolhidas na cruz (ordem e siglas ficam por conta de facesDente.ts) */
+  faces?: FaceDente[]
+  /** Cervical é campo separado: não conta como face (V + Cervical = 1 face) */
+  cervical?: boolean
+  /** Classe de Black escolhida/sugerida — NUNCA aparece no PDF do paciente */
+  classe_black?: string
+  /** Quantidade de faces gravada (cervical não conta) — só registro, sem preço */
+  qtd_faces?: number
 }
+
+import type { FaceDente } from '@/lib/odontograma'
 
 /**
  * Situação do planejamento:

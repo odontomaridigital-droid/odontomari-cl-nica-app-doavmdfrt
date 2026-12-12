@@ -18,7 +18,15 @@ export type CondicaoDente =
   | 'provisorio'
   | 'em_tratamento'
 
-export type FaceDente = 'oclusal' | 'mesial' | 'distal' | 'vestibular' | 'lingual'
+export type FaceDente =
+  | 'oclusal'
+  | 'mesial'
+  | 'distal'
+  | 'vestibular'
+  | 'lingual'
+  // cervical entra para o PLANEJAMENTO (mig 0099, facesDente.ts) — nunca na
+  // grade FACES do odontograma, que continua com as 5 faces de sempre
+  | 'cervical'
 
 export interface CondicaoInfo {
   id: CondicaoDente
