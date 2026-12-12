@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento'
+import { CruzFacesDente } from '@/components/orcamentos/CruzFacesDente'
+import { ehFDIValido, qtdFaces } from '@/lib/facesDente'
+import type { FaceDente } from '@/lib/odontograma'
 
 /**
  * ItensPlanejamentoEditor — a lista de procedimentos de um planejamento, num
@@ -33,6 +36,11 @@ import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento
  * O diálogo de novo planejamento passa um ReactNode que entra ACIMA da lista
  * de itens: o odontograma do "planejar no dente". Editor continua igual nas
  * outras telas (edição/detalhe) — quem não passa `topo` não vê nada novo.
+ *
+ * FACES (mig 0099): quando o item tem vínculo com um procedimento que
+ * `exige_faces` e o dente é FDI válido (11–48, 51–85), a cruz de faces
+ * aparece DEBAIXO da linha do item. Texto livre/"região" nunca abre a cruz.
+ * Antigo sem faces continua exibindo só o dente (tipos opcionais).
  */
 interface Props {
   itens: ItemOrcamento[]
@@ -106,6 +114,23 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
     alterar(index, campos)
   }
 
+  /** Trocar as faces de um item: recalcula a contagem (cervical não soma). */
+  const mudarFaces = (
+    index: number,
+    novas: { faces: FaceDente[]; cervical: boolean; classeBlack: string },
+  ) => {
+    alterar(index, {
+      faces: novas.faces,
+      cervical: novas.cervical,
+      classe_black: novas.classeBlack,
+      qtd_faces: qtdFaces(novas.faces, novas.cervical),
+    })
+  }
+
+  /** A cruz abre só para item do catálogo com exige_faces e dente FDI válido. */
+  const procedimentoDoItem = (item: ItemOrcamento) =>
+    item.procedimento_id ? procedimentos.find((p) => p.id === item.procedimento_id) : undefined
+
   return (
     <div className="space-y-2">
       {topo}
@@ -131,6 +156,14 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
         {itens.map((item, index) => {
           const livre = item.procedimento.trim() !== '' && !item.procedimento_id
+          const proc = procedimentoDoItem(item)
+          const denteNum = Number((item.dente || '').trim())
+          const mostrarCruz = !!(
+            proc?.exige_faces &&
+            Number.isInteger(denteNum) &&
+            ehFDIValido(denteNum) &&
+            (item.dente || '').trim() === String(denteNum)
+          )
           return (
             <div
               key={index}
@@ -219,6 +252,18 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
                   />
                 </div>
               </div>
+
+              {/* Cruz de faces: procedimento do catálogo com exige_faces + dente FDI válido */}
+              {mostrarCruz && proc && (
+                <CruzFacesDente
+                  dente={denteNum}
+                  faces={item.faces || []}
+                  cervical={!!item.cervical}
+                  classeBlack={item.classe_black || ''}
+                  desabilitado={somenteLeitura}
+                  onChange={(novas) => mudarFaces(index, novas)}
+                />
+              )}
 
               {/* O aviso que faltava: item sem vínculo com o catálogo */}
               {livre && (

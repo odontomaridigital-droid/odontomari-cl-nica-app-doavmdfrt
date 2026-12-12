@@ -4,7 +4,12 @@ import { OdontogramaMapa, type EstadoDente } from '@/components/odontograma/Odon
 import { Procedimento, ItemOrcamento } from '@/types'
 import { NOMES_CATEGORIA_PROCEDIMENTO } from '@/services/clinica'
 import { formatCurrency } from '@/lib/formatters'
+import { Button } from '@/components/ui/button'
 import { casaBusca } from '@/lib/busca'
+import { qtdFaces, type FacesDoItem } from '@/lib/facesDente'
+import { ehFDIValido } from '@/lib/facesDente'
+import type { FaceDente } from '@/lib/odontograma'
+import { CruzFacesDente } from '@/components/orcamentos/CruzFacesDente'
 
 /**
  * OdontogramaPlanejamento — o "planejar no dente" (12/12/2026).
@@ -18,13 +23,17 @@ import { casaBusca } from '@/lib/busca'
  *
  * O que já está no planejamento daQUELE dente aparece marcado no menu — serve
  * de facilitador, sem tirar a escolha de quem planeja.
+ *
+ * FACES (mig 0099): quando o procedimento escolhido tem `exige_faces` e o
+ * dente tocado é FDI válido, abre a cruz de faces (CruzFacesDente) ANTES de
+ * criar o item — só então onEscolher dispara com faces + cervical + classe.
  */
 
 interface Props {
   procedimentos: Procedimento[]
   itens: ItemOrcamento[]
   /** Cria o item preenchido (descrição, dente e valor do cadastro) */
-  onEscolher: (dente: string, procedimento: Procedimento) => void
+  onEscolher: (dente: string, procedimento: Procedimento, faces?: FacesDoItem) => void
   className?: string
 }
 
@@ -36,6 +45,13 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
 }) => {
   const [denteAberto, setDenteAberto] = React.useState<number | null>(null)
   const [textoBusca, setTextoBusca] = React.useState('')
+  /** Procedimento com exige_faces escolhido: a cruz abre antes de criar o item. */
+  const [facesPendentes, setFacesPendentes] = React.useState<{
+    procedimento: Procedimento
+    faces: FaceDente[]
+    cervical: boolean
+    classeBlack: string
+  } | null>(null)
 
   /** Ids dos procedimentos já planejados no dente aberto. */
   const jaNoDente = useMemo(() => {
@@ -76,11 +92,29 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
   const fechar = () => {
     setDenteAberto(null)
     setTextoBusca('')
+    setFacesPendentes(null)
   }
 
   const escolher = (p: Procedimento) => {
     if (denteAberto === null) return
+    // exige_faces + dente FDI válido: abre a cruz de faces antes de criar o item
+    if (p.exige_faces && ehFDIValido(denteAberto)) {
+      setFacesPendentes({ procedimento: p, faces: [], cervical: false, classeBlack: '' })
+      return
+    }
     onEscolher(String(denteAberto), p)
+    fechar()
+  }
+
+  const confirmarFaces = ({ faces, cervical, classeBlack }: FacesDoItem) => {
+    if (!facesPendentes || denteAberto === null) return
+    onEscolher(String(denteAberto), facesPendentes.procedimento, {
+      faces,
+      cervical,
+      classe_black: classeBlack,
+      qtd_faces: qtdFaces(faces, cervical),
+    })
+    setFacesPendentes(null)
     fechar()
   }
 
@@ -176,6 +210,47 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
                 )
               })
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Cruz de faces: procedimento exige faces + dente FDI válido */}
+      {denteAberto !== null && facesPendentes && (
+        <div className="mt-2 rounded-lg border border-slate-200 bg-white shadow-lg p-3">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <p className="text-xs font-semibold text-slate-800">
+              Dente {denteAberto} — {facesPendentes.procedimento.nome}
+            </p>
+            <button
+              type="button"
+              onClick={fechar}
+              className="text-[11px] text-slate-400 hover:text-slate-700"
+              aria-label="Fechar faces"
+            >
+              Fechar
+            </button>
+          </div>
+          <CruzFacesDente
+            dente={denteAberto}
+            faces={facesPendentes.faces}
+            cervical={facesPendentes.cervical}
+            classeBlack={facesPendentes.classeBlack}
+            onChange={(novas) =>
+              setFacesPendentes((atual) => (atual ? { ...atual, ...novas } : atual))
+            }
+          />
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={fechar}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="bg-marca-vermelho text-white hover:bg-marca-vermelho-escuro"
+              onClick={() => confirmarFaces(facesPendentes)}
+            >
+              Confirmar faces
+            </Button>
           </div>
         </div>
       )}

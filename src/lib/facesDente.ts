@@ -63,7 +63,10 @@ export function siglaFace(face: FaceDente, dente: number): string {
 
 /** Dedupe e coloca na ordem de exibição (cervical vai à parte, nunca aqui). */
 export function normalizarFaces(faces?: FaceDente[] | null): FaceDente[] {
-  const lista = (faces || []).filter((f) => f !== 'cervical')
+  // Anotação explícita: sem ela o TS infere predicado em `f !== 'cervical'`,
+  // estreita `lista` ao union antigo de 5 faces e o `includes` abaixo falha
+  // com TS2345 (FaceDente — que tem cervical — não entra nesse parâmetro).
+  const lista: FaceDente[] = (faces || []).filter((f) => f !== 'cervical')
   return ORDEM_FACES.filter((f) => lista.includes(f))
 }
 
@@ -132,6 +135,13 @@ export function sugerirClasseBlack(
   const prioridade: ClasseBlack[] = ['IV', 'III', 'II', 'V', 'VI', 'I']
   for (const c of prioridade) if (aplica[c]) return c
   return ''
+}
+
+/** Faces + cervical + classe escolhidas, prontas para gravar no ItemOrcamento. */
+export interface FacesDoItem {
+  faces: FaceDente[]
+  cervical: boolean
+  classeBlack: string
 }
 
 /** Rótulo interno completo: "16 MOD (Classe II)". Só telas internas — o PDF do paciente não usa. */

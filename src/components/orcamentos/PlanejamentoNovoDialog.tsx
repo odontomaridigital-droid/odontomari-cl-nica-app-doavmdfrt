@@ -179,19 +179,30 @@ export const PlanejamentoNovoDialog: React.FC<Props> = ({
                     className="mb-3 overflow-x-auto pb-1"
                     procedimentos={procedimentos}
                     itens={itens}
-                    onEscolher={(dente, proc) =>
+                    onEscolher={(dente, proc, faces) =>
                       setItens((atual) => {
                         const semVazio = atual.filter(
                           (it, i) => !(i === 0 && it.procedimento.trim() === '' && !it.valor),
                         )
                         return [
                           ...semVazio,
-                          {
-                            procedimento: proc.nome,
-                            valor: proc.valor || 0,
-                            dente,
-                            procedimento_id: proc.id,
-                          },
+                          faces
+                            ? {
+                                procedimento: proc.nome,
+                                valor: proc.valor || 0,
+                                dente,
+                                procedimento_id: proc.id,
+                                faces: faces.faces,
+                                cervical: faces.cervical,
+                                classe_black: faces.classe_black,
+                                qtd_faces: faces.qtd_faces,
+                              }
+                            : {
+                                procedimento: proc.nome,
+                                valor: proc.valor || 0,
+                                dente,
+                                procedimento_id: proc.id,
+                              },
                         ]
                       })
                     }
