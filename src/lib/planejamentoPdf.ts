@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf'
 import logoUrl from '@/assets/odontomari-logo-novo-87a22.png'
 import { Orcamento, ClinicaConfig, ItemOrcamento } from '@/types'
 import { formatCurrency, formatDateBr, getDayOfWeekName } from '@/lib/formatters'
+import { siglasFaces } from '@/lib/facesDente'
 
 /**
  * PDF do Planejamento de Tratamento (a proposta que o paciente leva e assina).
@@ -325,12 +326,16 @@ export async function gerarPdfPlanejamento(
       yItem += alturaLinha
     }
 
-    // dente (quando o procedimento é de um dente específico)
+    // dente (quando o procedimento é de um dente específico).
+    // Vai ao PACIENTE: dente + siglas das faces ("16 MOD") — NUNCA a classe
+    // de Black, que é classificação interna da clínica.
     if (item.dente && String(item.dente).trim()) {
+      const denteTxt = String(item.dente).trim()
+      const siglas = siglasFaces(item.faces, Number(denteTxt))
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(9)
       doc.setTextColor(...CINZA)
-      doc.text(String(item.dente).trim(), COL_DENTE, y)
+      doc.text(siglas ? `${denteTxt} ${siglas}` : denteTxt, COL_DENTE, y)
     }
 
     // valor à direita, em R$

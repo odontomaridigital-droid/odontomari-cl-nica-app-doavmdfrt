@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { ItemOrcamento } from '@/types'
 import { formatCurrency } from '@/lib/formatters'
+import { rotuloDenteComFaces } from '@/lib/facesDente'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -78,7 +79,7 @@ export function useAvisoProcedimentoLivre() {
             >
               <span className="min-w-0 truncate text-amber-900">
                 {item.procedimento}
-                {item.dente ? ` (${item.dente})` : ''}
+                {item.dente ? ` (${rotuloDenteComFaces(item)})` : ''}
               </span>
               <span className="shrink-0 font-semibold text-amber-900">
                 {formatCurrency(Number(item.valor) || 0)}

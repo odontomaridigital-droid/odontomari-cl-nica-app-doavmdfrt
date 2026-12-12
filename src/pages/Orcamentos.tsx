@@ -70,6 +70,7 @@ import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedim
 import { PlanejamentoEditarDialog } from '@/components/orcamentos/PlanejamentoEditarDialog'
 import { PlanejamentoAcoesDialog } from '@/components/orcamentos/PlanejamentoAcoesDialog'
 import { TourGuiado, PassoTour } from '@/components/tour/TourGuiado'
+import { rotuloDenteComFaces } from '@/lib/facesDente'
 
 /**
  * Passos do tour dos Planejamentos (texto final do dono, 11/12/2026).
@@ -438,7 +439,7 @@ export const OrcamentosPage: React.FC = () => {
     const itensList = (Array.isArray(orc.itens) ? orc.itens : [])
       .map(
         (it) =>
-          `- ${it.procedimento}${it.dente ? ` (${it.dente})` : ''}: ${formatCurrency(it.valor)}`,
+          `- ${it.procedimento}${it.dente ? ` (${rotuloDenteComFaces(it)})` : ''}: ${formatCurrency(it.valor)}`,
       )
       .join('\n')
 
@@ -651,7 +652,7 @@ export const OrcamentosPage: React.FC = () => {
                               className="flex justify-between text-[11px] text-slate-700"
                             >
                               <span className="truncate pr-2">
-                                • {it.procedimento} {it.dente ? `(${it.dente})` : ''}
+                                • {it.procedimento} {it.dente ? `(${rotuloDenteComFaces(it)})` : ''}
                               </span>
                               <span className="font-medium shrink-0">
                                 {formatCurrency(it.valor)}
@@ -881,7 +882,7 @@ export const OrcamentosPage: React.FC = () => {
                           <p className="font-medium text-slate-800">{it.procedimento}</p>
                           {it.dente && (
                             <span className="text-[11px] text-slate-400">
-                              Dente/Região: {it.dente}
+                              Dente/Região: {rotuloDenteComFaces(it)}
                             </span>
                           )}
                         </div>

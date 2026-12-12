@@ -1,6 +1,8 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
 import { CONDICAO_POR_ID, CondicaoDente, FaceDente } from '@/lib/odontograma'
+import { normalizarFaces } from '@/lib/facesDente'
+import { faixaCoroaFace } from '@/lib/facesMapa'
 
 export interface EstadoDente {
   dente: number
@@ -117,6 +119,38 @@ function caminhoCoroa(w: number, h: number, tipo: TipoDente): string {
   ].join(' ')
 }
 
+/** Faixa de UMA face marcada na coroa (coordenadas locais do dente).
+ *  Devolve null para faces que o desenho não cobre (cervical). */
+export function faixaCoroaFace(
+  face: FaceDente,
+  w: number,
+  h: number,
+  indice: number,
+  total: number,
+  tipo: TipoDente,
+): { x: number; y: number; w: number; h: number } | null {
+  const espessura = 6
+  switch (face) {
+    case 'oclusal': // lado +y (borda oclusal/incisal, aponta para o centro da boca)
+      return { x: -w / 2 + 1.5, y: h / 2 - espessura - 1.5, w: w - 3, h: espessura }
+    case 'mesial': // à esquerda na tela (dentição FDI espelhada no desenho)
+      return { x: -w / 2 + 1.5, y: -h / 2 + 1.5, w: espessura, h: h - 3 }
+    case 'distal': // à direita na tela
+      return { x: w / 2 - espessura - 1.5, y: -h / 2 + 1.5, w: espessura, h: h - 3 }
+    case 'vestibular': // lado -y (raiz/coroa externa)
+      return { x: -w / 2 + 1.5, y: -h / 2 + 1.5, w: w - 3, h: espessura }
+    case 'lingual': // faixa longitudinal interna
+      return {
+        x: -w / 2 + espessura + 1.5 + (indice % 2) * 2,
+        y: -h / 2 + espessura + 1.5,
+        w: w - 2 * espessura - 3 - (indice % 2) * 2,
+        h: h - 2 * espessura - 3,
+      }
+    default:
+      return null
+  }
+}
+
 /** Contorno da gengiva: uma faixa curva atrás dos dentes de cada arco. */
 function caminhoGengiva(arcada: 'superior' | 'inferior'): string {
   const xIni = 18
@@ -169,6 +203,10 @@ export const OdontogramaMapa: React.FC<OdontogramaMapaProps> = ({
     const estado = mapa.get(dente)
     const info = CONDICAO_POR_ID[estado?.condicao || 'higido'] || CONDICAO_POR_ID.higido
     const alterado = (estado?.condicao || 'higido') !== 'higido'
+    // Faces marcadas neste dente (odontograma e planejamento): cervical NUNCA
+    // entra — ela não tem faixa na coroa, é listada no rodapé do diálogo.
+    const facesDoDente = normalizarFaces(estado?.faces)
+    const temOclusalMarcada = facesDoDente.includes('oclusal')
     const ativo =
       selecionado === dente || Boolean(selecionados && selecionados.indexOf(dente) !== -1)
     const textoClaro = info.texto === '#ffffff'
@@ -198,8 +236,26 @@ export const OdontogramaMapa: React.FC<OdontogramaMapaProps> = ({
             strokeWidth={1.3}
             className={cn('transition-all duration-100', !somenteLeitura && 'hover:brightness-95')}
           />
-          {/* sulco oclusal nos posteriores */}
-          {(tipo === 'molar' || tipo === 'premolar') && (
+          {/* faces marcadas: retângulos com a cor da condição do dente */}
+          {facesDoDente.map((face) => {
+            const fx = faixaCoroaFace(face, w, h, tipo)
+            if (!fx) return null
+            return (
+              <rect
+                key={face}
+                x={fx.x}
+                y={fx.y}
+                width={fx.w}
+                height={fx.h}
+                fill={info.cor}
+                stroke={info.cor === '#fffdf7' ? '#94a3b8' : info.cor}
+                strokeWidth={0.8}
+                style={{ pointerEvents: 'none' }}
+              />
+            )
+          })}
+          {/* sulco oclusal nos posteriores — só quando a oclusal não está marcada */}
+          {(tipo === 'molar' || tipo === 'premolar') && !temOclusalMarcada && (
             <line
               x1={-w / 2 + 6}
               y1={h / 2 - 9}

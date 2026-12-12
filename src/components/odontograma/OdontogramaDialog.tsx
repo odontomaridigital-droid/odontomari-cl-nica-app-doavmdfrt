@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { OdontogramaTab } from '@/components/odontograma/OdontogramaTab'
 import { OdontogramaRegistro } from '@/types'
+import { rotuloDenteComFaces } from '@/lib/facesDente'
 import { IconeDente } from '@/components/odontograma/IconeDente'
 import { ChevronRight } from 'lucide-react'
 
@@ -107,7 +108,13 @@ const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
  * Antes o card só dizia "5 procedimento(s) — R$ 3.780,00", sem dizer quais.
  */
 export const ListaProcedimentos: React.FC<{
-  itens: { procedimento: string; valor: number; dente?: string }[]
+  itens: {
+    procedimento: string
+    valor: number
+    dente?: string
+    faces?: string[]
+    classe_black?: string
+  }[]
 }> = ({ itens }) => {
   if (!itens || itens.length === 0) {
     return <p className="text-[11px] text-slate-400">Sem procedimentos lançados.</p>
@@ -119,7 +126,9 @@ export const ListaProcedimentos: React.FC<{
           <span className="min-w-0 text-[11px] text-slate-700">
             <span className="block truncate font-medium">{it.procedimento}</span>
             {it.dente ? (
-              <span className="block text-[10px] text-slate-400">Dente/região: {it.dente}</span>
+              <span className="block text-[10px] text-slate-400">
+                Dente/região: {rotuloDenteComFaces(it)}
+              </span>
             ) : null}
           </span>
           <span className="text-[11px] font-semibold text-slate-800 shrink-0">

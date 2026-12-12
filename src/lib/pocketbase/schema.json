@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T01:33:32.441Z",
+  "generatedAt": "2026-12-12T02:34:21.151Z",
   "collections": [
     {
       "name": "users",
@@ -2117,6 +2117,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "exige_faces",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

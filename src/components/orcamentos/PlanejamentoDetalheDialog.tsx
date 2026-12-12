@@ -16,6 +16,7 @@ import {
   ParcelaFinanceira,
   ReceitaFinanceira,
 } from '@/types'
+import { rotuloDenteComFaces } from '@/lib/facesDente'
 import { formatCurrency, formatDateBr, formatPhone, createWhatsAppUrl } from '@/lib/formatters'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
@@ -383,7 +384,7 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
                           <p className="font-medium text-slate-800">{it.procedimento}</p>
                           {it.dente && (
                             <span className="text-[11px] text-slate-400">
-                              Dente/Região: {it.dente}
+                              Dente/Região: {rotuloDenteComFaces(it)}
                             </span>
                           )}
                         </div>
