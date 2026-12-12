@@ -111,5 +111,10 @@ export function useAvisoProcedimentoLivre() {
     </Dialog>
   )
 
-  return { perguntarSobreLivres, avisoTextoLivre }
+  // Enquanto o aviso está aberto, o diálogo pai não pode tomar a interação
+  // externa como "fechar": o foco que entra no aviso fecharia o planejamento
+  // e perderia o que foi digitado. Quem usa passa este guard no DialogContent.
+  const avisoAberto = Boolean(pendente)
+
+  return { perguntarSobreLivres, avisoTextoLivre, avisoAberto }
 }

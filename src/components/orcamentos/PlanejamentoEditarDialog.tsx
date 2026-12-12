@@ -49,7 +49,7 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
   onSalvo,
   onErro,
 }) => {
-  const { perguntarSobreLivres, avisoTextoLivre } = useAvisoProcedimentoLivre()
+  const { perguntarSobreLivres, avisoTextoLivre, avisoAberto } = useAvisoProcedimentoLivre()
 
   const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
   const [itens, setItens] = useState<ItemOrcamento[]>([])
@@ -59,19 +59,20 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
   const [salvando, setSalvando] = useState(false)
 
   useEffect(() => {
-    if (!open || !orcamento) return
-    procedimentosService
-      .getAll(true)
-      .then(setProcedimentos)
-      .catch(() => {})
-    setItens(
-      (Array.isArray(orcamento.itens) ? orcamento.itens : []).map((i) => ({
-        ...i,
-      })) as ItemOrcamento[],
-    )
-    setData(String(orcamento.data || '').slice(0, 10) || getTodayDateString())
-    setValidadeDias(Number(orcamento.validade_dias) || 30)
-    setObservacoes(orcamento.observacoes || '')
+    if (open && orcamento) {
+      procedimentosService
+        .getAll(true)
+        .then(setProcedimentos)
+        .catch(() => {})
+      setItens(
+        (Array.isArray(orcamento.itens) ? orcamento.itens : []).map((i) => ({
+          ...i,
+        })) as ItemOrcamento[],
+      )
+      setData(String(orcamento.data || '').slice(0, 10) || getTodayDateString())
+      setValidadeDias(Number(orcamento.validade_dias) || 30)
+      setObservacoes(orcamento.observacoes || '')
+    }
   }, [open, orcamento?.id])
 
   if (!orcamento) return null
@@ -113,7 +114,14 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent data-editar="dialogo" className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+          data-editar="dialogo"
+          className="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+          onInteractOutside={(e) => {
+            // Aviso de texto livre aberto por cima: não fechar o planejamento
+            if (avisoAberto) e.preventDefault()
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="text-base">
               Editar planejamento de {formatDateBr(orcamento.data)}

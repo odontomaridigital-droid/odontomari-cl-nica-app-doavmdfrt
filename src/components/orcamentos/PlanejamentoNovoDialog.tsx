@@ -54,7 +54,7 @@ export const PlanejamentoNovoDialog: React.FC<Props> = ({
 }) => {
   const { toast } = useToast()
   /** Item digitado à mão: avisa antes de salvar (11/12). */
-  const { perguntarSobreLivres, avisoTextoLivre } = useAvisoProcedimentoLivre()
+  const { perguntarSobreLivres, avisoTextoLivre, avisoAberto } = useAvisoProcedimentoLivre()
 
   const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
   const [selectedPacienteId, setSelectedPacienteId] = useState<string>(pacienteInicialId)
@@ -132,7 +132,13 @@ export const PlanejamentoNovoDialog: React.FC<Props> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="sm:max-w-2xl max-h-[90vh] overflow-y-auto"
+          onInteractOutside={(e) => {
+            // Aviso de texto livre aberto por cima: não fechar o planejamento
+            if (avisoAberto) e.preventDefault()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Novo Planejamento de Tratamento</DialogTitle>
           </DialogHeader>
