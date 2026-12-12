@@ -87,7 +87,7 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
     const q = textoBusca.trim()
     if (!q) return lista
     return lista.filter((p) => casaBusca(p.nome, q))
-  }, [lista])
+  }, [lista, textoBusca])
 
   const fechar = () => {
     setDenteAberto(null)
