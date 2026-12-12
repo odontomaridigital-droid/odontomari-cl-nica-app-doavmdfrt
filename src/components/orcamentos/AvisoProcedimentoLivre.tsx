@@ -95,14 +95,29 @@ export function useAvisoProcedimentoLivre() {
         </p>
 
         <DialogFooter className="gap-2">
-          <Button type="button" variant="outline" onClick={() => responder(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            data-aviso="voltar"
+            onClick={(e) => {
+              // Só fecha o aviso: o clique não pode subir até o planejamento
+              // nem disparar nada fora deste diálogo.
+              e.preventDefault()
+              e.stopPropagation()
+              responder(false)
+            }}
+          >
             Voltar e escolher do catálogo
           </Button>
           <Button
             type="button"
             data-aviso="salvar-assim"
             className="bg-amber-600 text-white hover:bg-amber-700"
-            onClick={() => responder(true)}
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              responder(true)
+            }}
           >
             Salvar assim mesmo
           </Button>

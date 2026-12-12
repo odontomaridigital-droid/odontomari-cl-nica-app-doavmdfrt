@@ -113,7 +113,7 @@ export const OrcamentosPage: React.FC = () => {
   const podeLancar = usePodeLancarFinanceiro()
   const { toast } = useToast()
   /** Item digitado à mão: avisa antes de salvar (11/12). */
-  const { perguntarSobreLivres, avisoTextoLivre } = useAvisoProcedimentoLivre()
+  const { perguntarSobreLivres, avisoTextoLivre, avisoAberto } = useAvisoProcedimentoLivre()
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([])
   const [pacientes, setPacientes] = useState<Paciente[]>([])
@@ -742,8 +742,24 @@ export const OrcamentosPage: React.FC = () => {
       </div>
 
       {/* Create Dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Dialog
+        open={createDialogOpen}
+        onOpenChange={(o) => {
+          // Aviso de procedimento fora do catálogo aberto por cima: o clique
+          // em "Voltar" não pode fechar o planejamento com o que foi digitado.
+          if (!o && avisoAberto) return
+          setCreateDialogOpen(o)
+        }}
+      >
+        <DialogContent
+          className="sm:max-w-2xl max-h-[90vh] overflow-y-auto"
+          onInteractOutside={(e) => {
+            if (avisoAberto) e.preventDefault()
+          }}
+          onEscapeKeyDown={(e) => {
+            if (avisoAberto) e.preventDefault()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Novo Planejamento de Tratamento</DialogTitle>
           </DialogHeader>
