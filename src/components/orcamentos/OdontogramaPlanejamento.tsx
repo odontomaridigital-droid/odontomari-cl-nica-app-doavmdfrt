@@ -45,6 +45,8 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
 }) => {
   const [denteAberto, setDenteAberto] = React.useState<number | null>(null)
   const [textoBusca, setTextoBusca] = React.useState('')
+  /** Aviso vermelho sob a cruz quando a confirmação não tem face marcada. */
+  const [erroFaces, setErroFaces] = React.useState<string | null>(null)
   /** Procedimento com exige_faces escolhido: a cruz abre antes de criar o item. */
   const [facesPendentes, setFacesPendentes] = React.useState<{
     procedimento: Procedimento
@@ -93,6 +95,7 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
     setDenteAberto(null)
     setTextoBusca('')
     setFacesPendentes(null)
+    setErroFaces(null)
   }
 
   const escolher = (p: Procedimento) => {
@@ -108,6 +111,11 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
 
   const confirmarFaces = ({ faces, cervical, classeBlack }: FacesDoItem) => {
     if (!facesPendentes || denteAberto === null) return
+    // Validação por item: sem face (nem cervical) o item não entra no planejamento.
+    if (faces.length === 0 && !cervical) {
+      setErroFaces('Marque as faces do dente antes de confirmar.')
+      return
+    }
     onEscolher(String(denteAberto), facesPendentes.procedimento, {
       faces,
       cervical,
@@ -234,10 +242,16 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
             faces={facesPendentes.faces}
             cervical={facesPendentes.cervical}
             classeBlack={facesPendentes.classeBlack}
-            onChange={(novas) =>
+            onChange={(novas) => {
+              setErroFaces(null)
               setFacesPendentes((atual) => (atual ? { ...atual, ...novas } : atual))
-            }
+            }}
           />
+          {erroFaces && (
+            <p data-erro-item="faces" className="mt-2 text-[11px] text-red-600">
+              {erroFaces}
+            </p>
+          )}
           <div className="mt-3 flex items-center justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={fechar}>
               Cancelar

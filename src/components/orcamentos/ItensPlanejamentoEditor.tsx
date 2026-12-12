@@ -54,6 +54,9 @@ interface Props {
   topo?: React.ReactNode
 }
 
+/** Campos faltantes de um item, para o aviso vermelho embaixo de cada campo. */
+type ErrosItem = { procedimento?: string; dente?: string; faces?: string }
+
 export const ItensPlanejamentoEditor: React.FC<Props> = ({
   itens,
   onChange,
@@ -65,16 +68,46 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
   // Texto cru do campo de valor enquanto a pessoa digita: formatar a cada
   // tecla embaralha o cursor, então o campo só é reformatado ao sair dele.
   const [valorTexto, setValorTexto] = useState<Record<number, string>>({})
+  // Validação por item (Tarefa 1): só o item que o usuário tenta avançar ganha aviso.
+  const [erros, setErros] = useState<Record<number, ErrosItem>>({})
 
   const total = itens.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0)
 
   const alterar = (index: number, campos: Partial<ItemOrcamento>) => {
     onChange(itens.map((it, i) => (i === index ? { ...it, ...campos } : it)))
+    setErros((prev) => {
+      if (!prev[index]) return prev
+      const next = { ...prev }
+      delete next[index]
+      return next
+    })
+  }
+
+  /** Campos que faltam num item antes de ele entrar na lista. */
+  const faltasDoItem = (item: ItemOrcamento): ErrosItem => {
+    const e: ErrosItem = {}
+    if (!item.procedimento.trim()) e.procedimento = 'Informe o procedimento.'
+    if (!(item.dente || '').trim()) e.dente = 'Informe o dente.'
+    const proc = item.procedimento_id
+      ? procedimentos.find((p) => p.id === item.procedimento_id)
+      : undefined
+    if (proc?.exige_faces && !item.faces?.length && !item.cervical) {
+      e.faces = 'Marque as faces do dente.'
+    }
+    return e
   }
 
   const incluir = () => {
+    // Validação por item: o último item precisa estar completo para avançar.
+    const ultimo = itens.length - 1
+    const faltas = ultimo >= 0 ? faltasDoItem(itens[ultimo]) : {}
+    if (Object.keys(faltas).length > 0) {
+      setErros({ [ultimo]: faltas })
+      return
+    }
     onChange([...itens, { procedimento: '', valor: 0, dente: '' }])
     setValorTexto({})
+    setErros({})
   }
 
   const remover = (index: number) => {
@@ -213,6 +246,7 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
                     placeholder="Dente / Região (ex 16)"
                     value={item.dente || ''}
                     onChange={(e) => alterar(index, { dente: e.target.value })}
+                    aria-invalid={!!erros[index]?.dente}
                     className="bg-white text-xs h-8"
                     readOnly={somenteLeitura}
                   />
@@ -253,6 +287,17 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
                 </div>
               </div>
 
+              {erros[index]?.procedimento && (
+                <p data-erro-item="procedimento" className="text-[11px] text-red-600">
+                  {erros[index].procedimento}
+                </p>
+              )}
+              {erros[index]?.dente && (
+                <p data-erro-item="dente" className="text-[11px] text-red-600">
+                  {erros[index].dente}
+                </p>
+              )}
+
               {/* Cruz de faces: procedimento do catálogo com exige_faces + dente FDI válido */}
               {mostrarCruz && proc && (
                 <CruzFacesDente
@@ -263,6 +308,11 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
                   desabilitado={somenteLeitura}
                   onChange={(novas) => mudarFaces(index, novas)}
                 />
+              )}
+              {erros[index]?.faces && (
+                <p data-erro-item="faces" className="text-[11px] text-red-600">
+                  {erros[index].faces}
+                </p>
               )}
 
               {/* O aviso que faltava: item sem vínculo com o catálogo */}
