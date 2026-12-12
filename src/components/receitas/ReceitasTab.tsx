@@ -137,6 +137,7 @@ export const ReceitasTab = React.forwardRef<ReceitasTabHandle, ReceitasTabProps>
           telefone: pacienteAtual.telefone,
           data_nascimento: pacienteAtual.data_nascimento,
           cpf: pacienteAtual.cpf,
+          email: pacienteAtual.email,
         })
       : []
 

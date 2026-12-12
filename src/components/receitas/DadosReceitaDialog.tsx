@@ -13,14 +13,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AlertCircle, Check, Loader2 } from 'lucide-react'
 import {
+  camposObrigatoriosDoPaciente,
   cpfValido,
+  emailOk,
   formatarCpf,
   nomeCompletoOk,
   resumoFaltando,
   telefoneParaPlataforma,
   type CampoObrigatorioPaciente,
 } from '@/lib/receitaDigital'
-import { camposObrigatoriosDoPaciente } from '@/lib/receitaDigital'
 
 /**
  * Completa, na hora de prescrever, o que a receita exige e o cadastro do
@@ -50,6 +51,7 @@ export function DadosReceitaDialog({ open, paciente, onOpenChange, onPronto }: P
   const [telefone, setTelefone] = useState('')
   const [nascimento, setNascimento] = useState('')
   const [cpf, setCpf] = useState('')
+  const [email, setEmail] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -61,6 +63,7 @@ export function DadosReceitaDialog({ open, paciente, onOpenChange, onPronto }: P
       paciente.data_nascimento ? paciente.data_nascimento.split(' ')[0].split('T')[0] : '',
     )
     setCpf(paciente.cpf ? formatarCpf(paciente.cpf) : '')
+    setEmail(paciente.email || '')
     setErro('')
   }, [open, paciente])
 
@@ -72,6 +75,7 @@ export function DadosReceitaDialog({ open, paciente, onOpenChange, onPronto }: P
     telefone: paciente.telefone,
     data_nascimento: paciente.data_nascimento,
     cpf: paciente.cpf,
+    email: paciente.email,
   })
   const camposFaltando = new Set<CampoObrigatorioPaciente>(pendentes.map((p) => p.campo))
   const precisa = (c: CampoObrigatorioPaciente) => camposFaltando.has(c)
@@ -86,6 +90,7 @@ export function DadosReceitaDialog({ open, paciente, onOpenChange, onPronto }: P
     if (c === 'telefone' && !telefoneParaPlataforma(telefone)) return 'Informe DDD + número'
     if (c === 'data_nascimento' && !nascimento) return 'Informe a data'
     if (c === 'cpf' && !cpfValido(cpf)) return 'CPF inválido — confira os números'
+    if (c === 'email' && !emailOk(email)) return 'Informe um e-mail válido'
     return ''
   }
 
@@ -105,6 +110,7 @@ export function DadosReceitaDialog({ open, paciente, onOpenChange, onPronto }: P
         payload.data_nascimento = `${nascimento} 00:00:00.000Z`
       }
       if (precisa('cpf')) payload.cpf = formatarCpf(cpf)
+      if (precisa('email')) payload.email = email.trim()
 
       if (Object.keys(payload).length === 0) {
         onPronto(paciente)
@@ -214,6 +220,25 @@ export function DadosReceitaDialog({ open, paciente, onOpenChange, onPronto }: P
                   onChange={(e) => setNascimento(e.target.value)}
                   className="text-sm"
                 />
+              </div>
+            )}
+
+            {precisa('email') && (
+              <div className="space-y-1">
+                <Label htmlFor="dr-email" className="text-xs">
+                  E-mail *
+                </Label>
+                <Input
+                  id="dr-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="paciente@email.com"
+                  className="text-sm"
+                />
+                <p className="text-[11px] text-muted-foreground">{motivoDe('email')}</p>
               </div>
             )}
 

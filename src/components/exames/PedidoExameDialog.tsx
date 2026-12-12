@@ -133,6 +133,7 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
             cpf: pacienteAtual.cpf,
             data_nascimento: pacienteAtual.data_nascimento,
             telefone: pacienteAtual.telefone,
+            email: pacienteAtual.email,
           })
         : [],
     [pacienteAtual],

@@ -24,6 +24,7 @@ const PACIENTE_COMPLETO = {
   cpf: '529.982.247-25', // CPF válido de teste
   data_nascimento: '1980-05-12 00:00:00.000Z',
   telefone: '(19) 99876-5432',
+  email: 'maria.souza@teste.com',
 }
 
 test('paciente completo não gera pedido nenhum', () => {
@@ -63,9 +64,13 @@ test('sem data de nascimento e sem telefone: os dois são pedidos', () => {
   )
 })
 
-test('e-mail NÃO é exigido (decisão de 23/11: não atrapalhar a recepção)', () => {
-  const campos = camposObrigatoriosDoPaciente(PACIENTE_COMPLETO).map((f) => f.campo)
-  assert.equal(campos.includes('email'), false)
+test('e-mail é o quinto obrigatório (12/12/2026: exigência da Memed)', () => {
+  const semEmail = camposObrigatoriosDoPaciente({ ...PACIENTE_COMPLETO, email: '' })
+  assert.equal(semEmail.length, 1)
+  assert.equal(semEmail[0].campo, 'email')
+  const invalido = camposObrigatoriosDoPaciente({ ...PACIENTE_COMPLETO, email: 'sem-arroba' })
+  assert.equal(invalido.length, 1)
+  assert.equal(invalido[0].campo, 'email')
 })
 
 test('telefone fixo de 10 dígitos é aceito; menos que isso não', () => {

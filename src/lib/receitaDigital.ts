@@ -12,9 +12,10 @@
  *  2. `camposObrigatoriosDoPaciente` — a REGRA DO DONO (09/12/2026), textual:
  *     "Quando for fazer a receita, verifica os campos obrigatórios e solicita
  *     antes de prosseguir." Os obrigatórios são nome completo, CPF, data de
- *     nascimento e telefone. E-mail NÃO entra: é exigência da plataforma de
- *     prescrição (Etapa 1), não da receita simples, e pedir e-mail no balcão
- *     atrapalha — o dono já decidiu isso em 23/11.
+ *     nascimento, telefone e E-MAIL. O e-mail entrou em 12/12/2026 (Passo 1 da
+ *     integração Memed): a Memed exige nome, e-mail, celular, data de
+ *     nascimento e CPF do paciente para liberar as chaves de produção — sem o
+ *     e-mail no cadastro, o botão de prescrever não aparece.
  *
  * Nada aqui toca rede nem navegador.
  */
@@ -113,14 +114,15 @@ export function emailOk(email?: string | null): boolean {
 
 // ======================= REGRA DO DONO =======================
 
-/** Os quatro campos que a receita exige do paciente, na ordem em que a tela pergunta. */
-export type CampoObrigatorioPaciente = 'nome' | 'cpf' | 'data_nascimento' | 'telefone'
+/** Os cinco campos que a receita exige do paciente, na ordem em que a tela pergunta. */
+export type CampoObrigatorioPaciente = 'nome' | 'cpf' | 'data_nascimento' | 'telefone' | 'email'
 
 export interface DadosPacienteCadastro {
   nome?: string | null
   cpf?: string | null
   data_nascimento?: string | null
   telefone?: string | null
+  email?: string | null
 }
 
 export interface CampoFaltando {
@@ -135,6 +137,8 @@ export interface CampoFaltando {
  * O que falta no cadastro para prescrever. Lista vazia = paciente liberado.
  * A hora de corrigir é antes de começar a receita, não no momento de salvar:
  * a dentista está com o paciente na cadeira e o cadastro está aberto.
+ * O e-mail é o quinto obrigatório (12/12/2026, exigência da Memed — RDC e
+ * critérios de homologação: chaves de produção só saem com e-mail do paciente).
  */
 export function camposObrigatoriosDoPaciente(p: DadosPacienteCadastro): CampoFaltando[] {
   const faltando: CampoFaltando[] = []
@@ -183,10 +187,18 @@ export function camposObrigatoriosDoPaciente(p: DadosPacienteCadastro): CampoFal
     })
   }
 
+  if (!emailOk(p.email)) {
+    faltando.push({
+      campo: 'email',
+      rotulo: 'E-mail',
+      motivo: 'A plataforma de prescrição exige o e-mail do paciente.',
+    })
+  }
+
   return faltando
 }
 
-/** Atalho: o paciente tem os quatro campos? */
+/** Atalho: o paciente tem os cinco campos obrigatórios (incl. e-mail)? */
 export function pacienteLiberadoParaReceita(p: DadosPacienteCadastro): boolean {
   return camposObrigatoriosDoPaciente(p).length === 0
 }
@@ -359,7 +371,7 @@ export function prontidaoReceitaDigital(
       titulo: 'Dados do paciente completos',
       estado: 'por_paciente',
       situacao:
-        'Conferido a cada receita: nome completo, CPF, data de nascimento e telefone. Faltando algum, o app pede antes de prosseguir.',
+        'Conferido a cada receita: nome completo, CPF, data de nascimento, telefone e e-mail. Faltando algum, o app pede antes de prosseguir.',
       comoResolver:
         'Não precisa fazer nada aqui. O pedido aparece no prontuário, na hora de emitir a receita, e o dado fica salvo no cadastro.',
       onde: 'Prontuário → Receitas',
@@ -372,7 +384,7 @@ export function prontidaoReceitaDigital(
       titulo: 'Dados do paciente completos',
       estado: pacienteCompleto ? 'ok' : 'falta',
       situacao: pacienteCompleto
-        ? 'Nome completo, CPF, nascimento e telefone preenchidos.'
+        ? 'Nome completo, CPF, nascimento, telefone e e-mail preenchidos.'
         : `Falta: ${faltamPaciente.map((f) => f.rotulo).join(', ')}.`,
       comoResolver: pacienteCompleto
         ? 'Nada a fazer por aqui.'
