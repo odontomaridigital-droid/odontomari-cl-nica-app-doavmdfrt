@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { configuracoesService, DEFAULT_CONFIGS } from '@/services/clinica'
 import { dentistaUsuarioService } from '@/services/dentistaUsuario'
+import { CardEstadoMemed } from '@/components/config/CardEstadoMemed'
 import { useAuth } from '@/contexts/AuthContext'
 import { ClinicaConfig } from '@/types'
 import {
@@ -405,6 +406,7 @@ export function ReceitaDigitalAba({ isAdmin }: { isAdmin: boolean }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <CardEstadoMemed isAdmin={isAdmin} />
             <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 break-words">
               Conta: <strong>{emailPerfil || user?.email || '—'}</strong>
               {user?.role === 'recepcao' && (
