@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { OdontogramaTab } from '@/components/odontograma/OdontogramaTab'
 import { OdontogramaRegistro } from '@/types'
+import { FaceDente } from '@/lib/odontograma'
 import { rotuloDenteComFaces } from '@/lib/facesDente'
 import { IconeDente } from '@/components/odontograma/IconeDente'
 import { ChevronRight } from 'lucide-react'
@@ -112,7 +113,9 @@ export const ListaProcedimentos: React.FC<{
     procedimento: string
     valor: number
     dente?: string
-    faces?: string[]
+    /** Faces do dente (mesmo union de ItemOrcamento — cervical nunca entra) */
+    faces?: FaceDente[]
+    cervical?: boolean
     classe_black?: string
   }[]
 }> = ({ itens }) => {

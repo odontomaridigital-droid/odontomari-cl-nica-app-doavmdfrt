@@ -16,6 +16,7 @@ import { ItensPlanejamentoEditor } from '@/components/orcamentos/ItensPlanejamen
 import { OdontogramaPlanejamento } from '@/components/orcamentos/OdontogramaPlanejamento'
 import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedimentoLivre'
 import { CampoComIA } from '@/components/voz/CampoComIA'
+import { qtdFaces } from '@/lib/facesDente'
 import { SeletorPaciente } from '@/components/pacientes/SeletorPaciente'
 import { useToast } from '@/hooks/use-toast'
 
@@ -194,8 +195,8 @@ export const PlanejamentoNovoDialog: React.FC<Props> = ({
                                 procedimento_id: proc.id,
                                 faces: faces.faces,
                                 cervical: faces.cervical,
-                                classe_black: faces.classe_black,
-                                qtd_faces: faces.qtd_faces,
+                                classe_black: faces.classeBlack,
+                                qtd_faces: qtdFaces(faces.faces, faces.cervical),
                               }
                             : {
                                 procedimento: proc.nome,

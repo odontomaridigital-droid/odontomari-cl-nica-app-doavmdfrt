@@ -111,8 +111,7 @@ export const OdontogramaPlanejamento: React.FC<Props> = ({
     onEscolher(String(denteAberto), facesPendentes.procedimento, {
       faces,
       cervical,
-      classe_black: classeBlack,
-      qtd_faces: qtdFaces(faces, cervical),
+      classeBlack,
     })
     setFacesPendentes(null)
     fechar()
