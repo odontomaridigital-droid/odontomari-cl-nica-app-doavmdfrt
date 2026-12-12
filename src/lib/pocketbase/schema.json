@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T02:34:21.151Z",
+  "generatedAt": "2026-12-12T08:18:42.210Z",
   "collections": [
     {
       "name": "users",
@@ -3799,6 +3799,55 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "preferencias_tour",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && usuario = @request.auth.id",
+        "view": "@request.auth.id != '' && usuario = @request.auth.id",
+        "create": "@request.auth.id != '' && usuario = @request.auth.id",
+        "update": "@request.auth.id != '' && usuario = @request.auth.id",
+        "delete": "@request.auth.id != '' && usuario = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "usuario",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "tela",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "visto_em",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_preferencias_tour_usuario_tela ON preferencias_tour (usuario, tela)"
+      ]
     }
   ]
 }

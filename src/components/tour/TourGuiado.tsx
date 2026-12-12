@@ -13,8 +13,12 @@
  *
  * REGRAS (combinadas com o dono)
  * ------------------------------
- * - Abre sozinho só na PRIMEIRA visita (localStorage `odontomari_tour_<tela>_v1`).
- *   O "?" fixo no canto reabre sempre.
+ * - Abre sozinho só na PRIMEIRA visita DE CADA USUÁRIO: a marca "já vi" vive
+ *   no PocketBase (coleção preferencias_tour, por usuário + tela — ver
+ *   src/services/tours.ts), com o localStorage do dispositivo como cache de
+ *   primeira leitura. Usuários diferentes no mesmo computador têm marcas
+ *   independentes. O "?" fixo no canto reabre sempre (e NUNCA altera a marca).
+ * - Concluir OU fechar o passo a passo marca como visto para o usuário.
  * - "Pular" encerra e não volta na próxima abertura da tela.
  * - Conta com papel `leitura` NUNCA vê os passos marcados `somenteEquipe`
  *   (os de dentro de um diálogo de escrita também são marcados assim).
@@ -37,6 +41,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
+import { marcarTourVista, tourJaVista } from '@/services/tours'
 
 export interface PassoTour {
   /** Valor de `data-tour` do elemento que recebe o recorte. */
@@ -73,26 +78,8 @@ const LARGURA_MAX = 340
 const ESPERA_MAX_MS = 2200
 const INTERVALO_MS = 130
 
-/** Chave da "primeira visita" de uma tela. Trocar o nome = tour abre de novo. */
 export function chaveTour(tela: string): string {
   return `odontomari_tour_${tela}_v1`
-}
-
-function jaViu(tela: string): boolean {
-  try {
-    return localStorage.getItem(chaveTour(tela)) === '1'
-  } catch {
-    // Navegador sem localStorage (modo privado antigo): mostra sempre.
-    return false
-  }
-}
-
-function marcarVisto(tela: string): void {
-  try {
-    localStorage.setItem(chaveTour(tela), '1')
-  } catch {
-    /* sem persistência: o tour abre de novo na próxima visita */
-  }
 }
 
 /**
@@ -139,16 +126,20 @@ export const TourGuiado: React.FC<{
   /** Só para telas cujos passos entram num diálogo. */
   dialogo?: DialogoDoTour
 }> = ({ tela, rotulo, passos, pronto = true, aoEntrarNoPasso, dialogo }) => {
-  const { isLeitura } = useAuth()
+  const { isLeitura, user } = useAuth()
 
   const [aberto, setAberto] = useState(false)
   const [indice, setIndice] = useState(0)
   const [caixa, setCaixa] = useState<Caixa | null>(null)
   const [pos, setPos] = useState<Posicao | null>(null)
   const [alturaBalao, setAlturaBalao] = useState(0)
+  /** Tour já vista por ESTE usuário (resposta do servidor/cache). */
+  const [jaViu, setJaViu] = useState<boolean | null>(null)
 
   const balaoRef = useRef<HTMLDivElement | null>(null)
   const autoIniciado = useRef(false)
+  /** Marca como visto para ESTE usuário (uma gravação por abertura do tour). */
+  const marcouVisto = useRef(false)
 
   /**
    * Callbacks guardados em ref: o efeito dos passos não pode depender da
@@ -172,34 +163,61 @@ export const TourGuiado: React.FC<{
     setCaixa(null)
     setPos(null)
     setAlturaBalao(0)
-  }, [])
+    // Concluir ou fechar = tour vista POR ESTE USUÁRIO (uma gravação por
+    // abertura — reabrir pelo "?" e fechar em seguida não regrava à toa; o
+    // estado de "vista" só avança, nunca recua).
+    if (user && !marcouVisto.current) {
+      marcouVisto.current = true
+      setJaViu(true)
+      void marcarTourVista(user.id, tela)
+    }
+  }, [tela, user])
 
   const iniciar = useCallback(() => {
-    marcarVisto(tela)
     setIndice(0)
     setCaixa(null)
     setPos(null)
     setAberto(true)
-  }, [tela])
+  }, [])
 
-  // ---------- primeira visita ----------
-  // O agendamento NÃO mora no efeito: no React StrictMode (build de
-  // desenvolvimento) cada efeito monta, desmonta e monta de novo. Marcar
+  // ---------- primeira visita de cada usuário ----------
+  // A marca "já vi" é consultada UMA vez na montagem, por usuário + tela
+  // (servidor com cache local de leitura — ver src/services/tours.ts).
+  //
+  // O agendamento NÃO mora no efeito de consulta: no React StrictMode (build
+  // de desenvolvimento) cada efeito monta, desmonta e monta de novo. Marcar
   // "já abri" ANTES de abrir, e cancelar o timer na limpeza, deixava telas
   // como o Prontuário sem tour: ali o componente só monta DEPOIS do
   // carregamento, e o ciclo duplo do StrictMode pegava justo essa montagem.
   // Por isso a trava (autoIniciado) é marcada só quando o tour ABRE de fato,
   // e o efeito que não abriu continua valendo para a passada seguinte.
   useEffect(() => {
+    let vivo = true
+    setJaViu(null)
+    if (user) {
+      tourJaVista(user.id, tela)
+        .then((vista) => {
+          if (vivo) setJaViu(vista)
+        })
+        .catch(() => {
+          if (vivo) setJaViu(false)
+        })
+    }
+    return () => {
+      vivo = false
+    }
+  }, [user, tela])
+
+  useEffect(() => {
     if (!pronto || autoIniciado.current) return
-    if (jaViu(tela)) return
+    if (jaViu !== false) return // null = consultando; true = já viu
     const t = window.setTimeout(() => {
       if (autoIniciado.current) return
       autoIniciado.current = true
       iniciar()
     }, 350)
     return () => window.clearTimeout(t)
-  }, [pronto, iniciar, tela])
+  }, [pronto, jaViu, iniciar])
   // ---------- entrar no passo: ações e localização do elemento ----------
   useEffect(() => {
     if (!aberto) return
