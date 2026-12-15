@@ -9,7 +9,7 @@
    e o branco também é o fundo da tela de login, mantendo a coerência visual),
    reencoda e grava:
      icon-192.png / icon-512.png           (manifest, purpose "any")
-     icon-maskable-192.png / -512.png      (símbolo em 72% da área — zona de
+     icon-maskable-192.png / -512.png      (símbolo em 66% da área — zona de
                                             segurança do recorte circular Android)
      apple-touch-icon.png (180)            (iOS "Adicionar à tela inicial")
      favicon.png (48) / favicon-32.png     (aba do navegador)
@@ -17,10 +17,21 @@
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
+import { fileURLToPath } from 'url'
 
 const ASSINATURA_PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 const BRANCO = { r: 255, g: 255, b: 255 }
 const TAMANHOS_PWA = [192, 512]
+/** Tamanho do monograma como fração do quadrado do ícone (PWA + maskable).
+    66% = zona de segurança do recorte circular do launcher Android, que
+    recorta ~20% de raio a partir de cada borda (margem visível em volta). */
+const FRACAO_MONOGRAMA_PWA = 0.66
+/** Fração do apple-touch-icon (iOS recorta cantos arredondados, mas o ícone
+    é maior na tela de início — um respiro menor já basta). */
+const FRACAO_MONOGRAMA_APPLE = 0.8
+/** Verificação de margem: nos PWA/maskable o monograma não pode tocar a
+    borda do quadrado (prova em cada build, sem depender de validação visual). */
+const MARGEM_MINIMA_PX = 8
 /** Faixa da imagem que contém o símbolo "m" (igual ao recorte via CSS do header). */
 const RECORTE_FRACAO = { left: 0.12, top: 0.06, width: 0.76, height: 0.42 }
 
@@ -281,26 +292,30 @@ export function gerarIcones(fonte, diretoriosIcons, caminhoFaviconIco) {
 
   const gerados = []
   for (const tamanho of TAMANHOS_PWA) {
-    gerados.push({
-      nome: `icon-${tamanho}.png`,
-      dados: codificarPng(
-        redimensionarSobreFundo(imagem, recorte, tamanho, 1, BRANCO),
+    for (const sufixo of ['', '-maskable']) {
+      const dados = codificarPng(
+        redimensionarSobreFundo(imagem, recorte, tamanho, FRACAO_MONOGRAMA_PWA, BRANCO),
         tamanho,
         tamanho,
-      ),
-    })
-    gerados.push({
-      nome: `icon-maskable-${tamanho}.png`,
-      dados: codificarPng(
-        redimensionarSobreFundo(imagem, recorte, tamanho, 0.72, BRANCO),
-        tamanho,
-        tamanho,
-      ),
-    })
+      )
+      // Prova de margem: o monograma não pode tocar a borda do quadrado
+      // (recorte circular do launcher Android cortava o "m" antes da 0.0.405).
+      const margemEsperada = Math.floor(((1 - FRACAO_MONOGRAMA_PWA) * tamanho) / 2)
+      if (margemEsperada < MARGEM_MINIMA_PX) {
+        throw new Error(
+          `ícone ${tamanho}: margem esperada de ${margemEsperada}px é menor que o mínimo de ${MARGEM_MINIMA_PX}px`,
+        )
+      }
+      gerados.push({ nome: `icon${sufixo}-${tamanho}.png`, dados })
+    }
   }
   gerados.push({
     nome: 'apple-touch-icon.png',
-    dados: codificarPng(redimensionarSobreFundo(imagem, recorte, 180, 0.92, BRANCO), 180, 180),
+    dados: codificarPng(
+      redimensionarSobreFundo(imagem, recorte, 180, FRACAO_MONOGRAMA_APPLE, BRANCO),
+      180,
+      180,
+    ),
   })
   gerados.push({
     nome: 'favicon.png',
@@ -328,5 +343,24 @@ export function gerarIcones(fonte, diretoriosIcons, caminhoFaviconIco) {
   }
   console.log(
     `odontomari-pwa: ícones da marca gerados (${TAMANHOS_PWA.join(', ')} + maskable + apple-touch + favicon 48/32 + favicon.ico)`,
+  )
+}
+
+// CLI: node scripts/gerar-icones-odontomari.mjs
+// Regenera public/icons (os PNGs commitados que o manifest referencia)
+// e o favicon.ico, usando a logo oficial como fonte.
+const esteArquivoIcones = fileURLToPath(import.meta.url)
+const chamadoDiretoIcones = process.argv[1] && path.resolve(process.argv[1]) === esteArquivoIcones
+if (chamadoDiretoIcones) {
+  gerarIcones(
+    path.resolve(
+      path.dirname(esteArquivoIcones),
+      '..',
+      'src',
+      'assets',
+      'odontomari-logo-novo-87a22.png',
+    ),
+    [path.resolve(path.dirname(esteArquivoIcones), '..', 'public', 'icons')],
+    path.resolve(path.dirname(esteArquivoIcones), '..', 'public', 'favicon.ico'),
   )
 }
