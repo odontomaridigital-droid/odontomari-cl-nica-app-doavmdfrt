@@ -17,6 +17,7 @@ import { CampoSenha } from '@/components/CampoSenha'
 import pb from '@/lib/pocketbase/client'
 import { OdontomariLogoCompleta, OdontomariSlogan } from '@/components/OdontomariLogo'
 import { RODAPE_VERSAO } from '@/lib/versao'
+import { BotaoInstalarApp } from '@/components/BotaoInstalarApp'
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth()
@@ -194,6 +195,11 @@ export const LoginPage: React.FC = () => {
               </p>
             </CardFooter>
           )}
+          <CardFooter className="border-t border-slate-100 pt-3 bg-slate-50/70 rounded-b-lg">
+            {/* PWA: aparece só quando o navegador diz que dá para instalar
+                (Android/desktop ou iOS, que mostra o mini-guia). */}
+            <BotaoInstalarApp className="w-full bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white" />
+          </CardFooter>
         </Card>
       </div>
     </div>

@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { OdontomariLogoSimbolo, OdontomariSlogan } from '@/components/OdontomariLogo'
 import { RODAPE_VERSAO } from '@/lib/versao'
+import { BotaoInstalarApp } from '@/components/BotaoInstalarApp'
 
 export default function Layout() {
   const { user, isAdmin, isRecepcao, isLeitura, logout, isLoading } = useAuth()
@@ -235,6 +236,10 @@ export default function Layout() {
           <p className="text-[10px] text-slate-500 text-center mt-2 select-none">
             Versão {RODAPE_VERSAO}
           </p>
+          {/* PWA: só aparece quando instalável e ainda não instalado. */}
+          <div className="pt-2">
+            <BotaoInstalarApp className="w-full bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9" />
+          </div>
         </div>
       </aside>
 
@@ -324,6 +329,10 @@ export default function Layout() {
           <p className="text-[10px] text-slate-500 text-center mt-1 shrink-0 select-none">
             Versão {RODAPE_VERSAO}
           </p>
+          {/* PWA: menu mobile — mesmo botão, largura cheia; iOS mostra o guia. */}
+          <div className="shrink-0 pt-2">
+            <BotaoInstalarApp className="w-full bg-marca-vermelho hover:bg-marca-vermelho-escuro text-white text-xs h-9" />
+          </div>
         </div>
       )}
 
