@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import {
   type TipoExame,
 } from '@/lib/examesRadiografia'
 import { descricaoExame } from '@/lib/exameMensagem'
+import { AutocompleteProcedimento } from '@/components/busca/AutocompleteProcedimento'
 import { camposObrigatoriosDoPaciente } from '@/lib/receitaDigital'
 import { DadosReceitaDialog } from '@/components/receitas/DadosReceitaDialog'
 import { pedidosExameService, type PedidoExame } from '@/services/pedidosExame'
@@ -96,6 +97,23 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
   const [pacienteAtual, setPacienteAtual] = useState<Paciente | undefined>(paciente)
   const [dadosOpen, setDadosOpen] = useState(false)
   const [seguirDepois, setSeguirDepois] = useState(false)
+
+  // Busca flexível no campo de região (pedido da usuária, 12/2026): sugestões
+  // que contenham o termo, sem acento/maiúscula. Catálogo fixo — região é
+  // texto livre, a lista é ajuda, não limite.
+  const SUGESTOES_REGIAO = [
+    'Seio maxilar direito',
+    'Seio maxilar esquerdo',
+    'Mandíbula (maxilar inferior)',
+    'Maxila (maxilar superior)',
+    'ATM direita',
+    'ATM esquerda',
+    'Sínfise mentual',
+    'Ramo da mandíbula direito',
+    'Ramo da mandíbula esquerdo',
+    'Palato',
+  ]
+  const sugestoesRegiaoRef = useRef(SUGESTOES_REGIAO)
 
   useEffect(() => {
     setPacienteAtual(paciente)
@@ -363,12 +381,13 @@ export const PedidoExameDialog: React.FC<PedidoExameDialogProps> = ({
                           <Label className="text-[11px]">
                             Região anatômica{aceitaDente ? ' (opcional se marcou dentes)' : ''}
                           </Label>
-                          <Input
-                            value={item.regiao}
-                            onChange={(e) => definirRegiao(idx, e.target.value)}
+                          <AutocompleteProcedimento
+                            id={`exame-regiao-${idx}`}
+                            valor={item.regiao}
+                            onChange={(texto) => definirRegiao(idx, texto)}
+                            opcoes={sugestoesRegiaoRef.current.map((nome) => ({ id: nome, nome }))}
                             placeholder="Ex.: seio maxilar direito"
-                            className="h-8 text-xs"
-                            maxLength={120}
+                            className="text-xs"
                           />
                         </div>
                       )}

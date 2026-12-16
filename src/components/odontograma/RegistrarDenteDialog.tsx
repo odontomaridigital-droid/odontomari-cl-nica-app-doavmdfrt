@@ -30,6 +30,7 @@ import { hojeIso } from '@/lib/datas'
 import { formatCurrency, formatValorInput, parseValorInput } from '@/lib/formatters'
 import type { Procedimento } from '@/types'
 import { CampoComIA } from '@/components/voz/CampoComIA'
+import { AutocompleteProcedimento } from '@/components/busca/AutocompleteProcedimento'
 
 /**
  * RegistrarDenteDialog — ação EXPLÍCITA de admin sobre um dente.
@@ -161,19 +162,13 @@ export const RegistrarDenteDialog: React.FC<Props> = ({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="dente-procedimento">Procedimento *</Label>
-            <Input
+            <AutocompleteProcedimento
               id="dente-procedimento"
-              value={procedimento}
-              onChange={(e) => setProcedimento(e.target.value)}
+              valor={procedimento}
+              onChange={setProcedimento}
+              opcoes={procedimentos.map((p) => ({ id: p.id, nome: p.nome }))}
               placeholder="Ex.: Restauração em resina"
-              list="lista-procedimentos"
-              autoComplete="off"
             />
-            <datalist id="lista-procedimentos">
-              {procedimentos.map((p) => (
-                <option key={p.id} value={p.nome} />
-              ))}
-            </datalist>
           </div>
 
           {modo === 'registrar' && (

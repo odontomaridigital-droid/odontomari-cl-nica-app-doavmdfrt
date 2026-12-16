@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { ItemOrcamento, Procedimento } from '@/types'
 import { formatCurrency, formatValorInput, parseValorInput } from '@/lib/formatters'
@@ -97,6 +97,15 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
     return e
   }
 
+  // Foco direto na Descrição do item novo (pedido da usuária, 12/2026): a
+  // nova linha entra no fim da lista, então o índice dela é itens.length.
+  const inputDescricaoRef = useRef<HTMLInputElement>(null)
+  const focarDescricao = () => {
+    // O item novo só existe DEPOIS do re-render (onChange é prop do pai):
+    // sem o requestAnimationFrame o ref ainda aponta para a linha antiga.
+    requestAnimationFrame(() => inputDescricaoRef.current?.focus())
+  }
+
   const incluir = () => {
     // Validação por item: o último item precisa estar completo para avançar.
     const ultimo = itens.length - 1
@@ -106,6 +115,7 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
       return
     }
     onChange([...itens, { procedimento: '', valor: 0, dente: '' }])
+    focarDescricao()
     setValorTexto({})
     setErros({})
   }
@@ -233,6 +243,7 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <div className="sm:col-span-6">
                   <Input
+                    ref={index === itens.length - 1 ? inputDescricaoRef : undefined}
                     placeholder="Descrição do procedimento"
                     value={item.procedimento}
                     onChange={(e) => digitarNome(index, e.target.value)}
@@ -326,6 +337,24 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
           )
         })}
       </div>
+
+      {/* Item 3 (12/2026): repetir a inclusão sem voltar ao cabeçalho. Abaixo
+          da lista, só quando existe ao menos 1 item; estilo discreto para não
+          competir com o botão do cabeçalho nem com o Salvar do diálogo. */}
+      {!somenteLeitura && itens.length > 0 && (
+        <div className="flex justify-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-itens="adicionar-outro"
+            className="text-xs h-7 text-marca-vermelho-escuro hover:bg-marca-vermelho-claro/60"
+            onClick={incluir}
+          >
+            <Plus className="w-3 h-3 mr-1" /> Adicionar outro procedimento
+          </Button>
+        </div>
+      )}
 
       {mostrarTotal && (
         <div className="p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg flex items-center justify-between">
