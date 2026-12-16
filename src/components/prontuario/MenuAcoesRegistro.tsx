@@ -49,6 +49,7 @@ export function MenuAcoesRegistro({
           variant="ghost"
           size="sm"
           aria-label="Ações do registro"
+          title="Ações do registro"
           className="h-8 w-8 p-0 text-slate-500 hover:text-slate-700 shrink-0"
           onClick={(e) => {
             e.stopPropagation()
