@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { ItemOrcamento, Procedimento } from '@/types'
 import { formatCurrency, formatValorInput, parseValorInput } from '@/lib/formatters'
@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SeletorProcedimento } from '@/components/orcamentos/SeletorProcedimento'
+import { AutocompleteProcedimento } from '@/components/busca/AutocompleteProcedimento'
+import { NOMES_CATEGORIA_PROCEDIMENTO } from '@/services/clinica'
 import { CruzFacesDente } from '@/components/orcamentos/CruzFacesDente'
 import { ehFDIValido, qtdFaces } from '@/lib/facesDente'
 import type { FaceDente } from '@/lib/odontograma'
@@ -99,11 +101,18 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
 
   // Foco direto na Descrição do item novo (pedido da usuária, 12/2026): a
   // nova linha entra no fim da lista, então o índice dela é itens.length.
-  const inputDescricaoRef = useRef<HTMLInputElement>(null)
+  // O input da Descrição é o PRIMEIRO <input> do cartão do item — buscado no
+  // DOM (e não por ref em estado: ref callback inline + setState volta a
+  // rodar a cada commit e vira loop de render).
+  const areaItensRef = useRef<HTMLDivElement>(null)
   const focarDescricao = () => {
     // O item novo só existe DEPOIS do re-render (onChange é prop do pai):
-    // sem o requestAnimationFrame o ref ainda aponta para a linha antiga.
-    requestAnimationFrame(() => inputDescricaoRef.current?.focus())
+    // sem o requestAnimationFrame a linha ainda não está no DOM.
+    requestAnimationFrame(() => {
+      const cartoes = areaItensRef.current?.querySelectorAll('[data-item-planejamento]')
+      const ultimo = cartoes?.[cartoes.length - 1]
+      ultimo?.querySelector<HTMLInputElement>('input')?.focus()
+    })
   }
 
   const incluir = () => {
@@ -174,6 +183,24 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
   const procedimentoDoItem = (item: ItemOrcamento) =>
     item.procedimento_id ? procedimentos.find((p) => p.id === item.procedimento_id) : undefined
 
+  // Sugestões do campo Descrição: as opções do catálogo com categoria e valor
+  // na linha secundária — o mesmo conteúdo que o botão "Buscar procedimento"
+  // mostra, para os dois caminhos serem iguais de informação.
+  const opcoesDescricao = useMemo(
+    () =>
+      procedimentos.map((p) => ({
+        id: p.id,
+        nome: p.nome,
+        detalhe: [
+          p.categoria ? NOMES_CATEGORIA_PROCEDIMENTO[p.categoria] || p.categoria : '',
+          formatCurrency(p.valor || 0),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    [procedimentos],
+  )
+
   return (
     <div className="space-y-2">
       {topo}
@@ -196,7 +223,7 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
         )}
       </div>
 
-      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+      <div ref={areaItensRef} className="space-y-2 max-h-64 overflow-y-auto pr-1">
         {itens.map((item, index) => {
           const livre = item.procedimento.trim() !== '' && !item.procedimento_id
           const proc = procedimentoDoItem(item)
@@ -242,15 +269,26 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <div className="sm:col-span-6">
-                  <Input
-                    ref={index === itens.length - 1 ? inputDescricaoRef : undefined}
-                    placeholder="Descrição do procedimento"
-                    value={item.procedimento}
-                    onChange={(e) => digitarNome(index, e.target.value)}
-                    className="bg-white text-xs h-8"
-                    required
-                    readOnly={somenteLeitura}
-                  />
+                  {somenteLeitura ? (
+                    /* Leitura: texto puro, sem lista de sugestões */
+                    <Input
+                      placeholder="Descrição do procedimento"
+                      value={item.procedimento}
+                      readOnly
+                      className="bg-white text-xs h-8"
+                    />
+                  ) : (
+                    <AutocompleteProcedimento
+                      id={`item-planejamento-descricao-${index}`}
+                      valor={item.procedimento}
+                      onChange={(texto) => digitarNome(index, texto)}
+                      aoEscolher={(opcao) => escolherDoCatalogo(index, opcao.id)}
+                      opcoes={opcoesDescricao}
+                      placeholder="Descrição do procedimento"
+                      className="[&_input]:bg-white [&_input]:text-xs [&_input]:h-8"
+                      required
+                    />
+                  )}
                 </div>
                 <div className="sm:col-span-3">
                   <Input
