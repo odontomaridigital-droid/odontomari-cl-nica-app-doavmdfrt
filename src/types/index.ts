@@ -433,6 +433,18 @@ export interface Orcamento {
   valor_total: number
   observacoes?: string
   validade_dias?: number
+  /**
+   * Desconto e condição de recebimento (migração 0104). Todos opcionais:
+   * planejamento antigo sem eles abre com o total simples (soma dos itens).
+   */
+  /** 'percentual' = desconto em % do subtotal; 'valor' = desconto em R$ */
+  desconto_tipo?: 'percentual' | 'valor'
+  /** Valor do desconto na unidade de desconto_tipo (sempre ≥ 0) */
+  desconto_valor?: number
+  /** Como será pago — texto curto ("À vista", "Parcelado em 3x", "50% entrada + 2x") */
+  condicao_recebimento?: string
+  /** Total geral após o desconto — gravado junto para o PDF não recalcular errado */
+  total_geral?: number
   /** Data em que o paciente aceitou */
   aceito_em?: string
   /** Quem registrou o aceite */

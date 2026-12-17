@@ -43,6 +43,14 @@ import type { FaceDente } from '@/lib/odontograma'
  * `exige_faces` e o dente é FDI válido (11–48, 51–85), a cruz de faces
  * aparece DEBAIXO da linha do item. Texto livre/"região" nunca abre a cruz.
  * Antigo sem faces continua exibindo só o dente (tipos opcionais).
+ *
+ * DESCONTO E CONDIÇÃO DE RECEBIMENTO (mig 0104)
+ * ----------------------------------------------
+ * Abaixo da lista, um bloco-resumo destacado: subtotal, desconto (% ou R$,
+ * limitado — % a 100 e R$ ao subtotal), "Como será pago" (texto curto) e o
+ * TOTAL GERAL, com o selo "✓ Confere" conferindo subtotal − desconto contra
+ * o total geral digitado à mão. Planejamento antigo sem desconto: bloco de
+ * antes (total simples). NÃO gera parcelas/contas a receber aqui.
  */
 interface Props {
   itens: ItemOrcamento[]
@@ -54,10 +62,32 @@ interface Props {
   somenteLeitura?: boolean
   /** Conteúdo acima da lista de itens (odontograma do "planejar no dente") */
   topo?: React.ReactNode
+  /**
+   * Desconto e condição de recebimento, com o caminho de volta ao dono do
+   * estado (o diálogo de novo/editar). Ausentes = bloco total simples.
+   */
+  descontoTipo?: 'percentual' | 'valor'
+  descontoValor?: number
+  condicaoRecebimento?: string
+  totalGeral?: number
+  onDescontoTipo?: (tipo: 'percentual' | 'valor') => void
+  onDescontoValor?: (valor: number) => void
+  onCondicaoRecebimento?: (texto: string) => void
+  onTotalGeral?: (valor: number) => void
 }
 
 /** Campos faltantes de um item, para o aviso vermelho embaixo de cada campo. */
 type ErrosItem = { procedimento?: string; dente?: string; faces?: string }
+
+/** Opções do "Como será pago" — grava SÓ o texto, nunca um id. */
+const OPCOES_CONDICAO = [
+  'À vista',
+  'Parcelado em 2x',
+  'Parcelado em 3x',
+  'Parcelado em 4x',
+  'Parcelado em 6x',
+] as const
+const CONDICAO_PERSONALIZADA = '__personalizada__'
 
 export const ItensPlanejamentoEditor: React.FC<Props> = ({
   itens,
@@ -66,14 +96,45 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
   mostrarTotal = true,
   somenteLeitura = false,
   topo,
+  descontoTipo = 'percentual',
+  descontoValor = 0,
+  condicaoRecebimento = '',
+  totalGeral = 0,
+  onDescontoTipo,
+  onDescontoValor,
+  onCondicaoRecebimento,
+  onTotalGeral,
 }) => {
   // Texto cru do campo de valor enquanto a pessoa digita: formatar a cada
   // tecla embaralha o cursor, então o campo só é reformatado ao sair dele.
   const [valorTexto, setValorTexto] = useState<Record<number, string>>({})
   // Validação por item (Tarefa 1): só o item que o usuário tenta avançar ganha aviso.
   const [erros, setErros] = useState<Record<number, ErrosItem>>({})
+  // Texto cru do desconto e do total geral enquanto digita (mesma razão acima).
+  const [descontoTexto, setDescontoTexto] = useState('')
+  const [totalTexto, setTotalTexto] = useState('')
+  // Texto digitado no campo de condição enquanto o foco está nele (mesma
+  // razão dos outros: formatar a cada tecla embaralha o cursor).
+  const [condicaoTextoTemp, setCondicaoTextoTemp] = useState('')
 
   const total = itens.reduce((acc, curr) => acc + (Number(curr.valor) || 0), 0)
+
+  /** O bloco-resumo completo só existe quando o pai liga o modo (novo/editar). */
+  const resumoCompleto = !!onTotalGeral
+  // % limitada a 100; R$ limitado ao subtotal (desconto não deixa planejamento negativo).
+  const limiteDesconto = descontoTipo === 'percentual' ? 100 : total
+  const descontoAplicado = Math.min(Number(descontoValor) || 0, limiteDesconto)
+  const valorDescontado =
+    descontoTipo === 'percentual' ? (total * descontoAplicado) / 100 : descontoAplicado
+  const totalEsperado = total - valorDescontado
+  const totalGeralInformado = Number(totalGeral) || 0
+  const conferido = Math.abs(totalGeralInformado - totalEsperado) < 0.005
+
+  /** Valor do desconto na unidade escolhida, para o texto do bloco. */
+  const rotuloDesconto =
+    descontoTipo === 'percentual'
+      ? `− ${formatValorInput(descontoAplicado)}%`
+      : `− ${formatCurrency(descontoAplicado)}`
 
   const alterar = (index: number, campos: Partial<ItemOrcamento>) => {
     onChange(itens.map((it, i) => (i === index ? { ...it, ...campos } : it)))
@@ -200,6 +261,13 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
       })),
     [procedimentos],
   )
+
+  /** O select do "Como será pago": opção gravada OU uma das fixas OU personalizada. */
+  const opcaoCondicao = OPCOES_CONDICAO.includes(condicaoRecebimento as never)
+    ? condicaoRecebimento
+    : condicaoRecebimento
+      ? CONDICAO_PERSONALIZADA
+      : ''
 
   return (
     <div className="space-y-2">
@@ -394,7 +462,163 @@ export const ItensPlanejamentoEditor: React.FC<Props> = ({
         </div>
       )}
 
-      {mostrarTotal && (
+      {mostrarTotal && resumoCompleto && (
+        <div
+          data-resumo-planejamento=""
+          className="p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg space-y-2.5"
+        >
+          {/* Subtotal e desconto, na mesma métrica do bloco de total antigo */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-marca-vermelho-escuro">Subtotal</span>
+            <span className="text-xs font-semibold text-marca-vermelho-escuro">
+              {formatCurrency(total)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs text-marca-vermelho-escuro">Desconto</span>
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label="Tipo de desconto"
+                value={descontoTipo}
+                onChange={(e) => {
+                  setDescontoTexto('')
+                  onDescontoTipo?.(e.target.value as 'percentual' | 'valor')
+                }}
+                disabled={somenteLeitura}
+                className="border border-marca-vermelho/30 rounded px-1.5 py-0.5 text-[11px] bg-white text-marca-vermelho-escuro"
+              >
+                <option value="percentual">%</option>
+                <option value="valor">R$</option>
+              </select>
+              <Input
+                inputMode="decimal"
+                placeholder="0,00"
+                aria-label="Valor do desconto"
+                value={
+                  descontoTexto !== ''
+                    ? descontoTexto
+                    : descontoValor
+                      ? formatValorInput(descontoValor)
+                      : ''
+                }
+                onFocus={() =>
+                  setDescontoTexto(descontoValor ? formatValorInput(descontoValor) : '')
+                }
+                onChange={(e) => {
+                  const texto = e.target.value
+                  setDescontoTexto(texto)
+                  let n = parseValorInput(texto)
+                  if (n < 0) n = 0
+                  if (n > limiteDesconto) n = limiteDesconto
+                  onDescontoValor?.(n)
+                }}
+                onBlur={() => setDescontoTexto('')}
+                disabled={somenteLeitura}
+                className="bg-white text-xs h-7 w-24 text-right"
+              />
+              <span className="text-xs font-semibold text-red-600 min-w-[76px] text-right">
+                {rotuloDesconto}
+              </span>
+            </div>
+          </div>
+
+          {/* Como será pago: opção simples ou texto livre curto; grava só o texto */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <Label className="text-[10px] text-marca-vermelho-escuro">Como será pago</Label>
+              <select
+                value={opcaoCondicao}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setCondicaoTextoTemp('')
+                  onCondicaoRecebimento?.(v === CONDICAO_PERSONALIZADA ? '' : v === '' ? '' : v)
+                }}
+                disabled={somenteLeitura}
+                className="mt-0.5 w-full border border-marca-vermelho/30 rounded px-2 py-1 text-xs bg-white"
+              >
+                <option value="">Escolha...</option>
+                {OPCOES_CONDICAO.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+                <option value={CONDICAO_PERSONALIZADA}>Personalizada…</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-[10px] text-marca-vermelho-escuro">
+                {opcaoCondicao === CONDICAO_PERSONALIZADA
+                  ? 'Descreva a condição'
+                  : 'Condição (texto no PDF)'}
+              </Label>
+              <Input
+                value={condicaoTextoTemp || condicaoRecebimento}
+                onChange={(e) => {
+                  setCondicaoTextoTemp(e.target.value)
+                  onCondicaoRecebimento?.(e.target.value)
+                }}
+                placeholder={
+                  OPCOES_CONDICAO.includes(condicaoRecebimento as never)
+                    ? ''
+                    : 'Ex.: 50% entrada + 2x'
+                }
+                maxLength={200}
+                disabled={somenteLeitura}
+                className="mt-0.5 bg-white text-xs h-8"
+              />
+            </div>
+          </div>
+
+          {/* Total geral: recalcula junto dos itens, mas o clínico pode digitar
+              à mão (acréscimo, arredondamento); o selo confere a diferença. */}
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-marca-vermelho/20">
+            <span className="text-xs font-semibold text-marca-vermelho-escuro">TOTAL GERAL:</span>
+            <div className="flex items-center gap-2">
+              {!conferido && totalGeralInformado > 0 && (
+                <span data-resumo="nao-confere" className="text-[11px] text-red-600 font-medium">
+                  Não confere: esperado {formatCurrency(totalEsperado)}
+                </span>
+              )}
+              <span
+                data-resumo="confere"
+                className={
+                  'inline-flex items-center gap-1 text-[11px] font-semibold ' +
+                  (conferido ? 'text-emerald-700' : 'text-red-600')
+                }
+              >
+                {conferido ? '✓ Confere' : '✗ Não confere'}
+              </span>
+              <Input
+                inputMode="decimal"
+                placeholder={formatValorInput(totalEsperado)}
+                aria-label="Total geral"
+                value={
+                  totalTexto !== ''
+                    ? totalTexto
+                    : totalGeralInformado
+                      ? formatValorInput(totalGeralInformado)
+                      : ''
+                }
+                onFocus={() =>
+                  setTotalTexto(totalGeralInformado ? formatValorInput(totalGeralInformado) : '')
+                }
+                onChange={(e) => {
+                  const texto = e.target.value
+                  setTotalTexto(texto)
+                  let n = parseValorInput(texto)
+                  if (n < 0) n = 0
+                  onTotalGeral?.(n)
+                }}
+                onBlur={() => setTotalTexto('')}
+                disabled={somenteLeitura}
+                className="bg-white text-sm h-8 w-32 text-right font-bold text-marca-vermelho"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mostrarTotal && !resumoCompleto && (
         <div className="p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg flex items-center justify-between">
           <span className="text-xs font-semibold text-marca-vermelho-escuro">
             Valor Total do Planejamento:
