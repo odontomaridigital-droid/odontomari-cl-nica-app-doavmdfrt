@@ -66,6 +66,7 @@ import { DialogAssinatura } from '@/components/assinatura/DialogAssinatura'
 import { AssinaturaView } from '@/components/assinatura/AssinaturaView'
 import { montarAssinatura, salvarAssinatura } from '@/services/assinaturas'
 import { ItensPlanejamentoEditor } from '@/components/orcamentos/ItensPlanejamentoEditor'
+import { ResumoTotalPlanejamento } from '@/components/orcamentos/ResumoTotalPlanejamento'
 import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedimentoLivre'
 import { PlanejamentoEditarDialog } from '@/components/orcamentos/PlanejamentoEditarDialog'
 import { PlanejamentoAcoesDialog } from '@/components/orcamentos/PlanejamentoAcoesDialog'
@@ -140,6 +141,11 @@ export const OrcamentosPage: React.FC = () => {
   const [observacoes, setObservacoes] = useState<string>('')
   const [itens, setItens] = useState<ItemOrcamento[]>([{ procedimento: '', valor: 0, dente: '' }])
   const [saving, setSaving] = useState<boolean>(false)
+  // Desconto e recebimento (mig 0104): gravados junto do planejamento.
+  const [descontoTipo, setDescontoTipo] = useState<'percentual' | 'valor'>('percentual')
+  const [descontoValor, setDescontoValor] = useState<number>(0)
+  const [condicaoRecebimento, setCondicaoRecebimento] = useState<string>('')
+  const [totalGeral, setTotalGeral] = useState<number>(0)
 
   // View dialog
   const [viewDialogOpen, setViewDialogOpen] = useState<boolean>(false)
@@ -239,12 +245,20 @@ export const OrcamentosPage: React.FC = () => {
         valor_total: totalCalculado,
         validade_dias: validadeDias,
         observacoes: observacoes.trim(),
+        desconto_tipo: descontoTipo,
+        desconto_valor: descontoValor || 0,
+        condicao_recebimento: condicaoRecebimento.trim(),
+        total_geral: totalGeral || 0,
       })
 
       toast({ title: 'Planejamento gerado com sucesso!' })
       setCreateDialogOpen(false)
       setItens([{ procedimento: '', valor: 0, dente: '' }])
       setObservacoes('')
+      setDescontoTipo('percentual')
+      setDescontoValor(0)
+      setCondicaoRecebimento('')
+      setTotalGeral(0)
 
       // Veio do prontuário/ficha do paciente: volta para ela, onde o
       // planejamento aparece no histórico do paciente e não se perde na lista.
@@ -798,6 +812,14 @@ export const OrcamentosPage: React.FC = () => {
                 itens={itens}
                 onChange={setItens}
                 procedimentos={procedimentos}
+                descontoTipo={descontoTipo}
+                descontoValor={descontoValor}
+                condicaoRecebimento={condicaoRecebimento}
+                totalGeral={totalGeral}
+                onDescontoTipo={setDescontoTipo}
+                onDescontoValor={setDescontoValor}
+                onCondicaoRecebimento={setCondicaoRecebimento}
+                onTotalGeral={setTotalGeral}
               />
             </div>
 
@@ -908,12 +930,8 @@ export const OrcamentosPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg">
-                <span className="text-xs font-bold text-marca-vermelho-escuro">Total:</span>
-                <span className="text-base font-bold text-marca-vermelho">
-                  {formatCurrency(activeOrcamento.valor_total)}
-                </span>
-              </div>
+              {/* Desconto, condição e TOTAL GERAL gravados (mig 0104). */}
+              <ResumoTotalPlanejamento orc={activeOrcamento} />
 
               {activeOrcamento.observacoes && (
                 <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded border border-slate-200">
