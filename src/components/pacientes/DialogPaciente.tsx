@@ -87,6 +87,10 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
   // vazio em cima dos ~40 campos que a lista não trouxe).
   const [completo, setCompleto] = useState<Paciente | null>(null)
   const [carregandoCompleto, setCarregandoCompleto] = useState(false)
+  // Espelho do prop em ref: a busca depende só do id, para não disparar de
+  // novo (e limpar o formulário) quando o pai recria o objeto paciente.
+  const pacienteRef = useRef<Paciente | null>(paciente)
+  pacienteRef.current = paciente
 
   const handleFotoEscolhida = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -156,19 +160,17 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
     }
   }
 
-  /**
-   * Preenche o formulário com os dados do paciente. Roda quando o diálogo
-   * abre (open + paciente mudam) — assim, reabrindo para outro paciente ou
-   * para o mesmo depois de salvar, os campos sempre partem do registro atual.
-   */
   // Registro completo: ao abrir para edição, busca o registro inteiro pelo id
   // (a lista só entregou o resumo do card). Falha = usa o resumo, como antes.
+  // Zera o registro antigo ao abrir: o formulário só preenche quando o
+  // registro (completo ou o resumo, em caso de falha) chega.
   useEffect(() => {
     if (!open || !paciente) {
       setCompleto(null)
       return
     }
     let vivo = true
+    setCompleto(null)
     setCarregandoCompleto(true)
     pacientesService
       .getById(paciente.id)
@@ -184,11 +186,16 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
     return () => {
       vivo = false
     }
-  }, [open, paciente])
+    // Dependência só do id: se o pai recriar o objeto paciente com o diálogo
+    // aberto, a busca NÃO roda de novo (não limpa o que a pessoa já digitou).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, paciente?.id])
 
   useEffect(() => {
     if (!open) return
-    const p = completo
+    // Só preenche com o registro que é DESTE paciente — evita, na reabertura
+    // para outro paciente, um frame com os dados do anterior ainda em memória.
+    const p = completo && paciente && completo.id === paciente.id ? completo : null
     if (p) {
       setFormData({
         nome: p.nome || '',
@@ -287,7 +294,7 @@ export const DialogPaciente: React.FC<PropsDialogPaciente> = ({
     }
     resetCep()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, paciente?.id])
+  }, [open, paciente?.id, completo])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
