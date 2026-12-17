@@ -339,8 +339,9 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
   // o resumo completo. Antigo sem os campos: total simples, como antes.
   const resumo = resumoDeOrcamento(orc)
   const temDesconto = resumo.descontoTipo !== '' && resumo.descontoAplicado > 0
-  const temCondicao = !!orc.condicao_recebimento?.trim()
-  const temTotalGeral = Number(orc.total_geral) > 0
+  // orc pode ser null (diálogo fechado): os flags ficam falsos.
+  const temCondicao = !!orc?.condicao_recebimento?.trim()
+  const temTotalGeral = Number(orc?.total_geral) > 0
 
   return (
     <>

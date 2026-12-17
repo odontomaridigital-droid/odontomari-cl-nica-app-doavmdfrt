@@ -46,10 +46,14 @@ export function calcularResumoPlanejamento(
   }
 }
 
-/** Resumo a partir de um registro já gravado (detalhe, PDF, lista). */
+/**
+ * Resumo a partir de um registro já gravado (detalhe, PDF, lista).
+ * Tolerante a null (diálogo fechado): devolve o resumo zerado.
+ */
 export function resumoDeOrcamento(
-  orc: Pick<Orcamento, 'itens' | 'desconto_tipo' | 'desconto_valor'>,
+  orc: Pick<Orcamento, 'itens' | 'desconto_tipo' | 'desconto_valor'> | null | undefined,
 ): ResumoPlanejamento {
+  if (!orc) return calcularResumoPlanejamento([], null, null)
   return calcularResumoPlanejamento(orc.itens, orc.desconto_tipo, orc.desconto_valor)
 }
 
