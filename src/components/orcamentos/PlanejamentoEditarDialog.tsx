@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Lock } from 'lucide-react'
 import { ItensPlanejamentoEditor } from '@/components/orcamentos/ItensPlanejamentoEditor'
 import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedimentoLivre'
+import type { DescontoTipo } from '@/lib/planejamentoResumo'
 
 /**
  * PlanejamentoEditarDialog — corrigir um planejamento JÁ criado.
@@ -33,6 +34,10 @@ import { useAvisoProcedimentoLivre } from '@/components/orcamentos/AvisoProcedim
  * trocar o documento debaixo do braço dele. Para editar um aceito existe o
  * caminho certo: cancelar o aceite (PlanejamentoAcoesDialog), que devolve o
  * planejamento para "aberto" depois de resolver o recebimento.
+ *
+ * DESCONTO E CONDIÇÃO DE RECEBIMENTO (mig 0104): edita e grava os 4 campos
+ * (desconto_tipo, desconto_valor, condicao_recebimento, total_geral) junto
+ * dos itens. Antigo sem os campos: abre com o total simples.
  */
 interface Props {
   open: boolean
@@ -57,6 +62,10 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
   const [validadeDias, setValidadeDias] = useState<number>(30)
   const [observacoes, setObservacoes] = useState<string>('')
   const [salvando, setSalvando] = useState(false)
+  const [descontoTipo, setDescontoTipo] = useState<DescontoTipo>('percentual')
+  const [descontoValor, setDescontoValor] = useState<number>(0)
+  const [condicaoRecebimento, setCondicaoRecebimento] = useState<string>('')
+  const [totalGeral, setTotalGeral] = useState<number>(0)
 
   useEffect(() => {
     if (open && orcamento) {
@@ -72,6 +81,10 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
       setData(String(orcamento.data || '').slice(0, 10) || getTodayDateString())
       setValidadeDias(Number(orcamento.validade_dias) || 30)
       setObservacoes(orcamento.observacoes || '')
+      setDescontoTipo(orcamento.desconto_tipo === 'valor' ? 'valor' : 'percentual')
+      setDescontoValor(Number(orcamento.desconto_valor) || 0)
+      setCondicaoRecebimento(orcamento.condicao_recebimento || '')
+      setTotalGeral(Number(orcamento.total_geral) || 0)
     }
   }, [open, orcamento?.id])
 
@@ -98,6 +111,10 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
       const salvo = await orcamentosService.update(orcamento.id, {
         itens: validos,
         valor_total: total,
+        desconto_tipo: descontoTipo,
+        desconto_valor: descontoValor || 0,
+        condicao_recebimento: condicaoRecebimento.trim(),
+        total_geral: totalGeral || 0,
         data: data.includes('T') ? data : `${data} 00:00:00.000Z`,
         validade_dias: validadeDias,
         observacoes: observacoes.trim(),
@@ -175,6 +192,14 @@ export const PlanejamentoEditarDialog: React.FC<Props> = ({
               itens={itens}
               onChange={setItens}
               procedimentos={procedimentos}
+              descontoTipo={descontoTipo}
+              descontoValor={descontoValor}
+              condicaoRecebimento={condicaoRecebimento}
+              totalGeral={totalGeral}
+              onDescontoTipo={setDescontoTipo}
+              onDescontoValor={setDescontoValor}
+              onCondicaoRecebimento={setCondicaoRecebimento}
+              onTotalGeral={setTotalGeral}
               somenteLeitura={!podeEditar}
             />
 

@@ -3,6 +3,7 @@ import logoUrl from '@/assets/odontomari-logo-novo-87a22.png'
 import { Orcamento, ClinicaConfig, ItemOrcamento } from '@/types'
 import { formatCurrency, formatDateBr, getDayOfWeekName } from '@/lib/formatters'
 import { siglasFaces } from '@/lib/facesDente'
+import { resumoDeOrcamento } from '@/lib/planejamentoResumo'
 
 /**
  * PDF do Planejamento de Tratamento (a proposta que o paciente leva e assina).
@@ -12,6 +13,11 @@ import { siglasFaces } from '@/lib/facesDente'
  * faixa vermelha separadora e o mesmo rodapé. O que muda é o conteúdo:
  * itens com dente e valor, total em destaque, observações e um bloco de
  * assinatura do paciente — a proposta é o termo de aceite.
+ *
+ * DESCONTO E CONDIÇÃO DE RECEBIMENTO (mig 0104): quando o planejamento tem
+ * desconto/condição/total geral gravados, o bloco final mostra subtotal,
+ * desconto (% ou R$), "Como será pago" e TOTAL GERAL — no mesmo desenho.
+ * Planejamento antigo sem os campos: o bloco continua como era.
  */
 
 const VERMELHO: [number, number, number] = [200, 32, 46] // marca-vermelho #C8202E
@@ -354,22 +360,97 @@ export async function gerarPdfPlanejamento(
   })
 
   // ===== total em destaque =====
-  if (y + 18 > 268) {
+  // Com desconto/condição gravados (mig 0104): subtotal, desconto (% ou R$),
+  // condição "Como será pago" e TOTAL GERAL. Antigo sem os campos: total
+  // simples, como antes.
+  const resumo = resumoDeOrcamento(orcamento)
+  const temDescontoPdf = resumo.descontoTipo !== '' && resumo.descontoAplicado > 0
+  const condicaoPdf = (orcamento.condicao_recebimento || '').trim()
+  const temTotalGeralPdf = Number(orcamento.total_geral) > 0
+  const usaResumo = temDescontoPdf || !!condicaoPdf || temTotalGeralPdf
+  const rotuloDescontoPdf =
+    temDescontoPdf && resumo.descontoTipo === 'percentual'
+      ? `Desconto (${resumo.descontoValor}%)`
+      : 'Desconto'
+
+  // Altura do bloco: medida antes de desenhar, pois a condição de recebimento
+  // (texto livre, até 200 caracteres) pode quebrar em várias linhas.
+  let alturaTotal = 13
+  let linhasCondicao: string[] = []
+  if (usaResumo) {
+    // medir com a MESMA fonte em que o texto é desenhado (negrito)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9)
+    linhasCondicao = condicaoPdf ? quebrarPalavra(doc, condicaoPdf, LARGURA_UTIL - 46) : []
+    alturaTotal = 16 + (temDescontoPdf ? 5 : 0) + linhasCondicao.length * 4.8 + 8
+  }
+  if (y + alturaTotal + 4 > 268) {
     doc.addPage()
     y = desenharCabecalhoCompacto(doc)
   }
   y += 2
-  const alturaTotal = 13
   doc.setFillColor(...VERMELHO_CLARO)
   doc.roundedRect(MARGEM, y, LARGURA_UTIL, alturaTotal, 1.6, 1.6, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
-  doc.setTextColor(...VERMELHO_ESCURO)
-  doc.text('VALOR TOTAL DO PLANEJAMENTO', MARGEM + 4, y + 8.2)
-  doc.setFontSize(14)
-  doc.setTextColor(...VERMELHO_ESCURO)
-  doc.text(formatCurrency(total), BORDA_DIREITA - 4, y + 8.8, { align: 'right' })
-  y += alturaTotal + 8
+
+  if (!usaResumo) {
+    // Total simples (planejamento antigo) — exatamente como era.
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.setTextColor(...VERMELHO_ESCURO)
+    doc.text('VALOR TOTAL DO PLANEJAMENTO', MARGEM + 4, y + 8.2)
+    doc.setFontSize(14)
+    doc.text(formatCurrency(total), BORDA_DIREITA - 4, y + 8.8, { align: 'right' })
+    y += alturaTotal + 8
+  } else {
+    const yTopo = y + 6
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(...VERMELHO_ESCURO)
+
+    // Subtotal
+    doc.text('Subtotal', MARGEM + 4, yTopo)
+    doc.text(formatCurrency(resumo.subtotal), BORDA_DIREITA - 4, yTopo, { align: 'right' })
+
+    // Desconto
+    let yCursor = yTopo + 5
+    if (temDescontoPdf) {
+      doc.text(rotuloDescontoPdf, MARGEM + 4, yCursor)
+      doc.text(`- ${formatCurrency(resumo.descontoAplicado)}`, BORDA_DIREITA - 4, yCursor, {
+        align: 'right',
+      })
+      yCursor += 5
+    }
+
+    // Condição de recebimento
+    if (condicaoPdf) {
+      doc.text('Como será pago', MARGEM + 4, yCursor)
+      const yCond = yCursor
+      doc.setFont('helvetica', 'bold')
+      for (const [idx, linha] of linhasCondicao.entries()) {
+        if (idx === 0) {
+          doc.text(linha, BORDA_DIREITA - 4, yCond, { align: 'right' })
+        } else {
+          yCursor += 4.4
+          doc.text(linha, BORDA_DIREITA - 4, yCursor, { align: 'right' })
+        }
+      }
+      doc.setFont('helvetica', 'normal')
+      yCursor += 5
+    }
+
+    // Faixa de destaque do TOTAL GERAL
+    doc.setDrawColor(...VERMELHO)
+    doc.setLineWidth(0.4)
+    doc.line(MARGEM + 4, yCursor - 1.4, BORDA_DIREITA - 4, yCursor - 1.4)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.text('TOTAL GERAL', MARGEM + 4, yCursor + 4.6)
+    doc.setFontSize(14)
+    doc.text(formatCurrency(resumo.totalGeral), BORDA_DIREITA - 4, yCursor + 5.4, {
+      align: 'right',
+    })
+    y += alturaTotal + 8
+  }
 
   // ===== observações =====
   if (orcamento.observacoes?.trim()) {

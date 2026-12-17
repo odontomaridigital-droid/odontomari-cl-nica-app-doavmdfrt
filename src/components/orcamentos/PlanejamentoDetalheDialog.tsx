@@ -42,6 +42,7 @@ import {
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { gerarPdfPlanejamento } from '@/lib/planejamentoPdf'
+import { resumoDeOrcamento, rotuloDesconto } from '@/lib/planejamentoResumo'
 import { GerarReceitaPlanejamentoDialog } from '@/components/financeiro/GerarReceitaPlanejamentoDialog'
 import { usePodeLancarFinanceiro } from '@/hooks/usePodeLancarFinanceiro'
 import { AvisoSomenteConsulta } from '@/components/financeiro/AvisoSomenteConsulta'
@@ -334,6 +335,13 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
 
   const orc = orcamento
 
+  // Desconto/condição/total (mig 0104): existem? Então o bloco de total vira
+  // o resumo completo. Antigo sem os campos: total simples, como antes.
+  const resumo = resumoDeOrcamento(orc)
+  const temDesconto = resumo.descontoTipo !== '' && resumo.descontoAplicado > 0
+  const temCondicao = !!orc.condicao_recebimento?.trim()
+  const temTotalGeral = Number(orc.total_geral) > 0
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -396,12 +404,51 @@ export const PlanejamentoDetalheDialog: React.FC<Props> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg">
-                <span className="text-xs font-bold text-marca-vermelho-escuro">Total:</span>
-                <span className="text-base font-bold text-marca-vermelho">
-                  {formatCurrency(orc.valor_total)}
-                </span>
-              </div>
+              {/* Com desconto gravado (mig 0104): subtotal, desconto, condição
+                  e TOTAL GERAL. Planejamento antigo: total simples, como antes. */}
+              {temDesconto || temCondicao || temTotalGeral ? (
+                <div className="p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-marca-vermelho-escuro">Subtotal:</span>
+                    <span className="text-xs font-semibold text-marca-vermelho-escuro">
+                      {formatCurrency(resumo.subtotal)}
+                    </span>
+                  </div>
+                  {temDesconto && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-marca-vermelho-escuro">Desconto:</span>
+                      <span className="text-xs font-semibold text-red-600">
+                        − {rotuloDesconto(resumo)}
+                      </span>
+                    </div>
+                  )}
+                  {temCondicao && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-marca-vermelho-escuro shrink-0">
+                        Como será pago:
+                      </span>
+                      <span className="text-xs font-medium text-marca-vermelho-escuro text-right">
+                        {orc.condicao_recebimento}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between pt-1 border-t border-marca-vermelho/20">
+                    <span className="text-xs font-bold text-marca-vermelho-escuro">
+                      TOTAL GERAL:
+                    </span>
+                    <span className="text-base font-bold text-marca-vermelho">
+                      {formatCurrency(temTotalGeral ? orc.total_geral : resumo.totalGeral)}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-3 bg-marca-vermelho-claro/70 border border-marca-vermelho/30 rounded-lg">
+                  <span className="text-xs font-bold text-marca-vermelho-escuro">Total:</span>
+                  <span className="text-base font-bold text-marca-vermelho">
+                    {formatCurrency(orc.valor_total)}
+                  </span>
+                </div>
+              )}
 
               {orc.observacoes && (
                 <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded border border-slate-200">
