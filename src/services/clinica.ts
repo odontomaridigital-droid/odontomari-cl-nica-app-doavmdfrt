@@ -670,6 +670,11 @@ export const orcamentosService = {
     valor_total: number
     observacoes?: string
     validade_dias?: number
+    /** Desconto e condição de recebimento (migração 0104) — todos opcionais. */
+    desconto_tipo?: Orcamento['desconto_tipo']
+    desconto_valor?: number
+    condicao_recebimento?: string
+    total_geral?: number
   }): Promise<Orcamento> {
     const isoDate = data.data.includes('T') ? data.data : `${data.data} 00:00:00.000Z`
     const created = await pb.collection('orcamentos').create<Orcamento>(
